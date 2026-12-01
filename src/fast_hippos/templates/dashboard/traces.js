@@ -46,8 +46,9 @@ function drawTraces() {
   const ev = EV, xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
   shadeWindows(ctx, TP);
   const k = K(); let nvis = 0; for (let i = 0; i < N; i++) if (visible(i)) nvis++;
-  // with a selection, everything else is dim grey, so that the selected traces (layer tracesSel) stand out
-  const dim = S.sel.size > 0; if (dim) ctx.globalAlpha = 0.35;
+  // with two or more cells selected, everything else is dim grey, so that the selected traces (layer tracesSel) stand
+  // out; one selected cell (e.g. a click) keeps the others as they are
+  const dim = dimOthers(); if (dim) ctx.globalAlpha = 0.35;
   if (S.tmode === "lines" && dim) {
     ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = nvis > 1000 ? 0.6 : 1;
     for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) { ctx.beginPath(); let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } ctx.stroke(); }

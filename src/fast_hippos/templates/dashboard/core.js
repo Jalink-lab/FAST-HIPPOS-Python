@@ -70,11 +70,12 @@ function select(i, ev) {
   selectionChanged();
 }
 function selectMany(list, add) { if (!add) S.sel.clear(); list.forEach(i => S.sel.add(i)); selectionChanged(); }
-let hadSelection = false;
+const dimOthers = () => S.sel.size > 1;  // the traces of the cells that are not selected: dim grey
+let othersDimmed = false;
 function selectionChanged() {
   outlinesChanged();
   invalidate(...ON.selection);
-  if (hadSelection !== S.sel.size > 0) { hadSelection = S.sel.size > 0; invalidate("traces"); }  // the others dim (or not)
+  if (othersDimmed !== dimOthers()) { othersDimmed = dimOthers(); invalidate("traces"); }
   if (S.show === "sel") invalidate("traces", "hist", "scatter", "kymo");
   if (S.rows === "sel") invalidate("table");
   updateChips();
