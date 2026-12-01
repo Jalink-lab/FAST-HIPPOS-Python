@@ -156,6 +156,10 @@ function seg(el, value, onChange) {  // segmented buttons: <div class="seg"><but
 function numOrNull(el) { const v = parseFloat(el.value); return Number.isFinite(v) ? v : null; }
 function fillEventInputs() { const e = SCR.events; $("evs").value = e.stimulation ?? ""; $("evc").value = e.calibration ?? ""; $("evm").value = e.margin; $("evb").checked = e.baseline_only; }
 let setWinMode = null, setAnchor = null, setSrc = null;
+function showSmoothing() {
+  const v = SCR.params.smooth_traces, t = v ? `± ${v}` : "off";
+  for (const [s, l] of [["sm", "smv"], ["sm2", "smv2"]]) { $(s).value = v; $(l).textContent = t; }
+}
 function fillParams() {
   const p = SCR.params;
   fillEventInputs();
@@ -163,7 +167,7 @@ function fillParams() {
   if (full) p.response_window = null;
   setWinMode(full ? "full" : "n"); $("rw").value = full ? 3 : p.response_window; $("rw").disabled = full;
   setAnchor(p.response_window_anchor); $("rm").value = p.response_window_margin;
-  $("sm").value = p.smooth_traces; $("smv").textContent = p.smooth_traces ? `± ${p.smooth_traces}` : "off";
+  showSmoothing();
   $("rf").value = p.rise_time_fraction; $("rfv").textContent = `${Math.round(p.rise_time_fraction * 100)} %`;
   document.querySelectorAll(".gunit").forEach(e => { e.textContent = D.is_lifetime ? "ns" : ""; });
   const seed = gateSeed();
@@ -193,7 +197,8 @@ function initScreening() {
   $("evauto").onclick = () => { Object.assign(e, structuredClone(D.screen.events)); eventsTouched = false; fillEventInputs(); recompute(); };
   $("rw").oninput = () => { if (p.response_window > 0) { p.response_window = Math.max(1, numOrNull($("rw")) ?? 3); scheduleRecompute(); } };
   $("rm").oninput = () => { p.response_window_margin = Math.max(0, numOrNull($("rm")) ?? 0); scheduleRecompute(); };
-  $("sm").oninput = () => { p.smooth_traces = +$("sm").value; $("smv").textContent = p.smooth_traces ? `± ${p.smooth_traces}` : "off"; if (p.smooth_traces > 0) { S.tsrc = "smoothed"; $("tsrc").value = "smoothed"; } scheduleRecompute(); };
+  // time smoothing: one setting, two sliders (under the traces, and under Timing because the metrics use it)
+  for (const id of ["sm", "sm2"]) $(id).oninput = () => { p.smooth_traces = +$(id).value; showSmoothing(); if (p.smooth_traces > 0) { S.tsrc = "smoothed"; $("tsrc").value = "smoothed"; } scheduleRecompute(); };
   $("rf").oninput = () => { p.rise_time_fraction = +$("rf").value; $("rfv").textContent = `${Math.round(p.rise_time_fraction * 100)} %`; scheduleRecompute(); };
   const readGates = () => {
     const seed = gateSeed();

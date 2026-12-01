@@ -90,8 +90,9 @@ calibration (green).
 - The vertical line is the current frame: drag it (or press beside the traces and drag) to go through the time-lapse.
   Clicking a trace selects its cell.
 - **Time smoothing** averages the traces over ± this number of frames, for noisy data; *Show* switches between the
-  raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits (see
-  [Choosing the hits](choosing-hits.md)), and for the image (see [Image](#image)).
+  raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits (it is
+  also under *Screening → Timing*, see [Choosing the hits](choosing-hits.md#timing)), and for the image (see
+  [Image](#image)).
 - ⤢ shows the traces full-screen.
 
 ### Kymograph

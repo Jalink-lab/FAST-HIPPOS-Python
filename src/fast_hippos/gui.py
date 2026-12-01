@@ -335,7 +335,7 @@ TIPS: dict[str, str] = {
     "display.lut": "Colour scale for lifetime images and plots.",
     "display.smooth_traces": "Average over neighbouring frames to reduce noise: ± this number of frames (1 = the "
         "mean of 3 frames). Used for the traces, the hit criteria and the lifetime colours of the dashboard image. "
-        "Changeable in the dashboard (time smoothing, under Traces). 0 = no smoothing.",
+        "Changeable in the dashboard (time smoothing, under Traces and under Screening → Timing). 0 = no smoothing.",
     "display.overlay_smooth_xy": "The mean over a square of pixels around each pixel, for the lifetime (or ratio) "
         "colours of the image in the dashboard: less noisy colours, while the brightness stays sharp. Only for "
         "display. How the dashboard starts; changeable there (under the image).",

@@ -44,10 +44,10 @@ The plot shows the average trace of all cells, with the baseline (blue), the res
   response*. *full* uses the whole response (in the window and in settings files: an empty *Response
   window*); *frames* uses a number of frames, counted *after S* (the early response) or *before C* (the late
   response), with an optional margin.
-- **rise** is the fraction of the maximal response that defines the *Rise time (frames)*.
-
-The values of the cells are computed from the smoothed traces when *Time smoothing* (under the traces, see
-[the dashboard](dashboard.md#traces)) is on.
+- **time smoothing** averages the traces over ± this number of frames, for noisy data. The values of the cells, and
+  so the hits, are computed from the smoothed traces. It is the same setting as *Time smoothing* under the traces
+  (see [the dashboard](dashboard.md#traces)): moving one slider moves the other. **rise** is the fraction of the
+  maximal response that defines the *Rise time (frames)*.
 
 ## Quality gates
 
