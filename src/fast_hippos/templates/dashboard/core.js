@@ -28,7 +28,7 @@ const S = {
   frame: 0, hover: -1, sel: new Set(), lastClicked: -1, playing: false,
   lut: D.display.lut, dmin: D.display.min, dmax: D.display.max, bright: Math.pow(10, 0.2), fps: 10,
   isrc: "movie", layer: "lifetime", outl: "all", tsrc: SCR.params.smooth_traces > 0 ? "smoothed" : "raw",
-  show: "all", tcol: D.screening.enabled ? "hit" : "cell", tmode: ["lines", "bands", "density"].includes(D.display.traces) ? D.display.traces : N > 300 ? "bands" : "lines",
+  show: "all", tcol: "cell", tmode: ["bands", "density"].includes(D.display.traces) ? D.display.traces : "lines",  // default: a line per cell
   ksort: "@response", kdesc: false, kzoom: 1, kstart: 0, rows: "all", sortCol: null, sortDir: 1, sx: D.display.sx || "mean_intensity", sy: D.display.sy || "@value", slogx: !!D.display.slogx, slogy: !!D.display.slogy, sclass: false, hlog: false,
   cllog: true,  // the histogram of the additional channel (classification) on a log axis: intensities are about log-normal
   tool: "rect", showRoute: false, fillMetric: "", showOutl: true,

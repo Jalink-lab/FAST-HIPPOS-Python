@@ -84,23 +84,46 @@ function drawTracesSel() {
 }
 function drawTracesHov() {
   const ctx = TP.clear(2); ctx.save(); TP.clip(ctx);
-  const x = TP.X(S.frame * FI); ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, TP.m.t); ctx.lineTo(x, TP.m.t + TP.ph); ctx.stroke();
+  // the current frame: a line with a handle at the top, to drag along the time axis
+  const x = TP.X(S.frame * FI), ac = css("--accent"); ctx.strokeStyle = ac; ctx.lineWidth = tDrag ? 2.5 : 1.5; ctx.beginPath(); ctx.moveTo(x, TP.m.t); ctx.lineTo(x, TP.m.t + TP.ph); ctx.stroke();
+  ctx.restore(); ctx.fillStyle = ac; ctx.beginPath(); ctx.moveTo(x - 6, TP.m.t - 8); ctx.lineTo(x + 6, TP.m.t - 8); ctx.lineTo(x, TP.m.t); ctx.closePath(); ctx.fill();
+  ctx.save(); TP.clip(ctx);
   if (S.hover >= 0) { traceLine(ctx, S.hover, css("--bg"), 5); traceLine(ctx, S.hover, css("--hover"), 2.5); }
   ctx.restore();
 }
 layer("traces", drawTraces); layer("tracesSel", drawTracesSel); layer("tracesHov", drawTracesHov);
+let tDrag = false;  // dragging the time line
 function initTraces() {
-  const c = $("trh");
+  const c = $("trh"), frameAt = (px) => TP.iX(px) / FI, nearLine = (px) => Math.abs(px - TP.X(S.frame * FI)) <= 6;
+  // drag the time line (or press beside the traces and drag): the frame follows; a click on a trace selects its cell
+  c.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const [px, py] = localXY(e, c); if (px < TP.m.l || px > TP.m.l + TP.pw || py < TP.m.t - 10 || py > TP.m.t + TP.ph) return;
+    if (!nearLine(px) && S.hover >= 0) return;
+    e.preventDefault(); c.setPointerCapture(e.pointerId); tDrag = true; c.dataset.dragged = ""; setHover(-1);
+    setFrame(frameAt(px)); invalidate("tracesHov");
+  });
+  c.addEventListener("pointerup", () => { if (tDrag) { tDrag = false; invalidate("tracesHov"); } });
   c.addEventListener("pointermove", (e) => {
-    const [px, py] = localXY(e, c); if (!TP.inside(px, py)) { setHover(-1); return; }
+    const [px, py] = localXY(e, c);
+    if (tDrag) { setFrame(frameAt(px)); return; }
+    c.style.cursor = nearLine(px) && py >= TP.m.t - 10 && py <= TP.m.t + TP.ph ? "ew-resize" : "";
+    if (!TP.inside(px, py)) { setHover(-1); return; }
     const t = Math.max(0, Math.min(T - 1, Math.round(TP.iX(px) / FI))), y = TP.iY(py), k = K();
     let best = -1, bd = Infinity;
     const cand = S.tmode === "lines" ? null : S.sel;  // in band/density mode only the drawn (selected) lines are pickable
     for (let i = 0; i < N; i++) { if (cand ? !cand.has(i) : !visible(i)) continue; const d = Math.abs(k[t * N + i] - y); if (d < bd) { bd = d; best = i; } }
     setHover(best >= 0 && Math.abs(TP.Y(k[t * N + best]) - py) < 10 ? best : -1, e);
   });
-  c.addEventListener("pointerleave", () => setHover(-1));
-  c.addEventListener("click", (e) => { const [px] = localXY(e, c); if (S.hover >= 0) select(S.hover, e); else setFrame(TP.iX(px) / FI); });
+  c.addEventListener("pointerleave", () => { if (!tDrag) setHover(-1); });
+  c.addEventListener("click", (e) => { if ("dragged" in c.dataset) { delete c.dataset.dragged; return; } if (S.hover >= 0) select(S.hover, e); });
+  // full screen
+  const panel = c.closest(".panel");
+  $("tfull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : panel.requestFullscreen().catch(() => {});
+  document.addEventListener("fullscreenchange", () => {
+    const full = document.fullscreenElement === panel;
+    $("tfull").textContent = full ? "⤡" : "⤢"; $("tfull").title = full ? "Leave full screen (Esc)" : "Full screen (Esc to leave)";
+  });
   $("tmode").value = S.tmode; $("tmode").onchange = () => { S.tmode = $("tmode").value; invalidate("traces"); };
   $("tcol").value = S.tcol; $("tcol").onchange = () => { S.tcol = $("tcol").value; invalidate("traces", "tracesSel"); outlinesChanged(); };
 }

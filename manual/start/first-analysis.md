@@ -158,8 +158,9 @@ Open the dashboard of `example_screen_1`.
 
 <figure markdown>
 ![The dashboard](../images/dashboard_views.png){ .shot }
-<figcaption>The 24 hits of example_screen_1 are outlined in pink. Their traces (pink) rise much less after the
-isoproterenol than those of the other cells (grey), but do respond to the forskolin calibration.</figcaption>
+<figcaption>The 24 hits of example_screen_1 are outlined in pink. With <em>Color: hits</em> under the traces, their
+traces (pink) rise much less after the isoproterenol than those of the other cells (grey), but do respond to the
+forskolin calibration.</figcaption>
 </figure>
 
 Things to try:
@@ -167,8 +168,9 @@ Things to try:
 - Move the mouse over the cells: the cell under the mouse is highlighted in all views, and the *Cell* card further
   down shows its trace and why it is, or is not, a hit.
 - Click **Select hits** and then **Zoom to selection**.
-- Press ++space++ to play the time-lapse.
-- In the *Screening* pane at the top, drag the threshold of a criterion (the black marker on its
+- Press ++space++ to play the time-lapse, or drag the time line in the traces.
+- Under the traces, set *Color* to **hits**: the traces of the hits turn pink.
+- Open the *Screening* pane at the bottom of the page (▸) and drag the threshold of a criterion (the black marker on its
   histogram): the hits change at once, everywhere.
 - Go to frame 15 and look at the *Scatter* plot: the hits (pink) are the cells with a bright marker and a low
   lifetime.

@@ -79,9 +79,14 @@ def dashboard_shots(page: Page, base: str, out: Path, want) -> None:
     page.goto(f"{base}files/{quote((out / 'example_screen_1' / 'dashboard.html').as_posix())}")
     page.wait_for_selector("#scrapply", state="attached")
     page.wait_for_timeout(2500)
+    # the traces coloured by hit / non-hit, as the walk-through describes (the dashboard starts with a colour per cell)
+    page.evaluate("$('tcol').value = 'hit'; $('tcol').onchange()")
     if want("dashboard"):
         save(page, "dashboard")
     scr = panel(page, "Screening")
+    page.click("#scrtoggle")  # the Screening pane (at the bottom) starts folded
+    scr.scroll_into_view_if_needed()
+    page.wait_for_timeout(800)
     if want("dash_screening"):
         save(scr, "dash_screening")
     for name, title in (("dash_timing", "Timing"), ("dash_gates", "Quality gates"), ("dash_output", "Output"),
@@ -89,6 +94,7 @@ def dashboard_shots(page: Page, base: str, out: Path, want) -> None:
         if want(name):
             box = scr.locator("fieldset, .box, .blk, section, div", has=page.locator(f"text=/^{title}/i")).last
             save(box, name)
+    page.click("#scrtoggle")
     for name, title in (("dash_image", "Image"), ("dash_traces", "Traces"), ("dash_kymograph", "Kymograph"),
                         ("dash_distribution", "Distribution"), ("dash_scatter", "Scatter"), ("dash_cells", "Cells")):
         if want(name):
@@ -106,12 +112,10 @@ def dashboard_shots(page: Page, base: str, out: Path, want) -> None:
         p.scroll_into_view_if_needed()
         page.wait_for_timeout(800)
         save(p, "dash_cell")
-    if want("dashboard_views"):  # the views, with the screening pane folded
+    if want("dashboard_views"):  # the top of the page: the image and the traces
         page.evaluate("window.scrollTo(0, 0); setHover(-1)")
-        page.click("#scrtoggle")
         page.wait_for_timeout(800)
         save(page, "dashboard_views")
-        page.click("#scrtoggle")
 
 
 def overview_shots(page: Page, base: str, out: Path, want) -> None:

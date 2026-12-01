@@ -163,7 +163,7 @@ FIELDS: dict[str, dict] = {
     "display.dashboard_tiles": {"label": "Full-resolution tiles for large images"},
     "display.save_png_plots": {"label": "Save PNG plots"},
     "display.save_tables": {"label": "Save per-frame trace tables"},
-    "display.traces_view": {"label": "Traces", "choices": {"auto": "automatic (lines up to 300 cells, else bands)",
+    "display.traces_view": {"label": "Traces", "choices": {"auto": "automatic (lines)",
                                                             "lines": "lines", "bands": "bands", "density": "density"}},
     "display.scatter_x": {"label": "Scatter plot: x", "choices": SCATTER_AXES},
     "display.scatter_log_x": {"label": "Scatter plot: log x"},
@@ -335,7 +335,7 @@ TIPS: dict[str, str] = {
     "display.lut": "Colour scale for lifetime images and plots.",
     "display.smooth_traces": "Average over neighbouring frames to reduce noise: ± this number of frames (1 = the "
         "mean of 3 frames). Used for the traces, the hit criteria and the lifetime colours of the dashboard image. "
-        "Changeable in the dashboard (time smoothing, under Timing). 0 = no smoothing.",
+        "Changeable in the dashboard (time smoothing, under Traces). 0 = no smoothing.",
     "display.overlay_smooth_xy": "The mean over a square of pixels around each pixel, for the lifetime (or ratio) "
         "colours of the image in the dashboard: less noisy colours, while the brightness stays sharp. Only for "
         "display. How the dashboard starts; changeable there (under the image).",
@@ -351,7 +351,7 @@ TIPS: dict[str, str] = {
     "display.save_png_plots": "Also save the plots (traces, kymographs, histograms) as PNG images.",
     "display.save_tables": "Save tables with the value of every cell in every frame (TSV, opens in Excel).",
     "display.traces_view": "How the Traces panel of the dashboards starts: every cell its own line, the median with "
-        "percentile bands, or a density map. Automatic: lines up to 300 cells, bands for more. Can be changed in the "
+        "percentile bands, or a density map. Automatic: lines, every cell in its own colour. Can be changed in the "
         "dashboard, which remembers it.",
     "display.scatter_x": "The value on the horizontal axis of the scatter plot when a dashboard opens (it can be "
         "changed there). 'at frame' values follow the current frame.",

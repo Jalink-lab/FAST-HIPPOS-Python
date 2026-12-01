@@ -12,10 +12,10 @@ function updateChips() {
   if (D.own_settings) ch.push(`<span class="chip own" title="This image has its own settings, different from the other images: ${describeOwn(D.own_settings).join(", ")}. Remove them in the FAST-HIPPOS window (Stimulation and calibration).">own settings</span>`);
   $("chips").innerHTML = ch.join("");
 }
-function updateTimeLabel() { $("tlabel").textContent = `frame ${S.frame} / ${T - 1} · ${(S.frame * FI).toFixed(1)} s`; }
+function updateTimeLabel() { $("tlabel").textContent = `${S.frame} / ${T - 1} · ${(S.frame * FI).toFixed(1)} s`; }
 let playTimer = null;
 function togglePlay() {
-  S.playing = !S.playing; $("play").textContent = S.playing ? "❚❚" : "▶";
+  S.playing = !S.playing; $("play").textContent = S.playing ? "❚❚" : "▶"; $("play").setAttribute("aria-label", S.playing ? "Pause" : "Play");
   clearTimeout(playTimer); BUFFERING = false;
   if (!S.playing) { pump(); return; }
   // the next frame is shown only when it is complete: playing waits ("buffering…") instead of showing half a frame;
@@ -46,6 +46,10 @@ function drawColorbar() {
 function initControls() {
   $("title").textContent = D.name; document.title = `${D.name} · FAST-HIPPOS`; $("ver").textContent = `fast-hippos ${D.version}`;
   const fr = $("frame"); fr.max = T - 1; fr.oninput = () => setFrame(+fr.value);
+  // the thumb of the time slider is one frame wide (at least 14 px)
+  new ResizeObserver(() => { if (fr.clientWidth) fr.style.setProperty("--thumb", `${Math.max(14, fr.clientWidth / T)}px`); }).observe(fr);
+  // only the full-screen element is shown: the tooltip moves into it meanwhile
+  document.addEventListener("fullscreenchange", () => (document.fullscreenElement || document.body).appendChild($("tip")));
   $("play").onclick = togglePlay;
   if (D.overview_href) $("ovlink").href = D.overview_href;
   if (D.readouts) {  // the other readout of this image: its dashboard, at the same frame

@@ -13,7 +13,7 @@ function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.string
   for (const k of DISPLAY_KEYS) if (k in saved && typeof saved[k] === typeof S[k]) S[k] = saved[k];
   if (!(S.dmax > S.dmin)) { S.dmin = D.display.min; S.dmax = D.display.max; }
   if (S.fillMetric && !(S.fillMetric in C)) S.fillMetric = "";
-  if (!["hit", "cell"].includes(S.tcol)) S.tcol = D.screening.enabled ? "hit" : "cell";  // 'gray' no longer exists
+  if (!["hit", "cell"].includes(S.tcol)) S.tcol = "cell";  // 'gray' no longer exists
   if (saved.theme) document.documentElement.dataset.theme = saved.theme;
 })();
 

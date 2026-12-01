@@ -177,7 +177,7 @@ function fillParams() {
 }
 function initScreening() {
   const p = SCR.params, e = SCR.events, body = $("scrbody");
-  if (!SCR.on) { body.classList.add("closed"); $("scrtoggle").textContent = "▸"; }
+  body.classList.add("closed"); $("scrtoggle").textContent = "▸";  // folded until it is opened (or screening is switched on)
   // screening for hits on or off; off: no hits anywhere (the timing and the quality gates still apply)
   const setOn = setScreenOn = () => { $("scron").checked = SCR.on; body.classList.toggle("noscreen", !SCR.on);
     ["hitstsv", "route"].forEach(id => { $(id).disabled = !SCR.on; }); $("hitsrgn").disabled = !SCR.on || !HAS_ABS; };

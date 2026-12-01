@@ -16,13 +16,11 @@ image (with `frames/` and `tiles/`) to a colleague.
 
 The name of the image, the number of cells and frames, the stimulation and calibration frames (*auto* = detected,
 *set* = from the settings, *this image* = [set for this image only](own-settings.md)) and the number of hits (not when
-screening is off). Below it: play the time-lapse (the selector next to ▶ sets the speed: 2, 5, 10 or 20 frames per
-second), the frame, the lookup table and the lifetime range of the images, the traces (raw or smoothed), which cells
-are shown, and how to select (box or lasso). *Files ▾* lists the files of the image and its run: tables, `.rgn`
+screening is off). Below it: the lookup table and the lifetime range of the images, which cells are shown, and how
+to select (box or lasso). *Files ▾* lists the files of the image and its run: tables, `.rgn`
 files, plots and the log. *↑ Overview* goes to the overview of the experiment, ◐ switches between light and dark.
 
-Playing waits for every frame to be loaded (the top bar then says *buffering…*), instead of showing half-loaded
-frames. The frames are files of their own, so that a dashboard opens fast.
+The time-lapse is played with the **T** slider under the image (see [Image](#image)).
 
 ## Everything is linked
 
@@ -37,11 +35,12 @@ selection is outlined in all views. ++esc++ clears it.
 
 ### Screening
 
-The pane at the top shows how the hits are chosen, and lets you change it: the timing, the quality gates, the
+The pane at the bottom of the page shows how the hits are chosen, and lets you change it: the timing, the quality gates, the
 classification on the additional channel, the hit criteria and the output. Every change takes effect at once in all
 views. The **screen for hits** switch in the title bar of the pane turns the screening on or off. Off means no hits:
 no hit counter, no hit colours, and the hit exports are disabled; the cells, traces and values are all still there.
-Switching it on tries the criteria that are set. *↻ Apply* then saves the screening as on. This has its own page: [Choosing the hits](choosing-hits.md). Fold the pane with ▾ to make room.
+Switching it on tries the criteria that are set. *↻ Apply* then saves the screening as on. This has its own page: [Choosing the hits](choosing-hits.md). The pane starts folded: open it with ▸ (switching
+the screening on also opens it).
 
 ### Image
 
@@ -53,13 +52,16 @@ The lifetime image of the current frame: colour shows the lifetime, brightness t
 the image) shows the outlines of all cells, of the hits, or of the selection only; untick it (or press ++o++) to see
 the image without any outlines.
 
+- The **T** slider under the image goes through the frames (or ++left++ / ++right++); ▶ (++space++) plays the
+  time-lapse, at 2, 5, 10 or 20 frames per second (the selector on the right). Playing waits for every frame to be
+  loaded (the image then says *buffering…*) instead of showing half-loaded frames.
 - ++ctrl++ + scroll zooms, dragging pans, double-click zooms in on a cell, ++f++ (or *Fit*) shows the whole image;
   zooming out stops there. *Zoom to selection* (++z++) zooms to the selected cells, or to the hits.
 - The percentage above the image is the current zoom; *1:1* (++1++) shows the image at 100 %, one image pixel per
   screen pixel. When zoomed in, a small frame at the top left shows where you are in the image.
 - *Lifetime spatial smoothing* (*Ratio spatial smoothing* for ratio images) averages the colours over 3 × 3
   pixels (or 5 × 5, 7 × 7, or off), which makes them less noisy; the brightness stays sharp. Over time the image is
-  smoothed as the traces are (*time smoothing* under *Timing*, while the traces show the smoothed values); the image
+  smoothed as the traces are (*Time smoothing* under the traces, while they show the smoothed values); the image
   then says so at the bottom right. Neither changes the values of the cells. For
   intensity images the spatial smoothing is greyed out: their colours are the intensity itself. The window sets how both start
   (*Display and output → Advanced settings → Smoothing*).
@@ -79,9 +81,18 @@ part.
 ![The traces panel](../images/dash_traces.png){ .shot width="600" }
 </figure>
 
-The lifetime over time. With few cells you see every trace; with many cells, the median of each group (hits in pink,
-other cells in grey, the selection) with bands that hold 50 % and 80 % of the cells, or a density map (*View*). The
-coloured backgrounds mark the baseline (blue), the response (orange) and the calibration (green).
+The lifetime over time, next to the image. *View* chooses how: every cell its own line (**lines**, the start), the
+median of each group with bands that hold 50 % and 80 % of the cells (**bands**), or a density map (**density**, for
+thousands of cells). *Color* gives every cell its own colour (**per cell**, the start) or colours the hits pink and the
+other cells grey (**hits**). The coloured backgrounds mark the baseline (blue), the response (orange) and the
+calibration (green).
+
+- The vertical line is the current frame: drag it (or press beside the traces and drag) to go through the time-lapse.
+  Clicking a trace selects its cell.
+- **Time smoothing** averages the traces over ± this number of frames, for noisy data; *Show* switches between the
+  raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits (see
+  [Choosing the hits](choosing-hits.md)), and for the image (see [Image](#image)).
+- ⤢ shows the traces full-screen.
 
 ### Kymograph
 

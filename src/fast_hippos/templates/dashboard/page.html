@@ -15,12 +15,9 @@
   <div class="htext"><h1 id="title"></h1><div class="chips" id="chips"></div></div>
 </header>
 <div class="toolbar" data-help-scope="guide/dashboard#the-top-bar">
-  <span class="group"><button id="play" title="Play or pause the time-lapse (Space). It waits for each frame to be loaded, so that it never shows half a frame">▶</button><select id="fps" title="Playing speed: frames per second (as fast as the frames load)"><option value="2">2/s</option><option value="5">5/s</option><option value="10">10/s</option><option value="20">20/s</option></select>
-    <input id="frame" type="range" min="0" value="0" step="1" title="Frame shown in the image (← / → step one frame)"><span id="tlabel"></span></span>
   <label id="readoutL" hidden title="The FLIM readout shown on this page: same cells, its own lifetimes and timing">Readout <select id="readout"></select></label>
   <label title="Colour scale of the lifetime (or ratio) image and plots">LUT <select id="lut"></select></label>
   <label title="Range of the colour scale and of the lifetime axes: values below the minimum get the first colour, above the maximum the last"><span id="rangeName">Lifetime</span> <input id="dmin" type="number" step="any"> – <input id="dmax" type="number" step="any"></label>
-  <label title="Show the traces as measured (raw), or averaged over neighbouring frames (smoothed, see smoothing under Screening)">Traces <select id="tsrc"><option value="raw">raw</option><option value="smoothed">smoothed</option></select></label>
   <label title="Which cells appear in the traces, kymograph, distribution, scatter plot and cell panel: all cells, only the hits, or only the selected cells">Show <select id="show"><option value="all">all cells</option><option value="hits">hits</option><option value="sel">selection</option></select></label>
   <label title="Shape for selecting cells with Shift+drag in the image or the scatter plot (L switches between them)">Select <span class="seg" id="tool"><button data-v="rect" title="Shift+drag draws a rectangle">▭ box</button><button data-v="lasso" title="Shift+drag draws a free shape">✎ lasso</button></span></label>
   <span class="sp"></span>
@@ -30,83 +27,36 @@
   <button id="theme" title="Switch between light and dark">◐</button>
 </div>
 <main>
-  <section class="panel screen">
-    <div class="panel-h"><button id="scrtoggle" class="icon" title="Show or hide the screening settings">▾</button><h2 data-help="guide/choosing-hits" title="Choose which cells are hits: timing, quality gates and criteria. Changes apply at once; export the hits or apply the settings to all images (or to this image only) under Output.">Screening</h2><label class="scron" title="Screen for hits: off = no hits (the cells, traces and values are all there); on = the cells that meet the criteria below are hits"><input type="checkbox" id="scron"> screen for hits</label>
-      <div class="funnel" id="funnel"></div><span id="scrmod" class="modified"></span><span class="sp"></span>
-      <button id="scrreset" title="Undo all changes in this panel: back to the screening settings of the analysis run">Reset</button></div>
-    <div class="scrbody" id="scrbody">
-      <div class="card timing">
-        <h3 data-help="guide/choosing-hits#timing" title="The time line of the experiment: baseline, response (after S = stimulation) and calibration (after C)">Timing <span class="hint">drag S and C · click to go to a frame</span></h3>
-        <canvas id="tl" class="timeline" title="Drag the S (stimulation) and C (calibration) markers to change the frames; click to show that frame"></canvas>
-        <div class="row">
-          <label title="First frame with the stimulus (0-based). The frames before it are the baseline. Empty = no stimulation">stim <input id="evs" type="number" min="0" step="1" placeholder="–"></label>
-          <label title="First frame with the calibration stimulus, which gives the maximal response (0-based). Empty = no calibration">cal <input id="evc" type="number" min="0" step="1" placeholder="–"></label>
-          <label title="Frames left out just before the stimulation and the calibration, because the change may already start there">margin <input id="evm" type="number" min="0" step="1"></label>
-          <label title="No stimulus in this experiment: the whole time-lapse is baseline"><input id="evb" type="checkbox"> baseline only</label>
-          <button id="evauto" class="small" title="Back to the frames of the analysis run (detected automatically or set in the settings)">reset</button>
-        </div>
-        <div class="row">
-          <span class="lbl" title="Part of the response used by the 'mean' response metrics">response window</span><span class="seg" id="winmode"><button data-v="full" title="The whole response, from stimulation to calibration">full</button><button data-v="n" title="A fixed number of frames (enter it on the right)">frames</button></span>
-          <input id="rw" type="number" min="1" step="1" class="w3" title="Length of the response window in frames">
-          <span class="seg" id="anchor"><button data-v="after_stimulation" title="The window starts right after the stimulation (early response)">after S</button><button data-v="before_calibration" title="The window ends just before the calibration (late, steady response)">before C</button></span>
-          <label title="Frames skipped between the stimulation or calibration and the window">margin <input id="rm" type="number" min="0" step="1" class="w3"></label>
-        </div>
-        <div class="row">
-          <label class="slider" title="Average over neighbouring frames to reduce noise: ± this number of frames (1 = the mean of 3 frames). Used for the metrics, the smoothed traces and the colours of the image (while the traces show the smoothed values)">time smoothing <input id="sm" type="range" min="0" max="10" step="1"><span id="smv" class="val"></span></label>
-          <label class="slider" title="Rise time = number of frames until a cell reaches this fraction of its maximal response (used by the Rise time (frames))">rise <input id="rf" type="range" min="0.5" max="0.95" step="0.05"><span id="rfv" class="val"></span></label>
-        </div>
-      </div>
-      <div class="card gates">
-        <h3 data-help="guide/choosing-hits#quality-gates" title="Checks that remove unreliable cells before the criteria are applied. Cells that pass all switched-on gates are 'valid'.">Quality gates <span class="hint">every hit must pass</span></h3>
-        <div class="gate"><label title="Only cells whose response to the calibration (calibration − baseline) lies in this range: removes cells that do not respond to the calibration, or respond implausibly strongly. The histogram shows all cells"><input id="g1" type="checkbox"> calibration − baseline</label><span class="n" id="g1n"></span>
-          <canvas id="g1h" class="hs"></canvas><span class="vals"><input id="g1a" type="number" step="any" title="Lowest allowed calibration response; or drag in the histogram"> – <input id="g1b" type="number" step="any" title="Highest allowed calibration response"> <span class="gunit">ns</span></span></div>
-        <div class="gate"><label title="Only cells whose baseline differs at most this much from the population baseline: removes outliers, e.g. dead or badly segmented cells"><input id="g2" type="checkbox"> |baseline − population| ≤</label><span class="n" id="g2n"></span>
-          <canvas id="g2h" class="hs"></canvas><span class="vals"><input id="g2v" type="number" step="any" min="0" title="Largest allowed difference from the population baseline; or drag in the histogram"> <span class="gunit">ns</span></span></div>
-        <div class="gate" id="gate3"><label title="Split the cells in two classes on the intensity of the additional channel (e.g. transfected or not). Adds the class column, which criteria can use"><input id="cls" type="checkbox"> classify additional channel <button class="hq" type="button" data-help-btn="guide/choosing-hits#additional-channel" title="Explain this (opens the manual)">?</button></label><span class="n" id="cln"></span>
-          <canvas id="clh" class="hs"></canvas><span class="vals"><select id="am" title="Intensity per cell: the mean over all frames, or the first frame only"><option value="mean">mean</option><option value="first">first frame</option></select> &gt; <input id="clt" type="number" step="any" title="Intensity above which a cell is in class 1 (drag in the histogram)"> <button id="clotsu" class="small" title="Choose the threshold automatically (Otsu's method, on the log of the intensity)">Otsu</button>
-            <label class="muted" title="Logarithmic intensity axis of the histogram: fluorescence intensities are about log-normally distributed, so the two classes show as two peaks"><input id="cllog" type="checkbox" checked> log</label></span></div>
-      </div>
-      <div class="card output">
-        <h3 data-help="guide/choosing-hits#output">Output</h3>
-        <div class="row"><label title="Order of the hits in the exported hit list and .rgn files (before the route is optimized)">sort hits by <select id="sortby"></select></label><select id="sortdir"><option value="1">highest first</option><option value="0">lowest first</option></select></div>
-        <div class="row"><label title="The hits are split over .rgn files of at most this many positions">.rgn chunks of <input id="chunk" type="number" min="1" step="1" class="w5"></label><label title="Order the positions in each .rgn file for the shortest stage route"><input id="optpath" type="checkbox"> optimize path</label></div>
-        <div class="row"><button id="route" title="Calculate the stage route through the hits with the current settings; shown in the image when 'show in image' is on">Compute route</button><span id="routeinfo" class="muted"></span><label title="Draw the route of the .rgn files over the image"><input id="vroute2" type="checkbox"> show in image</label></div>
-        <div class="row exports"><button id="hitsrgn" title="Download the stage positions of the hits as .rgn files for LAS X (one file per chunk)">Hits → .rgn</button><button id="hitstsv" title="Download the hit list as a table (TSV, opens in Excel)">Hits → TSV</button>
-          <button id="scrtoml" title="Download these screening settings as a TOML file, to use them for all images of an output folder (fast-hippos-cli reapply config.toml --override screening.toml) or in a later analysis">Settings → TOML</button>
-          <button id="scrapply" hidden title="Use these screening settings for this image: its screening, hits, .rgn files and dashboard are made again (segmentation and traces are kept, so it takes seconds). The FAST-HIPPOS window takes them over for the next images.">↻ Apply</button>
-          <button id="scrapplyimg" hidden title="Make the timing (stimulation and calibration frames) and the response window set here this image's own: they are kept when all images are re-applied with the settings of the window.">↻ Apply as own timing</button></div>
-        <div class="muted applymsg" id="applymsg"></div>
-      </div>
-      <div class="card crits">
-        <h3 data-help="guide/choosing-hits#hit-criteria">Hits from <span class="seg" id="hitsrc"><button data-v="criteria" title="Hits are the valid cells that meet the criteria below">criteria</button><button data-v="selection" title="Hits are cells you picked by hand (with the selection tools)">selection</button></span>
-          <span class="hint"><span class="pill and">AND</span> required · <span class="pill or">OR</span> at least one of these</span><span class="sp"></span><button id="addcrit" title="Add a condition that hits must meet">+ criterion</button></h3>
-        <div id="manualbox" class="manual"><span id="manlabel">Hits chosen by hand:</span> <b id="mancount"></b>
-          <button id="usesel" title="Make the currently selected cells the hits">Use selection</button><button id="addsel" title="Add the currently selected cells to the hits">Add selection</button><button id="remsel" title="Take the currently selected cells out of the hits">Remove selection</button><button id="clearmanual" title="Remove all hand-picked hits">Clear</button><span id="manmsg" class="muted"></span></div>
-        <div id="crits"></div>
-      </div>
-    </div>
-  </section>
   <section class="panel viewer">
     <div class="panel-h"><h2 data-help="guide/dashboard#image" title="The time-lapse with the lifetime as colour and the intensity as brightness. Drag to pan, Ctrl+scroll to zoom, click a cell to select it, double-click to zoom to it.">Image</h2><span id="vinfo" class="muted"></span><span class="sp"></span>
       <span id="vzoom" class="zoomlvl" title="The current zoom: screen pixels per image pixel">100 %</span><button id="v100" class="small" title="Show the image at 100 %: one image pixel per screen pixel (1)">1:1</button><button id="vzsel" title="Zoom in on the selected cells, or on the hits when nothing is selected (Z)">Zoom to selection</button><button id="vzout" class="icon" title="Zoom out (or Ctrl+scroll wheel)">−</button><button id="vzin" class="icon" title="Zoom in (or Ctrl+scroll wheel)">+</button><button id="vfit" title="Show the whole image (F)">Fit</button><button id="vfull" class="icon" title="Full screen (Shift+F; Esc to leave)">⤢</button></div>
     <div id="vwrap"><canvas id="vimg"></canvas><canvas id="vsel"></canvas><canvas id="vhov"></canvas><svg id="vsvg" class="selsvg"></svg>
       <div id="vbar"><div id="vbarname"></div><canvas id="vbarc" width="256" height="1"></canvas><div class="ends"><span id="vbar0"></span><span id="vbar1"></span></div></div>
       <div id="loading"></div></div>
+    <div class="dim" id="tdim" title="Time frame: drag, or ← / → to step one frame; Space plays the time-lapse">
+      <span class="axis">T</span><button id="play" class="play" title="Play or pause the time-lapse (Space). It waits for each frame to be loaded, so that it never shows half a frame" aria-label="Play">▶</button>
+      <input id="frame" type="range" min="0" value="0" step="1" aria-label="Time frame"><span id="tlabel" class="dim-label"></span>
+      <select id="fps" title="Playing speed: frames per second (as fast as the frames load)"><option value="2">2/s</option><option value="5">5/s</option><option value="10">10/s</option><option value="20">20/s</option></select></div>
     <div class="panel-f">
       <label title="Show or hide the cell outlines (O)"><input type="checkbox" id="voutl" checked> Outlines</label><select id="outl" title="Which cell outlines are drawn: only the selected cells, the hits, or all cells"><option value="none">selection only</option><option value="hits">hits</option><option value="all">all cells</option></select>
       <label title="Fill every cell with a colour for one of its values (e.g. its response), to see spatial patterns. The first choice = the image itself">Cells <select id="vfill"></select></label>
       <label id="layerL" title="Show the lifetime (colour) or the additional channel (grey, e.g. a transfection marker) in the image">Show <select id="layer"><option value="lifetime">lifetime</option><option value="additional">additional channel</option></select></label>
       <label title="Brightness from the current frame (movie) or from the average over all frames (projection, less noisy)">Intensity <select id="isrc"><option value="movie">movie</option><option value="projection">projection</option></select></label>
-      <label title="Spatial smoothing of the lifetime colours (the brightness stays sharp): the mean over a square of pixels around each pixel, which makes the colours less noisy. Over time the image is smoothed as the traces are (Smooth traces under Timing, while the traces show the smoothed values). Only for display: the cell values do not change."><span id="vsmoothl">Lifetime</span> spatial smoothing <select id="vsmooth"><option value="0">off</option><option value="1">3 × 3 px</option><option value="2">5 × 5 px</option><option value="3">7 × 7 px</option></select></label>
+      <label title="Spatial smoothing of the lifetime colours (the brightness stays sharp): the mean over a square of pixels around each pixel, which makes the colours less noisy. Over time the image is smoothed as the traces are (time smoothing under Traces, while the traces show the smoothed values). Only for display: the cell values do not change."><span id="vsmoothl">Lifetime</span> spatial smoothing <select id="vsmooth"><option value="0">off</option><option value="1">3 × 3 px</option><option value="2">5 × 5 px</option><option value="3">7 × 7 px</option></select></label>
       <label class="slider" title="Brightness of the image">Brightness <input id="bright" type="range" min="-1" max="1.2" step="0.01" value="0.2"></label>
       <label title="Draw the stage route of the .rgn files over the image"><input id="vroute" type="checkbox"> route</label>
     </div>
   </section>
   <section class="panel traces">
-    <div class="panel-h"><h2 data-help="guide/dashboard#traces" title="Lifetime (or ratio) over time of the cells chosen under 'Show'. Click a trace to select its cell; the shaded blocks are baseline, response and calibration.">Traces</h2><span id="trinfo" class="muted"></span><span class="sp"></span>
-      <label class="muted" title="lines: every cell its own line · bands: median with percentile bands · density: how many cells pass through each point (best for thousands of cells)">View <select id="tmode"><option value="lines">lines</option><option value="bands">bands</option><option value="density">density</option></select></label>
-      <label class="muted" title="Colour the traces by hit / non-hit, or give every cell its own colour">Color <select id="tcol"><option value="hit">hits</option><option value="cell">per cell</option></select></label></div>
+    <div class="panel-h"><h2 data-help="guide/dashboard#traces" title="Lifetime (or ratio) over time of the cells chosen under 'Show'. Click a trace to select its cell; drag the time line (or click beside the traces) to go to a frame. The shaded blocks are baseline, response and calibration.">Traces</h2><span id="trinfo" class="muted"></span><span class="sp"></span>
+      <button id="tfull" class="icon" title="Full screen (Esc to leave)">⤢</button></div>
     <div class="stack"><canvas id="trb"></canvas><canvas id="trs"></canvas><canvas id="trh"></canvas></div>
+    <div class="panel-f">
+      <label title="lines: every cell its own line · bands: median with percentile bands · density: how many cells pass through each point (best for thousands of cells)">View <select id="tmode"><option value="lines">lines</option><option value="bands">bands</option><option value="density">density</option></select></label>
+      <label title="Give every cell its own colour, or colour the traces by hit / non-hit">Color <select id="tcol"><option value="cell">per cell</option><option value="hit">hits</option></select></label>
+      <label class="slider" title="Average over neighbouring frames to reduce noise: ± this number of frames (1 = the mean of 3 frames). Used for the smoothed traces, the colours of the image (while the traces show the smoothed values) and the metrics of the cells, so also for the hits">Time smoothing <input id="sm" type="range" min="0" max="10" step="1"><span id="smv" class="val"></span></label>
+      <label title="Show the traces as measured (raw), or averaged over neighbouring frames (smoothed, see time smoothing)">Show <select id="tsrc"><option value="raw">raw</option><option value="smoothed">smoothed</option></select></label>
+    </div>
   </section>
   <section class="panel kymo">
     <div class="panel-h"><h2 data-help="guide/dashboard#kymograph" title="All cells side by side (one column per cell), time downwards, lifetime as colour. Shows at a glance which cells respond and when.">Kymograph</h2><span class="muted">time ↓ · shift+drag selects a range</span></div>
@@ -143,6 +93,61 @@
       <button id="clearsel" title="Deselect all cells (Esc)">Clear selection</button><button id="selhits" title="Select all hits (e.g. to look at them together or export them)">Select hits</button>
       <button id="csv" title="Download the table as shown (rows and sorting) as a TSV file">Rows → TSV</button><button id="rgn" title="Download the stage positions of the selected cells as a .rgn file for LAS X">Selection → .rgn</button></div>
     <div id="tbl"></div>
+  </section>
+  <section class="panel screen">
+    <div class="panel-h"><button id="scrtoggle" class="icon" title="Show or hide the screening settings">▾</button><h2 data-help="guide/choosing-hits" title="Choose which cells are hits: timing, quality gates and criteria. Changes apply at once; export the hits or apply the settings to all images (or to this image only) under Output.">Screening</h2><label class="scron" title="Screen for hits: off = no hits (the cells, traces and values are all there); on = the cells that meet the criteria below are hits"><input type="checkbox" id="scron"> screen for hits</label>
+      <div class="funnel" id="funnel"></div><span id="scrmod" class="modified"></span><span class="sp"></span>
+      <button id="scrreset" title="Undo all changes in this panel: back to the screening settings of the analysis run">Reset</button></div>
+    <div class="scrbody" id="scrbody">
+      <div class="card timing">
+        <h3 data-help="guide/choosing-hits#timing" title="The time line of the experiment: baseline, response (after S = stimulation) and calibration (after C)">Timing <span class="hint">drag S and C · click to go to a frame</span></h3>
+        <canvas id="tl" class="timeline" title="Drag the S (stimulation) and C (calibration) markers to change the frames; click to show that frame"></canvas>
+        <div class="row">
+          <label title="First frame with the stimulus (0-based). The frames before it are the baseline. Empty = no stimulation">stim <input id="evs" type="number" min="0" step="1" placeholder="–"></label>
+          <label title="First frame with the calibration stimulus, which gives the maximal response (0-based). Empty = no calibration">cal <input id="evc" type="number" min="0" step="1" placeholder="–"></label>
+          <label title="Frames left out just before the stimulation and the calibration, because the change may already start there">margin <input id="evm" type="number" min="0" step="1"></label>
+          <label title="No stimulus in this experiment: the whole time-lapse is baseline"><input id="evb" type="checkbox"> baseline only</label>
+          <button id="evauto" class="small" title="Back to the frames of the analysis run (detected automatically or set in the settings)">reset</button>
+        </div>
+        <div class="row">
+          <span class="lbl" title="Part of the response used by the 'mean' response metrics">response window</span><span class="seg" id="winmode"><button data-v="full" title="The whole response, from stimulation to calibration">full</button><button data-v="n" title="A fixed number of frames (enter it on the right)">frames</button></span>
+          <input id="rw" type="number" min="1" step="1" class="w3" title="Length of the response window in frames">
+          <span class="seg" id="anchor"><button data-v="after_stimulation" title="The window starts right after the stimulation (early response)">after S</button><button data-v="before_calibration" title="The window ends just before the calibration (late, steady response)">before C</button></span>
+          <label title="Frames skipped between the stimulation or calibration and the window">margin <input id="rm" type="number" min="0" step="1" class="w3"></label>
+        </div>
+        <div class="row">
+          <label class="slider" title="Rise time = number of frames until a cell reaches this fraction of its maximal response (used by the Rise time (frames))">rise <input id="rf" type="range" min="0.5" max="0.95" step="0.05"><span id="rfv" class="val"></span></label>
+        </div>
+      </div>
+      <div class="card gates">
+        <h3 data-help="guide/choosing-hits#quality-gates" title="Checks that remove unreliable cells before the criteria are applied. Cells that pass all switched-on gates are 'valid'.">Quality gates <span class="hint">every hit must pass</span></h3>
+        <div class="gate"><label title="Only cells whose response to the calibration (calibration − baseline) lies in this range: removes cells that do not respond to the calibration, or respond implausibly strongly. The histogram shows all cells"><input id="g1" type="checkbox"> calibration − baseline</label><span class="n" id="g1n"></span>
+          <canvas id="g1h" class="hs"></canvas><span class="vals"><input id="g1a" type="number" step="any" title="Lowest allowed calibration response; or drag in the histogram"> – <input id="g1b" type="number" step="any" title="Highest allowed calibration response"> <span class="gunit">ns</span></span></div>
+        <div class="gate"><label title="Only cells whose baseline differs at most this much from the population baseline: removes outliers, e.g. dead or badly segmented cells"><input id="g2" type="checkbox"> |baseline − population| ≤</label><span class="n" id="g2n"></span>
+          <canvas id="g2h" class="hs"></canvas><span class="vals"><input id="g2v" type="number" step="any" min="0" title="Largest allowed difference from the population baseline; or drag in the histogram"> <span class="gunit">ns</span></span></div>
+        <div class="gate" id="gate3"><label title="Split the cells in two classes on the intensity of the additional channel (e.g. transfected or not). Adds the class column, which criteria can use"><input id="cls" type="checkbox"> classify additional channel <button class="hq" type="button" data-help-btn="guide/choosing-hits#additional-channel" title="Explain this (opens the manual)">?</button></label><span class="n" id="cln"></span>
+          <canvas id="clh" class="hs"></canvas><span class="vals"><select id="am" title="Intensity per cell: the mean over all frames, or the first frame only"><option value="mean">mean</option><option value="first">first frame</option></select> &gt; <input id="clt" type="number" step="any" title="Intensity above which a cell is in class 1 (drag in the histogram)"> <button id="clotsu" class="small" title="Choose the threshold automatically (Otsu's method, on the log of the intensity)">Otsu</button>
+            <label class="muted" title="Logarithmic intensity axis of the histogram: fluorescence intensities are about log-normally distributed, so the two classes show as two peaks"><input id="cllog" type="checkbox" checked> log</label></span></div>
+      </div>
+      <div class="card output">
+        <h3 data-help="guide/choosing-hits#output">Output</h3>
+        <div class="row"><label title="Order of the hits in the exported hit list and .rgn files (before the route is optimized)">sort hits by <select id="sortby"></select></label><select id="sortdir"><option value="1">highest first</option><option value="0">lowest first</option></select></div>
+        <div class="row"><label title="The hits are split over .rgn files of at most this many positions">.rgn chunks of <input id="chunk" type="number" min="1" step="1" class="w5"></label><label title="Order the positions in each .rgn file for the shortest stage route"><input id="optpath" type="checkbox"> optimize path</label></div>
+        <div class="row"><button id="route" title="Calculate the stage route through the hits with the current settings; shown in the image when 'show in image' is on">Compute route</button><span id="routeinfo" class="muted"></span><label title="Draw the route of the .rgn files over the image"><input id="vroute2" type="checkbox"> show in image</label></div>
+        <div class="row exports"><button id="hitsrgn" title="Download the stage positions of the hits as .rgn files for LAS X (one file per chunk)">Hits → .rgn</button><button id="hitstsv" title="Download the hit list as a table (TSV, opens in Excel)">Hits → TSV</button>
+          <button id="scrtoml" title="Download these screening settings as a TOML file, to use them for all images of an output folder (fast-hippos-cli reapply config.toml --override screening.toml) or in a later analysis">Settings → TOML</button>
+          <button id="scrapply" hidden title="Use these screening settings for this image: its screening, hits, .rgn files and dashboard are made again (segmentation and traces are kept, so it takes seconds). The FAST-HIPPOS window takes them over for the next images.">↻ Apply</button>
+          <button id="scrapplyimg" hidden title="Make the timing (stimulation and calibration frames) and the response window set here this image's own: they are kept when all images are re-applied with the settings of the window.">↻ Apply as own timing</button></div>
+        <div class="muted applymsg" id="applymsg"></div>
+      </div>
+      <div class="card crits">
+        <h3 data-help="guide/choosing-hits#hit-criteria">Hits from <span class="seg" id="hitsrc"><button data-v="criteria" title="Hits are the valid cells that meet the criteria below">criteria</button><button data-v="selection" title="Hits are cells you picked by hand (with the selection tools)">selection</button></span>
+          <span class="hint"><span class="pill and">AND</span> required · <span class="pill or">OR</span> at least one of these</span><span class="sp"></span><button id="addcrit" title="Add a condition that hits must meet">+ criterion</button></h3>
+        <div id="manualbox" class="manual"><span id="manlabel">Hits chosen by hand:</span> <b id="mancount"></b>
+          <button id="usesel" title="Make the currently selected cells the hits">Use selection</button><button id="addsel" title="Add the currently selected cells to the hits">Add selection</button><button id="remsel" title="Take the currently selected cells out of the hits">Remove selection</button><button id="clearmanual" title="Remove all hand-picked hits">Clear</button><span id="manmsg" class="muted"></span></div>
+        <div id="crits"></div>
+      </div>
+    </div>
   </section>
 </main>
 <p class="help">Click a cell, trace, kymograph column, point or row to select it; <kbd>Ctrl</kbd>+click adds/removes;
