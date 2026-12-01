@@ -33,7 +33,7 @@ NOT_COMPARED = {
                   "max_optimization_time", "random_seed", "rgn_swap_xy", "rgn_invert_x", "rgn_invert_y",
                   "sort_by", "sort_descending", "manual_hits"},
 }
-COMPARED_DISPLAY = {"smooth_traces"}  # of [display], only this changes the analysis
+COMPARED_DISPLAY = {"smooth_traces", "smooth_mode"}  # of [display], only this changes the analysis
 SKIPPED_SECTIONS = {"image"}  # own settings of single images are deliberate differences
 
 

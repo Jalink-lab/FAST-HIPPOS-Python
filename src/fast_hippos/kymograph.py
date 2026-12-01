@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import warnings
 
 import numpy as np
@@ -69,19 +70,33 @@ def mean_intensity(stack: np.ndarray, labels: np.ndarray) -> np.ndarray:
         return (total / count)[:, 1:].astype(np.float32)
 
 
-def smooth_time(kymo: np.ndarray, radius: float) -> np.ndarray:
+def segment_starts(ev, mode: str = "segments") -> list[int]:
+    """Frames where the time smoothing starts afresh: the stimulation and calibration frames (mode 'segments'), so that
+    the baseline, the response and the calibration are each smoothed on their own; none for mode 'box'."""
+    if mode != "segments" or ev is None or ev.baseline_only:
+        return []
+    return [f for f in (ev.stimulation, ev.calibration) if f is not None]
+
+
+def smooth_time(kymo: np.ndarray, radius: float, starts=()) -> np.ndarray:
     """NaN-aware box mean along time with window 2*radius + 1 (edges: nearest).
 
-    Sums in the same order as the dashboard (templates/screening.js), so both give identical values.
+    ``starts``: frames where a new stretch begins (see segment_starts); the window does not reach across them, it
+    repeats the edge frame of its own stretch instead, as at the start and end of the movie. Sums in the same order as
+    the dashboard (templates/screening.js), so both give identical values.
     """
     r = int(radius)
     if r <= 0:
         return kymo
     t = kymo.shape[0]
+    lo, hi = np.zeros(t, int), np.full(t, t - 1)
+    edges = [0, *sorted({int(s) for s in starts if 0 < s < t}), t]
+    for a, b in itertools.pairwise(edges):
+        lo[a:b], hi[a:b] = a, b - 1
     total = np.zeros(kymo.shape, np.float64)
     count = np.zeros(kymo.shape, np.float64)
     for k in range(-r, r + 1):
-        shifted = kymo[np.clip(np.arange(t) + k, 0, t - 1)].astype(np.float64)
+        shifted = kymo[np.clip(np.arange(t) + k, lo, hi)].astype(np.float64)
         finite = np.isfinite(shifted)
         total += np.where(finite, shifted, 0)
         count += finite

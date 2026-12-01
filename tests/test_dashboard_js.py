@@ -24,13 +24,13 @@ def js():
         ? Array.from(v, x => Number.isFinite(x) ? x : (Number.isNaN(x) ? "nan" : (x > 0 ? "inf" : "-inf"))) : v); }
       function run(a) {
         const K = f32(a.K), A = a.A ? f32(a.A) : null;
-        const Ks = FHScreen.smooth(K, a.T, a.N, a.p.smooth_traces);
+        const Ks = FHScreen.smooth(K, a.T, a.N, a.p.smooth_traces, FHScreen.segmentStarts(a.ev, a.p.smooth_mode));
         const m = FHScreen.metrics(Ks, a.T, a.N, a.ev, a.p, A);
         const has = m.windows.calibration[1] > m.windows.calibration[0];
         const h = FHScreen.hits(m.cols, a.N, a.p, has);
         const order = FHScreen.order(K, a.T, a.N, m.windows);
         return plain({ cols: m.cols, valid: h.valid, hit: h.hit, order, otsu: A ? FHScreen.otsuLog10(m.cols.additional_channel_intensity) : null,
-                       smooth: Array.from(Ks.slice(0, 5 * a.N)) });
+                       smooth: Array.from(Ks) });
       }""")
     return ctx
 
@@ -55,13 +55,14 @@ PARAMS = list(itertools.product(
     ["before_calibration", "after_stimulation"],
     [0, 2],                                     # response_window_margin
     [0, 2],                                     # smoothing radius
+    ["box", "segments"],                        # smoothing across S and C, or not
     ["OR", "AND", "mixed"],
 ))
 
 
 @pytest.mark.parametrize("ev", EVENTS)
-@pytest.mark.parametrize("window,anchor,wmargin,smooth,logic", PARAMS)
-def test_js_matches_python(js, data, ev, window, anchor, wmargin, smooth, logic):
+@pytest.mark.parametrize("window,anchor,wmargin,smooth,mode,logic", PARAMS)
+def test_js_matches_python(js, data, ev, window, anchor, wmargin, smooth, mode, logic):
     kymo, additional = data
     t, n = kymo.shape
     stim, cal, baseline_only = ev
@@ -74,7 +75,7 @@ def test_js_matches_python(js, data, ev, window, anchor, wmargin, smooth, logic)
                   Criterion("additional_channel_intensity", "between", 50, 1000, logic=per[2])],
     )
     e = events.Events(t, stim, cal, baseline_only, margin=1)
-    ks = kymograph.smooth_time(kymo, smooth)
+    ks = kymograph.smooth_time(kymo, smooth, kymograph.segment_starts(e, mode))
     df = screening.compute_metrics(ks, e, sc, additional)
     has_cal = e.calibration_window.stop > e.calibration_window.start
     df = screening.find_hits(df, sc, has_cal)
@@ -82,13 +83,13 @@ def test_js_matches_python(js, data, ev, window, anchor, wmargin, smooth, logic)
 
     p = {"response_window": window, "response_window_anchor": anchor, "response_window_margin": wmargin,
          "baseline_calibration_diff": [0.4, 1.0], "max_baseline_deviation": 0.15, "rise_time_fraction": 0.75,
-         "additional_channel_metric": "mean", "logic": logic, "smooth_traces": smooth,
+         "additional_channel_metric": "mean", "logic": logic, "smooth_traces": smooth, "smooth_mode": mode,
          "criteria": [{"metric": c.metric, "op": c.op, "value": c.value, "value2": c.value2, "logic": c.logic} for c in sc.criteria]}
     arg = {"K": [None if np.isnan(v) else float(v) for v in kymo.ravel()], "A": additional.ravel().tolist(),
            "T": t, "N": n, "ev": {"stimulation": stim, "calibration": cal, "baseline_only": baseline_only, "margin": 1}, "p": p}
     out = json.loads(js.call("run", arg))
 
-    np.testing.assert_allclose(_decode(out["smooth"]), ks[:5].ravel(), rtol=0, equal_nan=True)
+    np.testing.assert_allclose(_decode(out["smooth"]), ks.ravel(), rtol=0, equal_nan=True)
     for name, values in out["cols"].items():
         np.testing.assert_allclose(_decode(values), df[name].to_numpy(float), rtol=1e-9, atol=1e-12, equal_nan=True, err_msg=name)
     assert out["valid"] == df["valid"].astype(int).tolist()

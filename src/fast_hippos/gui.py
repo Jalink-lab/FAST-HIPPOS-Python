@@ -157,6 +157,8 @@ FIELDS: dict[str, dict] = {
     "display.lut": {"label": "Lookup table", "choices": {k: k for k in
         ["turbo", "viridis", "plasma", "magma", "inferno", "cividis", "gray"]}},
     "display.smooth_traces": {"label": "Time smoothing (± frames)", "help": "Traces, hit detection and the dashboard image"},
+    "display.smooth_mode": {"label": "Time smoothing across S and C", "choices": {
+        "segments": "no: baseline, response and calibration each on their own", "box": "yes: a plain moving mean"}},
     "display.overlay_smooth_xy": {"label": "Lifetime spatial smoothing", "num": True,
         "choices": {"0": "off", "1": "3 × 3 px", "2": "5 × 5 px", "3": "7 × 7 px"}},
     "display.dashboard_max_size": {"label": "Dashboard overview size (px)"},
@@ -336,6 +338,10 @@ TIPS: dict[str, str] = {
     "display.smooth_traces": "Average over neighbouring frames to reduce noise: ± this number of frames (1 = the "
         "mean of 3 frames). Used for the traces, the hit criteria and the lifetime colours of the dashboard image. "
         "Changeable in the dashboard (time smoothing, under Traces and under Screening → Timing). 0 = no smoothing.",
+    "display.smooth_mode": "Whether the time smoothing averages across the stimulation (S) and calibration (C) frames. "
+        "No (the default): the baseline, the response and the calibration are smoothed each on their own, so the steps "
+        "at S and C stay one frame wide and the baseline, the peak and the rise time are not blurred by them. Yes: a plain "
+        "moving mean over all frames (as in earlier versions). Changeable in the dashboard, next to the time smoothing.",
     "display.overlay_smooth_xy": "The mean over a square of pixels around each pixel, for the lifetime (or ratio) "
         "colours of the image in the dashboard: less noisy colours, while the brightness stays sharp. Only for "
         "display. How the dashboard starts; changeable there (under the image).",
@@ -492,7 +498,7 @@ LAYOUT = [
      "note": "The defaults suit most runs; colours and ranges can also be changed in the dashboard.",
      "advanced": [
          ("Colour scale", ["display.lut", "|", "display.min_lifetime", "display.max_lifetime"]),
-         ("Smoothing", ["display.smooth_traces", "display.overlay_smooth_xy"]),
+         ("Smoothing", ["display.smooth_traces", "display.smooth_mode", "display.overlay_smooth_xy"]),
          ("Dashboard", ["display.dashboard", "|", "display.dashboard_max_size", "display.dashboard_max_megapixels",
                         "|", "display.dashboard_tiles", "display.histogram_bins"]),
          ("Dashboard views", ["display.traces_view", "|", "display.scatter_x", "display.scatter_log_x", "|",

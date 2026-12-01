@@ -119,6 +119,9 @@ class DisplaySettings:
     min_lifetime: float | None = None
     max_lifetime: float | None = None
     smooth_traces: float = 0.0  # temporal box radius (frames) for traces and hit detection
+    # segments: the baseline, response and calibration are smoothed each on their own (the steps at the stimulation
+    # and the calibration stay sharp); box: a plain moving mean over all frames
+    smooth_mode: str = "segments"
     # radius (pixels) of the smoothing of the lifetime colours in the dashboard image, where it can be changed; the
     # image is smoothed over time as the traces are (smooth_traces)
     overlay_smooth_xy: float = 1.0

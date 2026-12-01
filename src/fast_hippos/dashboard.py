@@ -205,6 +205,7 @@ def build_image_data(result: ImageResult, viewer: ViewerData, settings: Settings
                                "no_calibration": settings.events.no_calibration},
             "params": {
                 "smooth_traces": settings.display.smooth_traces,
+                "smooth_mode": settings.display.smooth_mode,
                 "response_window": sc.response_window,
                 "response_window_anchor": sc.response_window_anchor,
                 "response_window_margin": sc.response_window_margin,

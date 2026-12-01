@@ -26,9 +26,11 @@ function hitSignature() { let s = ""; for (let i = 0; i < N; i++) if (HIT[i]) s 
 function recompute() {
   const p = SCR.params, ev = SCR.events;
   SCR.version++;
-  if (recompute.smooth !== undefined && recompute.smooth !== p.smooth_traces) imageChanged();  // the image follows the smoothing
-  recompute.smooth = p.smooth_traces;
-  KS = FHScreen.smooth(KR, T, N, p.smooth_traces);
+  // the image follows the smoothing (radius, mode, and the stretches it keeps apart)
+  const smoothKey = JSON.stringify([p.smooth_traces, FHScreen.segmentStarts(ev, p.smooth_mode)]);
+  if (recompute.smooth !== undefined && recompute.smooth !== smoothKey) imageChanged();
+  recompute.smooth = smoothKey;
+  KS = FHScreen.smooth(KR, T, N, p.smooth_traces, FHScreen.segmentStarts(ev, p.smooth_mode));
   const m = FHScreen.metrics(KS, T, N, ev, p, KA);
   Object.assign(C, m.cols);
   const hasCal = m.windows.calibration[1] > m.windows.calibration[0];
@@ -159,6 +161,7 @@ let setWinMode = null, setAnchor = null, setSrc = null;
 function showSmoothing() {
   const v = SCR.params.smooth_traces, t = v ? `± ${v}` : "off";
   for (const [s, l] of [["sm", "smv"], ["sm2", "smv2"]]) { $(s).value = v; $(l).textContent = t; }
+  for (const id of ["smm", "smm2"]) { $(id).checked = SCR.params.smooth_mode === "segments"; $(id).disabled = !(v > 0); }
 }
 function fillParams() {
   const p = SCR.params;
@@ -198,6 +201,7 @@ function initScreening() {
   $("rw").oninput = () => { if (p.response_window > 0) { p.response_window = Math.max(1, numOrNull($("rw")) ?? 3); scheduleRecompute(); } };
   $("rm").oninput = () => { p.response_window_margin = Math.max(0, numOrNull($("rm")) ?? 0); scheduleRecompute(); };
   // time smoothing: one setting, two sliders (under the traces, and under Timing because the metrics use it)
+  for (const id of ["smm", "smm2"]) $(id).onchange = () => { p.smooth_mode = $(id).checked ? "segments" : "box"; showSmoothing(); scheduleRecompute(); };
   for (const id of ["sm", "sm2"]) $(id).oninput = () => { p.smooth_traces = +$(id).value; showSmoothing(); if (p.smooth_traces > 0) { S.tsrc = "smoothed"; $("tsrc").value = "smoothed"; } scheduleRecompute(); };
   $("rf").oninput = () => { p.rise_time_fraction = +$("rf").value; $("rfv").textContent = `${Math.round(p.rise_time_fraction * 100)} %`; scheduleRecompute(); };
   const readGates = () => {

@@ -211,6 +211,14 @@ const smoothRadius = (f) => (V.smoothed_xy === null || V.smoothed_xy === undefin
 const VSTRIDE = NVF > 1 ? V.frames[1] - V.frames[0] : 1;
 const timeRadius = () => (V.smoothed_xy === null || V.smoothed_xy === undefined || S.tsrc !== "smoothed" ? 0
   : Math.round(Math.floor(SCR.params.smooth_traces || 0) / VSTRIDE));
+// viewer frame vf + k, kept within the movie and (smoothing in segments) within the stretch of vf: baseline,
+// response or calibration; beyond its edge the edge frame is repeated, as for the traces
+function timeNeighbour(vf, k) {
+  let lo = 0, hi = NVF - 1;
+  const starts = FHScreen.segmentStarts(SCR.events, SCR.params.smooth_mode), f0 = V.frames[vf];
+  for (const s of starts) { if (s <= f0) { while (lo < NVF - 1 && V.frames[lo] < s) lo++; } else { while (hi > 0 && V.frames[hi] >= s) hi--; } }
+  return Math.min(hi, Math.max(lo, vf + k));
+}
 function composite(frs, pr, f = 1, own = 0) {
   const fr = frs[own], c = document.createElement("canvas"); c.width = fr.w; c.height = fr.h;
   const x = c.getContext("2d"), img = x.createImageData(fr.w, fr.h), out = img.data, dc = fr.c, dg = fr.g, { tauIdx, gain, L } = LT;
@@ -231,7 +239,7 @@ function tileImage(t, vf, then) {
   const fk = frameKey(t, vf), key = `${fk}|${S.isrc}|${S.layer}|${renderVersion}`;
   let c = compCache.get(key); if (c) return c;
   const rt = timeRadius(), frs = [];  // the frame and its neighbours (the edge frame repeated, as for the traces)
-  for (let k = -rt; k <= rt; k++) frs.push(request(frameKey(t, Math.min(NVF - 1, Math.max(0, vf + k))), then));
+  for (let k = -rt; k <= rt; k++) frs.push(request(frameKey(t, timeNeighbour(vf, k)), then));
   const pr = S.isrc === "projection" ? request(projKey(t), then) : null;
   if (frs.some(fr => !fr) || (S.isrc === "projection" && !pr)) return null;
   c = composite(frs, pr, t.L ? t.L.factor : F0, rt); compCache.set(key, c); return c;
@@ -342,7 +350,7 @@ function drawViewer() {
 function viewKeys(vf) {
   const L = chooseLevel(view.s), r = vwrap.getBoundingClientRect(), rt = timeRadius(), keys = [];
   const tiles = L === OVERVIEW ? [{ L: null }] : tilesInView(L, r.width, r.height, view);
-  for (const t of tiles) for (let k = -rt; k <= rt; k++) keys.push(frameKey(t, Math.min(NVF - 1, Math.max(0, vf + k))));
+  for (const t of tiles) for (let k = -rt; k <= rt; k++) keys.push(frameKey(t, timeNeighbour(vf, k)));
   return keys;
 }
 const frameReady = (vf) => viewKeys(vf).every(k => rawCache.has(k) || FAILED.has(k));  // (a missing file: play on)

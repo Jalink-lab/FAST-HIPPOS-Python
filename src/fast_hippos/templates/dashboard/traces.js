@@ -46,7 +46,12 @@ function drawTraces() {
   const ev = EV, xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
   shadeWindows(ctx, TP);
   const k = K(); let nvis = 0; for (let i = 0; i < N; i++) if (visible(i)) nvis++;
-  if (S.tmode === "lines") {
+  // with a selection, everything else is dim grey, so that the selected traces (layer tracesSel) stand out
+  const dim = S.sel.size > 0; if (dim) ctx.globalAlpha = 0.35;
+  if (S.tmode === "lines" && dim) {
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = nvis > 1000 ? 0.6 : 1;
+    for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) { ctx.beginPath(); let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } ctx.stroke(); }
+  } else if (S.tmode === "lines") {
     const alpha = nvis > 1000 ? 0.18 : nvis > 200 ? 0.35 : 0.7; ctx.lineWidth = nvis > 1000 ? 0.6 : 1;
     const drawOne = (i) => { ctx.beginPath(); let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } ctx.stroke(); };
     const gray = css("--trace-gray"), hit = css("--hit");
@@ -60,6 +65,7 @@ function drawTraces() {
     for (const g of groups) drawDensity(ctx, g.ids, k, g.color);
     for (const g of groups) drawBand(ctx, xs, bandStats(g.ids, k), g.median, 0, 0, 1.6);
   }
+  ctx.globalAlpha = 1;
   ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.font = "11px system-ui"; ctx.fillStyle = css("--muted");
   for (const [f, name] of [[ev.stimulation, "stim"], [ev.calibration, "cal"]]) if (f !== null && f !== undefined && !ev.baseline_only) { const x = TP.X(eventX(f)); ctx.beginPath(); ctx.moveTo(x, TP.m.t); ctx.lineTo(x, TP.m.t + TP.ph); ctx.stroke(); ctx.fillText(name, x + 3, TP.m.t + 10); }
   ctx.restore();
@@ -77,8 +83,8 @@ function drawTracesSel() {
     const xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
     drawBand(ctx, xs, bandStats([...S.sel], K()), css("--sel"), 0.12, 0.25, 2);
   } else {
-    const w = n <= 10 ? 1.6 : n <= 50 ? 1.1 : 0.8, a = n <= 50 ? 1 : 0.55;
-    for (const i of S.sel) { if (n <= 10) traceLine(ctx, i, css("--bg"), w + 1.5); ctx.globalAlpha = a; traceLine(ctx, i, S.tcol === "cell" ? cellColor(i) : css("--sel"), w); ctx.globalAlpha = 1; }
+    const w = n <= 10 ? 2.6 : n <= 50 ? 1.8 : 1.2, a = n <= 50 ? 1 : 0.7;  // thicker than the other traces
+    for (const i of S.sel) { if (n <= 50) traceLine(ctx, i, css("--bg"), w + 1.5); ctx.globalAlpha = a; traceLine(ctx, i, S.tcol === "cell" ? cellColor(i) : css("--sel"), w); ctx.globalAlpha = 1; }
   }
   ctx.restore();
 }

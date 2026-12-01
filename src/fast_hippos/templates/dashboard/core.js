@@ -19,6 +19,7 @@ const SCR = {
   pass: {}, route: null, routeBusy: false,
   on: !!D.screening.enabled,  // screening for hits: off = no hits at all (switched on in the pane: try criteria)
 };
+SCR.params.smooth_mode = SCR.params.smooth_mode || "box";  // dashboards of before the choice: a plain moving mean
 SCR.params.criteria.forEach(c => { c.logic = (c.logic || SCR.params.logic || "OR").toUpperCase(); });
 const SCR0 = JSON.stringify({ events: SCR.events, params: SCR.params, mode: SCR.mode, on: SCR.on });
 const manualKey = () => [...SCR.manual].sort((a, b) => a - b).join(","), MANUAL0 = manualKey();
@@ -69,9 +70,11 @@ function select(i, ev) {
   selectionChanged();
 }
 function selectMany(list, add) { if (!add) S.sel.clear(); list.forEach(i => S.sel.add(i)); selectionChanged(); }
+let hadSelection = false;
 function selectionChanged() {
   outlinesChanged();
   invalidate(...ON.selection);
+  if (hadSelection !== S.sel.size > 0) { hadSelection = S.sel.size > 0; invalidate("traces"); }  // the others dim (or not)
   if (S.show === "sel") invalidate("traces", "hist", "scatter", "kymo");
   if (S.rows === "sel") invalidate("table");
   updateChips();

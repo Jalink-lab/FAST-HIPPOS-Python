@@ -27,13 +27,26 @@ const FHScreen = (() => {
     const b = Math.max(r1 - m, r0); return [Math.max(b - w, r0), b];
   }
 
-  function smooth(K, T, N, radius) {
+  // frames where the time smoothing starts afresh (mode 'segments': the stimulation and the calibration), as
+  // kymograph.segment_starts
+  function segmentStarts(ev, mode) {
+    if (mode !== "segments" || !ev || ev.baseline_only) return [];
+    return [ev.stimulation, ev.calibration].filter(f => f !== null && f !== undefined);
+  }
+  // per frame the first and last frame of its stretch (the whole movie without starts)
+  function segmentBounds(T, starts = []) {
+    const lo = new Int32Array(T), hi = new Int32Array(T).fill(T - 1);
+    const edges = [0, ...[...new Set(starts.map(Math.trunc))].filter(s => s > 0 && s < T).sort((a, b) => a - b), T];
+    for (let j = 0; j + 1 < edges.length; j++) for (let t = edges[j]; t < edges[j + 1]; t++) { lo[t] = edges[j]; hi[t] = edges[j + 1] - 1; }
+    return { lo, hi };
+  }
+  function smooth(K, T, N, radius, starts = []) {
     const r = Math.floor(radius);
     if (r <= 0) return K;
-    const out = new Float32Array(T * N);
+    const out = new Float32Array(T * N), { lo, hi } = segmentBounds(T, starts);
     for (let i = 0; i < N; i++) for (let t = 0; t < T; t++) {
       let s = 0, n = 0;
-      for (let k = -r; k <= r; k++) { const tt = Math.min(T - 1, Math.max(0, t + k)); const v = K[tt * N + i]; if (!Number.isNaN(v)) { s += v; n++; } }
+      for (let k = -r; k <= r; k++) { const tt = Math.min(hi[t], Math.max(lo[t], t + k)); const v = K[tt * N + i]; if (!Number.isNaN(v)) { s += v; n++; } }
       out[t * N + i] = n ? s / n : nan;
     }
     return out;
@@ -284,6 +297,6 @@ const FHScreen = (() => {
     return r.value;
   }
 
-  return { windows, timedWindow, smooth, metrics, hits, order, otsuLog10, routeSteps, optimizePath, isGate, gatePoints, inPolygon, gatePass };
+  return { windows, timedWindow, segmentStarts, segmentBounds, smooth, metrics, hits, order, otsuLog10, routeSteps, optimizePath, isGate, gatePoints, inPolygon, gatePass };
 })();
 if (typeof module !== "undefined") module.exports = FHScreen;
