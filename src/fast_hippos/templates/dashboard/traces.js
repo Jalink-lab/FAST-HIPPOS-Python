@@ -12,9 +12,20 @@ function groupsForBands() {
   }
   return vis.length ? [{ ids: vis, color: css("--accent"), median: css("--mean"), name: "cells" }] : [];
 }
+// per frame the 10, 25, 50, 75 and 90 % points of the cells (linear interpolation, as quantiles() in plot.js); a typed
+// array sorted natively: about ten times faster than sorting a plain array, which matters for 10 000 cells
 function bandStats(ids, k) {
-  const q = [0.1, 0.25, 0.5, 0.75, 0.9], out = q.map(() => new Float64Array(T)), col = new Float64Array(ids.length);
-  for (let t = 0; t < T; t++) { for (let j = 0; j < ids.length; j++) col[j] = k[t * N + ids[j]]; const v = quantiles(Array.from(col), q); v.forEach((x, m) => out[m][t] = x); }
+  const q = [0.1, 0.25, 0.5, 0.75, 0.9], out = q.map(() => new Float64Array(T)), buf = new Float64Array(ids.length);
+  for (let t = 0; t < T; t++) {
+    let n = 0; const row = t * N;
+    for (let j = 0; j < ids.length; j++) { const v = k[row + ids[j]]; if (Number.isFinite(v)) buf[n++] = v; }
+    const a = buf.subarray(0, n).sort();
+    for (let m = 0; m < q.length; m++) {
+      if (!n) { out[m][t] = NaN; continue; }
+      const p = (n - 1) * q[m], i = Math.floor(p), f = p - i;
+      out[m][t] = i + 1 < n ? a[i] * (1 - f) + a[i + 1] * f : a[i];
+    }
+  }
   return out;
 }
 function drawBand(ctx, xs, stats, color, alphaOuter = 0.13, alphaInner = 0.28, lw = 2) {
@@ -48,7 +59,11 @@ function drawDensity(ctx, ids, k) {
 // width and opacity of the lines of the 'lines' view: thick and clear for a few cells, thinner and lighter for many
 function lineLook(n) { return n <= 50 ? [2, 0.95] : n <= 200 ? [1.6, 0.8] : n <= 1000 ? [1.3, 0.55] : [0.8, 0.25]; }
 const HIT_LINES_MAX = 50;  // density view, Color: hits: up to this many hits as lines, more as their 50/80 % band
-function polyline(ctx, xs, k, i) { ctx.beginPath(); let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } ctx.stroke(); }
+function addTrace(ctx, xs, k, i) { let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } }
+function polyline(ctx, xs, k, i) { ctx.beginPath(); addTrace(ctx, xs, k, i); ctx.stroke(); }
+// many traces of one colour as one path: one stroke instead of one per cell, much faster for thousands of cells; in
+// one path overlapping lines do not darken each other, which is fine for the dimmed traces behind a selection only
+function polylines(ctx, xs, k, ids) { ctx.beginPath(); for (const i of ids) addTrace(ctx, xs, k, i); ctx.stroke(); }
 // the hits over the density: thin pink lines (a few hits), or the outlines of their 50 % (solid) and 80 % (dashed) range
 function drawHitsOverDensity(ctx, xs, k) {
   const hits = []; for (let i = 0; i < N; i++) if (visible(i) && HIT[i]) hits.push(i);
@@ -78,7 +93,8 @@ function drawTraces() {
   const dim = dimOthers(); if (dim) ctx.globalAlpha = 0.35;
   if (S.tmode === "lines" && dim) {
     ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = lineLook(nvis)[0] * 0.8;
-    for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) polyline(ctx, xs, k, i);
+    const rest = []; for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) rest.push(i);
+    polylines(ctx, xs, k, rest);
   } else if (S.tmode === "lines") {
     const [lw, alpha] = lineLook(nvis); ctx.lineWidth = lw;
     const drawOne = (i) => polyline(ctx, xs, k, i);
@@ -93,7 +109,7 @@ function drawTraces() {
     const groups = groupsForBands(), all = []; for (let i = 0; i < N; i++) if (visible(i)) all.push(i);
     drawDensity(ctx, all, k);
     if (S.tcol === "hit") drawHitsOverDensity(ctx, xs, k);
-    for (const g of groups) { drawBand(ctx, xs, bandStats(g.ids, k), css("--bg"), 0, 0, 3.6); drawBand(ctx, xs, bandStats(g.ids, k), g.median, 0, 0, 1.6); }
+    for (const g of groups) { const st = bandStats(g.ids, k); drawBand(ctx, xs, st, css("--bg"), 0, 0, 3.6); drawBand(ctx, xs, st, g.median, 0, 0, 1.6); }
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.font = "11px system-ui"; ctx.fillStyle = css("--muted");

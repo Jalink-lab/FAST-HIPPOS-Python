@@ -2,6 +2,27 @@
 
 The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers that version as an update.
 
+## 0.1.0b6
+
+A dashboard that puts the image and the traces first, and time smoothing that keeps the steps sharp.
+
+- **New layout of the dashboard.** The traces are large, next to the image, and can be shown full screen (⤢). The
+  time slider is under the image (**T**, with play and speed), and the Screening pane is at the bottom, folded until
+  you open it.
+- **Drag the time line** in the traces to go through the time-lapse.
+- **Time smoothing that keeps the steps at S and C.** By default the baseline, the response and the calibration are
+  smoothed each on their own, so the steps at the stimulation and calibration stay one frame wide and the baseline,
+  peak and rise time are not blurred by them. Untick *not across S and C* (dashboard) or set *Time smoothing across S
+  and C* (window) for the plain moving mean of before. With time smoothing on, re-applied images can get slightly
+  different values and hits; dashboards made before keep the plain mean.
+- The time-smoothing slider is under the traces and under Screening → Timing (one setting).
+- **Traces:** a line per cell, each in its own colour, is the start; lines are thicker and clearer. With two or more
+  cells selected, the other traces are dim grey.
+- **Density view:** the colours of the chosen LUT, 25, 50 or 100 lifetime bins (50 by default), sharp blocks; with
+  *Color: hits* the hits are drawn on top (as lines, or as their 50/80 % range when there are more than 50).
+- The empty *Readout* box in the top bar of dashboards without a second readout is gone.
+- **Faster traces for large images:** with 10 000 cells the traces redraw 3 to 6 times faster (also the Timing graph
+  of the Screening pane), so dragging thresholds and changing views no longer stutters.
 ## 0.1.0b5
 
 - **Cellpose on Intel Macs, second part.** Some packages that Cellpose needs (e.g. `llvmlite`) no longer come ready-made
