@@ -46,7 +46,10 @@ The plot shows the average trace of all cells, with the baseline (blue), the res
   response), with an optional margin.
 - **time smoothing** averages the traces over ± this number of frames, for noisy data. The values of the cells, and
   so the hits, are computed from the smoothed traces. It is the same setting as *Time smoothing* under the traces
-  (see [the dashboard](dashboard.md#traces)): moving one slider moves the other. **rise** is the fraction of the
+  (see [the dashboard](dashboard.md#traces)): moving one slider moves the other. With **not across S and C** (on by
+  default) the baseline, the response and the calibration are smoothed each on their own, and the frames in which the
+  population is still changing at S or C are not smoothed at all, so that the steps do not blur the baseline, the
+  peak or the rise time. **rise** is the fraction of the
   maximal response that defines the *Rise time (frames)*.
 
 ## Quality gates
@@ -118,7 +121,8 @@ separates, for instance cells with a high marker intensity *and* a low response,
 1. In the scatter plot, choose two cell values for x and y, with *log* where the values span orders of magnitude.
    These can be the values of the response (as for the other criteria) and the measures of the cell from the
    segmentation: *Mean intensity*, *Area (µm²)* and *Circularity*. Not a value at a frame, nor a position.
-2. Click **✎ Gate** and drag a box or a lasso around the cells (++l++ switches between them, ++esc++ cancels).
+2. Click **✎ Gate** and drag a box or a lasso around the cells (*Select* in the top bar chooses which, ++esc++
+   cancels).
 3. The gate appears in the plot and in the criteria list, as an **AND** criterion. Its cells turn pink.
 
 In the criteria list a gate can be switched between AND and OR and between *inside* and *outside*, and removed (✕);

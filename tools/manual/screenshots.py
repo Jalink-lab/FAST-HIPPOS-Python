@@ -95,6 +95,8 @@ def dashboard_shots(page: Page, base: str, out: Path, want) -> None:
             box = scr.locator("fieldset, .box, .blk, section, div", has=page.locator(f"text=/^{title}/i")).last
             save(box, name)
     page.click("#scrtoggle")
+    # the top bar stays in place (it is sticky): over a panel taller than the window it would cover the panel title
+    page.add_style_tag(content=".toolbar { position: static !important; }")
     for name, title in (("dash_image", "Image"), ("dash_traces", "Traces"), ("dash_kymograph", "Kymograph"),
                         ("dash_distribution", "Distribution"), ("dash_scatter", "Scatter"), ("dash_cells", "Cells")):
         if want(name):

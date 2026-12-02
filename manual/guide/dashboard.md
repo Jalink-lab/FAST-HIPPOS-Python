@@ -18,7 +18,8 @@ The name of the image, the number of cells and frames, the stimulation and calib
 *set* = from the settings, *this image* = [set for this image only](own-settings.md)) and the number of hits (not when
 screening is off). Below it: the lookup table and the lifetime range of the images, which cells are shown, and how
 to select (box or lasso). *Files ▾* lists the files of the image and its run: tables, `.rgn`
-files, plots and the log. *↑ Overview* goes to the overview of the experiment, ◐ switches between light and dark.
+files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
+overview of the experiment, ◐ switches between light and dark.
 
 The time-lapse is played with the **T** slider under the image (see [Image](#image)).
 
@@ -28,8 +29,9 @@ The time-lapse is played with the **T** slider under the image (see [Image](#ima
 the cell is highlighted (yellow, or orange in the light theme) everywhere, and the *Cell* card shows it in detail.
 
 **Select** cells by clicking; ++ctrl++ + click adds or removes a cell. ++shift++ + drag selects a box or a free-hand
-lasso in the image and the scatter plot (++l++ switches between them), or a range of columns in the kymograph. The
-selection is outlined in all views. ++esc++ clears it.
+lasso in the image and the scatter plot (*Select* in the top bar chooses which), a range of columns in the kymograph,
+or a range of lifetimes in the distribution; with ++ctrl++ the cells are added to the selection. The selection is
+outlined in all views, and with two or more cells selected the other traces turn dim grey. ++esc++ clears it.
 
 ## The panels
 
@@ -48,9 +50,10 @@ the screening on also opens it).
 ![The image panel](../images/dash_image.png){ .shot width="600" }
 </figure>
 
-The lifetime image of the current frame: colour shows the lifetime, brightness the intensity. *Outlines* (below
-the image) shows the outlines of all cells, of the hits, or of the selection only; untick it (or press ++o++) to see
-the image without any outlines.
+The lifetime image of the current frame: colour shows the lifetime, brightness the intensity. The image area is
+square, so that a square image fills it; the Traces panel next to it is as tall. *Outlines* (below the image) shows
+the outlines of all cells, of the hits, or of the selection only; untick it (or press ++o++) to see the image without
+any outlines.
 
 - The **T** slider under the image goes through the frames (or ++left++ / ++right++); ▶ (++space++) plays the
   time-lapse, at 2, 5, 10 or 20 frames per second (the selector on the right). Playing waits for every frame to be
@@ -67,10 +70,10 @@ the image without any outlines.
   (*Display and output → Advanced settings → Smoothing*).
 - *Cells* colours the cells by a value instead, for instance their response, so that you see where the responders
   are. *Intensity* plays the intensity as a movie, or shows its projection.
-- *Show*: **lifetime** or **additional channel**. The second shows the intensity of the additional channel in grey
+- *Show* (++a++): **lifetime** or **additional channel**. The second shows the intensity of the additional channel in grey
   (only for images analyzed with this version of FAST-HIPPOS, and with an additional channel).
 - *route* shows the visiting order of the hits in the `.rgn` files.
-- ⤢ shows the image full-screen.
+- ⤢ (++shift+f++) shows the image full-screen.
 
 Large images (longer than 1024 pixels) are shown as an overview; zooming in loads the full resolution for the visible
 part.
@@ -81,19 +84,33 @@ part.
 ![The traces panel](../images/dash_traces.png){ .shot width="600" }
 </figure>
 
-The lifetime over time, next to the image. *View* chooses how: every cell its own line (**lines**, the start), the
-median of each group with bands that hold 50 % and 80 % of the cells (**bands**), or a density map (**density**, for
-thousands of cells). *Color* gives every cell its own colour (**per cell**, the start) or colours the hits pink and the
-other cells grey (**hits**). The coloured backgrounds mark the baseline (blue), the response (orange) and the
+The lifetime over time, next to the image. *View* chooses how: every cell its own line (**lines**, ++l++, the start),
+the median of each group with bands that hold 50 % and 80 % of the cells (**bands**, ++b++), or a density map
+(**density**, ++d++). *Color* (++c++) gives every cell its own colour (**per cell**, the start) or colours the hits pink
+and the other cells grey (**hits**). The coloured backgrounds mark the baseline (blue), the response (orange) and the
 calibration (green).
+
+- **lines**: with many cells the lines are thin and partly transparent, so that the bundle stays readable and the
+  page stays fast.
+- **density**: for every frame a histogram of the cells over the lifetime axis, in the colours of the *LUT* of the
+  top bar; each frame is scaled to its own fullest bin, so that it shows the shape of the distribution at that time.
+  *Bins* sets the number of lifetime bins (25, 50 or 100): fewer bins give a smoother picture. With *Color: hits*
+  the hits are drawn on top in pink: as lines when there are at most 50, otherwise as the outlines of their 50 %
+  (solid) and 80 % (dashed) range.
+- Selected cells are drawn as the view draws the cells: as lines in the lines and density views (the other traces
+  then turn dim grey), as a band of their own in the bands view.
 
 - The vertical line is the current frame: drag it (or press beside the traces and drag) to go through the time-lapse.
   Clicking a trace selects its cell.
-- **Time smoothing** averages the traces over ± this number of frames, for noisy data; *Show* switches between the
-  raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits (it is
-  also under *Screening → Timing*, see [Choosing the hits](choosing-hits.md#timing)), and for the image (see
+- **Time smoothing** averages the traces over ± this number of frames, for noisy data; *Show* (++s++) switches
+  between the raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits
+  (it is also under *Screening → Timing*, see [Choosing the hits](choosing-hits.md#timing)), and for the image (see
   [Image](#image)).
-- ⤢ shows the traces full-screen.
+- **not across S and C** (on by default) smooths the baseline, the response and the calibration each on their own,
+  so that the steps at the stimulation and the calibration stay sharp. A step often takes two or three frames: those
+  frames are found from the median of all cells (until it has made 95 % of the step) and are not smoothed at all.
+  Untick it for a plain moving mean over all frames.
+- ⤢ (++shift+t++) shows the traces full-screen.
 
 ### Kymograph
 
@@ -116,7 +133,8 @@ response, lowest first: the weak responders are then on the left. The pink ticks
 
 The **distribution** of the lifetimes in the current frame, with the hits and the selection outlined. *log*
 makes the count axis logarithmic, so that a few cells in a tail stay visible next to a high peak, for instance the
-low responders of a screen. The **scatter plot** shows
+low responders of a screen. ++shift++ + drag selects the cells in a range of lifetimes (in the current frame), for
+instance that tail. The **scatter plot** shows
 any two values against each other, optionally on log axes, with the cells that are positive for the additional
 channel outlined. A lasso in the scatter plot (++shift++ + drag) selects a population, for instance all cells with
 a low baseline and a high response. **✎ Gate** draws such a region as a hit criterion instead, which then works for
@@ -139,7 +157,7 @@ value and whether it passes (✓). This is the place to see *why* a cell is, or 
 </figure>
 
 All cells with all their values, by their names (hover a header for its meaning and its column in `cells.tsv`; all of them are listed in [Cell values](../reference/metrics.md)). Click a column header to sort. *Rows* shows all cells, the hits, the selection or
-the valid cells. *Select hits* selects the hits.
+the valid cells. *Select hits* (++h++) selects the hits.
 
 ## Exports
 
@@ -158,14 +176,24 @@ instance when new results arrive after *↻ Apply*, it also keeps the frame, zoo
 
 ## Keys
 
+The keys work wherever you clicked last, except while typing in a text or number field. Each control shows its key
+(a small key next to it), and *⌨ Keys* in the top bar lists them all.
+
 | Key | |
 |---|---|
 | ++space++ | play / pause the time-lapse (waits for each frame to load) |
 | ++arrow-left++ ++arrow-right++ | previous / next frame |
+| ++home++ ++end++ | first / last frame |
 | ++f++ | fit the image |
-| ++z++ | zoom to the selection (or the hits) |
 | ++1++ | show the image at 100 % |
+| ++z++ | zoom to the selection (or the hits) |
 | ++o++ | show or hide the cell outlines |
-| ++l++ | switch between box and lasso selection |
+| ++a++ | image: lifetime or additional channel |
+| ++shift+f++ | image full screen |
+| ++l++ ++b++ ++d++ | traces: lines, bands, density |
+| ++c++ | traces: colour per cell or hits |
+| ++s++ | traces: raw or smoothed (with time smoothing on) |
+| ++shift+t++ | traces full screen |
+| ++h++ | select the hits |
 | ++esc++ | clear the selection |
 | ++question++ or ++f1++ | the manual, at the part about the panel under the mouse (also: the **?** behind a panel title, *? Help* in the top bar) |

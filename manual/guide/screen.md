@@ -100,7 +100,7 @@ this in two places:
 </figure>
 
 Not compared are the settings that do not change the results: the images and folders, the labels, the
-display settings (except *Time smoothing*), the `.rgn` settings (file size, route, axes), the Cellpose environments,
+display settings (except *Time smoothing* and *Time smoothing across S and C*), the `.rgn` settings (file size, route, axes), the Cellpose environments,
 hand-picked hits, and the [settings of single images](own-settings.md), which are deliberate differences. When the
 hit criteria differ, the *Cells* panel draws no threshold lines.
 

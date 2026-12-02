@@ -169,7 +169,8 @@ Things to try:
   down shows its trace and why it is, or is not, a hit.
 - Click **Select hits** and then **Zoom to selection**.
 - Press ++space++ to play the time-lapse, or drag the time line in the traces.
-- Under the traces, set *Color* to **hits**: the traces of the hits turn pink.
+- Under the traces, set *Color* to **hits** (or press ++c++): the traces of the hits turn pink. *⌨ Keys* at the
+  top lists all keys.
 - Open the *Screening* pane at the bottom of the page (▸) and drag the threshold of a criterion (the black marker on its
   histogram): the hits change at once, everywhere.
 - Go to frame 15 and look at the *Scatter* plot: the hits (pink) are the cells with a bright marker and a low
