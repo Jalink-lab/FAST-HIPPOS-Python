@@ -33,7 +33,9 @@ function drawScatter() {
     ctx.fillStyle = HIT[i] ? hit : base; ctx.globalAlpha = HIT[i] ? 0.9 : 0.5; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   }
   if (S.sclass && C.class_additional) {  // outline the additional-channel positive cells
-    ctx.globalAlpha = 0.95; ctx.strokeStyle = css("--class-pos"); ctx.lineWidth = r > 2 ? 1.3 : 1;
+    // many circles: hairlines (see lineLook in traces.js: wider strokes are slow on high-resolution screens)
+    let npos = 0; for (const [i] of SP.pts) if (C.class_additional[i] === 1) npos++;
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = css("--class-pos"); ctx.lineWidth = npos > MANY_LINES ? hairline() : r > 2 ? 1.3 : 1;
     for (const [i, x, y] of SP.pts) if (C.class_additional[i] === 1) { ctx.beginPath(); ctx.arc(x, y, r + 1.6, 0, 7); ctx.stroke(); }
   }
   drawGates(ctx);

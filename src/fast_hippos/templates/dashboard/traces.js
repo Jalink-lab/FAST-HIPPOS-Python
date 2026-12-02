@@ -57,7 +57,13 @@ function drawDensity(ctx, ids, k) {
   ctx.drawImage(densCanvas, TP.m.l - dx, TP.m.t, TP.pw + 2 * dx, TP.ph);
 }
 // width and opacity of the lines of the 'lines' view: thick and clear for a few cells, thinner and lighter for many
-function lineLook(n) { return n <= 50 ? [2, 0.95] : n <= 200 ? [1.6, 0.8] : n <= 1000 ? [1.3, 0.55] : [0.8, 0.25]; }
+// Many lines must be hairlines: at most one screen pixel wide (1 / devicePixelRatio). The graphics card draws those
+// directly, but a wider line as a filled shape: on a high-resolution screen (150-200 %) about 3 ms per line and
+// redraw, so 10 000 lines froze the page for a minute at every click that redraws the traces (deselecting, switching
+// tabs). Up to 50 lines may be thick; more are hairlines, made visible by their opacity instead.
+const MANY_LINES = 50;
+const hairline = () => 1 / (window.devicePixelRatio || 1);
+function lineLook(n) { return n <= MANY_LINES ? [2, 0.95] : n <= 200 ? [hairline(), 0.9] : n <= 1000 ? [hairline(), 0.65] : [hairline(), 0.3]; }
 const HIT_LINES_MAX = 50;  // density view, Color: hits: up to this many hits as lines, more as their 50/80 % band
 function addTrace(ctx, xs, k, i) { let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } }
 function polyline(ctx, xs, k, i) { ctx.beginPath(); addTrace(ctx, xs, k, i); ctx.stroke(); }
@@ -70,7 +76,8 @@ function drawHitsOverDensity(ctx, xs, k) {
   if (!hits.length) return;
   const hit = css("--hit"), bg = css("--bg");
   if (hits.length <= HIT_LINES_MAX) {
-    for (const [col, w] of [[bg, 2.6], [hit, 1.3]]) { ctx.strokeStyle = col; ctx.lineWidth = w; for (const i of hits) polyline(ctx, xs, k, i); }
+    const edge = hits.length <= 10;  // (at most 50 hits: few enough for lines wider than a pixel)
+    for (const [col, w] of edge ? [[bg, 2.6], [hit, 1.3]] : [[hit, 1.3]]) { ctx.strokeStyle = col; ctx.lineWidth = w; for (const i of hits) polyline(ctx, xs, k, i); }
     return;
   }
   const st = bandStats(hits, k), edge = (q, dash) => {
@@ -92,7 +99,7 @@ function drawTraces() {
   // out; one selected cell (e.g. a click) keeps the others as they are
   const dim = dimOthers(); if (dim) ctx.globalAlpha = 0.35;
   if (S.tmode === "lines" && dim) {
-    ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = lineLook(nvis)[0] * 0.8;
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = hairline();
     const rest = []; for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) rest.push(i);
     polylines(ctx, xs, k, rest);
   } else if (S.tmode === "lines") {
@@ -131,8 +138,9 @@ function drawTracesSel() {
     const xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
     drawBand(ctx, xs, bandStats([...S.sel], K()), css("--sel"), 0.12, 0.25, 2);
   } else {
-    const w = n <= 10 ? 3.2 : n <= 50 ? 2.4 : 1.6, a = n <= 50 ? 1 : 0.7;  // thicker than the other traces
-    for (const i of S.sel) { if (n <= 50) traceLine(ctx, i, css("--bg"), w + 1.5); ctx.globalAlpha = a; traceLine(ctx, i, S.tcol === "cell" ? cellColor(i) : css("--sel"), w); ctx.globalAlpha = 1; }
+    // thicker than the other traces; more than MANY_LINES selected: hairlines (see lineLook), fully opaque
+    const w = n <= 10 ? 3.2 : n <= MANY_LINES ? 2.4 : hairline(), a = n <= MANY_LINES ? 1 : 0.85;
+    for (const i of S.sel) { if (n <= 10) traceLine(ctx, i, css("--bg"), w + 1.5); ctx.globalAlpha = a; traceLine(ctx, i, S.tcol === "cell" ? cellColor(i) : css("--sel"), w); ctx.globalAlpha = 1; }
   }
   ctx.restore();
 }
