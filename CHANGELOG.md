@@ -2,6 +2,24 @@
 
 The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers that version as an update.
 
+## 0.1.0b7
+
+Keyboard shortcuts that always work, and time smoothing that respects steps of several frames.
+
+- **Keyboard shortcuts** in the dashboard work wherever you clicked last (not while typing in a number field), and each
+  key has one meaning. New: **L**, **B**, **D** for the traces view (lines, bands, density), **C** colour per cell or
+  hits, **S** raw or smoothed, **A** lifetime or additional channel, **H** select the hits, **Home**/**End** first and last
+  frame, **Shift+T** traces full screen. The key is shown on each control, and **⌨ Keys** in the top bar lists them all.
+  The box/lasso key is gone (the buttons stay).
+- **Time smoothing and steps of several frames.** The change at the stimulation and the calibration often takes two
+  or three frames. With *not across S and C* those frames are now found from the median of all cells and left
+  unsmoothed, so they are not averaged into the baseline or the plateaus.
+- **Selected cells** are shown as the view shows the cells: as lines in the lines and density views (also when many are
+  selected), as a band in the bands view, where the other cells are no longer dimmed.
+- **Shift+drag in the Distribution** selects the cells in a range of lifetimes (in the current frame); with Ctrl they
+  are added to the selection.
+- The image area is square, and the Traces card is as tall as the Image card.
+
 ## 0.1.0b6
 
 A dashboard that puts the image and the traces first, and time smoothing that keeps the steps sharp.

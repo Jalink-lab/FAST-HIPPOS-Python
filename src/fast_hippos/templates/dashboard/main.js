@@ -89,7 +89,7 @@ function initKeys() {
   $("keysMenu").innerHTML = groups.map(g => `<div class="grp">${g}</div>` + KEYS.filter(k => k.group === g).map(k =>
     `<div class="krow"><span class="kk">${k.show.map(s => `<kbd>${esc(s)}</kbd>`).join(k.show.length > 1 && k.show[0] === "Shift" ? "+" : " ")}</span><span>${esc(k.what)}</span></div>`).join("")).join("")
     + '<div class="grp">Mouse</div><div class="krow"><span class="kk"><kbd>Ctrl</kbd>+click</span><span>add / remove a cell</span></div>'
-    + '<div class="krow"><span class="kk"><kbd>Shift</kbd>+drag</span><span>select a box or lasso (image, scatter) or a range (kymograph)</span></div>'
+    + '<div class="krow"><span class="kk"><kbd>Shift</kbd>+drag</span><span>select a box or lasso (image, scatter) or a range (kymograph, distribution)</span></div>'
     + '<div class="krow"><span class="kk"><kbd>Ctrl</kbd>+scroll</span><span>zoom (image, kymograph)</span></div>';
 }
 function initControls() {

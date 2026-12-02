@@ -70,9 +70,9 @@
       <input type="range" id="kzoom" min="0" max="100" value="0" style="flex:1"><span class="muted" id="kinfo"></span></div>
   </section>
   <section class="panel dist">
-    <div class="panel-h"><h2 data-help="guide/dashboard#distribution-and-scatter" title="Histogram of the lifetimes of the cells chosen under 'Show', in the current frame">Distribution</h2><span id="distinfo" class="muted"></span><span class="sp"></span>
+    <div class="panel-h"><h2 data-help="guide/dashboard#distribution-and-scatter" title="Histogram of the lifetimes of the cells chosen under 'Show', in the current frame. Shift+drag selects the cells in a range of lifetimes (Ctrl adds them to the selection).">Distribution</h2><span id="distinfo" class="muted"></span><span class="sp"></span>
       <label class="muted" title="Logarithmic count axis: also shows the few cells in the tails next to a high peak (e.g. low responders)"><input type="checkbox" id="hlog"> log</label></div>
-    <div class="stack"><canvas id="hib"></canvas></div>
+    <div class="stack"><canvas id="hib"></canvas><svg id="hsvg" class="selsvg"></svg></div>
   </section>
   <section class="panel scatter">
     <div class="panel-h"><h2 data-help="guide/dashboard#distribution-and-scatter" title="Every cell as a point, for two of its values (choose x and y). Shift+drag selects cells; useful to find groups and set thresholds.">Scatter</h2><span class="sp"></span>
@@ -155,7 +155,7 @@
     </div>
   </section>
 </main>
-<p class="help">Click a cell, trace, kymograph column, point or row to select it; <kbd>Ctrl</kbd>+click adds/removes; <kbd>Shift</kbd>+drag selects a box or lasso (image, scatter) or a range (kymograph). Drag to pan, <kbd>Ctrl</kbd>+scroll to zoom, double-click a cell to zoom to it. All keys: <b>⌨ Keys</b> at the top. <span id="ver"></span></p>
+<p class="help">Click a cell, trace, kymograph column, point or row to select it; <kbd>Ctrl</kbd>+click adds/removes; <kbd>Shift</kbd>+drag selects a box or lasso (image, scatter) or a range (kymograph, distribution). Drag to pan, <kbd>Ctrl</kbd>+scroll to zoom, double-click a cell to zoom to it. All keys: <b>⌨ Keys</b> at the top. <span id="ver"></span></p>
 <div id="tip"></div>
 <script id="fh-data" type="application/json">__FH_DATA__</script>
 <script id="fh-help" type="application/json">__FH_HELP__</script>

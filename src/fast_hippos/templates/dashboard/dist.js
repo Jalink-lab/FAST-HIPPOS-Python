@@ -23,3 +23,12 @@ function drawHist() {
 }
 layer("hist", drawHist);
 $("hlog").onchange = () => { S.hlog = $("hlog").checked; invalidate("hist"); };
+// shift+drag: the cells shown whose value in the current frame lies in the dragged range of the lifetime axis
+attachSelector($("hib"), $("hsvg"), (poly, add) => {
+  const xs = poly.map(p => p[0]), a = HP.iX(Math.max(HP.m.l, Math.min(...xs))), b = HP.iX(Math.min(HP.m.l + HP.pw, Math.max(...xs)));
+  if (!(b > a)) return;
+  const k = K(), row = S.frame * N, ids = [];
+  for (let i = 0; i < N; i++) { const v = k[row + i]; if (visible(i) && v >= a && v <= b) ids.push(i); }
+  selectMany(ids, add);
+}, { rangeOnly: true });
+$("hib").style.cursor = "crosshair";
