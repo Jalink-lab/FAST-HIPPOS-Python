@@ -340,7 +340,8 @@ TIPS: dict[str, str] = {
         "Changeable in the dashboard (time smoothing, under Traces and under Screening → Timing). 0 = no smoothing.",
     "display.smooth_mode": "Whether the time smoothing averages across the stimulation (S) and calibration (C) frames. "
         "No (the default): the baseline, the response and the calibration are smoothed each on their own, so the steps "
-        "at S and C stay one frame wide and the baseline, the peak and the rise time are not blurred by them. Yes: a plain "
+        "at S and C stay sharp and the baseline, the peak and the rise time are not blurred by them. A step that takes "
+        "several frames (found from the median of all cells) is not smoothed at all. Yes: a plain "
         "moving mean over all frames (as in earlier versions). Changeable in the dashboard, next to the time smoothing.",
     "display.overlay_smooth_xy": "The mean over a square of pixels around each pixel, for the lifetime (or ratio) "
         "colours of the image in the dashboard: less noisy colours, while the brightness stays sharp. Only for "

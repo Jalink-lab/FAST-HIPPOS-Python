@@ -23,6 +23,7 @@ SCR.params.smooth_mode = SCR.params.smooth_mode || "box";  // dashboards of befo
 SCR.params.criteria.forEach(c => { c.logic = (c.logic || SCR.params.logic || "OR").toUpperCase(); });
 const SCR0 = JSON.stringify({ events: SCR.events, params: SCR.params, mode: SCR.mode, on: SCR.on });
 const manualKey = () => [...SCR.manual].sort((a, b) => a - b).join(","), MANUAL0 = manualKey();
+const POPMED = FHScreen.populationMedian(KR, T, N);  // for the steps at S and C (time smoothing)
 let KS = KR, HIT = C.hit.map(Boolean), ORDER = D.order, EV = D.events;
 
 const S = {
@@ -71,7 +72,9 @@ function select(i, ev) {
   selectionChanged();
 }
 function selectMany(list, add) { if (!add) S.sel.clear(); list.forEach(i => S.sel.add(i)); selectionChanged(); }
-const dimOthers = () => S.sel.size > 1;  // the traces of the cells that are not selected: dim grey
+// the traces of the cells that are not selected: dim grey (lines and density view; in the bands view the selection is
+// a band of its own, next to the others)
+const dimOthers = () => S.sel.size > 1 && S.tmode !== "bands";
 let othersDimmed = false;
 function selectionChanged() {
   outlinesChanged();

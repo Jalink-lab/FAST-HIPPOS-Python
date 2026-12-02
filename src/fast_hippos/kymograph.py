@@ -70,12 +70,65 @@ def mean_intensity(stack: np.ndarray, labels: np.ndarray) -> np.ndarray:
         return (total / count)[:, 1:].astype(np.float32)
 
 
-def segment_starts(ev, mode: str = "segments") -> list[int]:
-    """Frames where the time smoothing starts afresh: the stimulation and calibration frames (mode 'segments'), so that
-    the baseline, the response and the calibration are each smoothed on their own; none for mode 'box'."""
+STEP_REACHED = 0.95  # a frame is part of a step at S or C until the population has made 95 % of the step
+STEP_STARTED = 0.05  # (before S or C: a frame that has already made more than 5 % of it)
+STEP_MAX_FRAMES = 5  # at most this many frames on either side of S or C
+
+
+def population_median(kymo: np.ndarray) -> np.ndarray:
+    """Median over the cells per frame, in float64 (NaN-aware; all-NaN frames give NaN), as FHScreen.populationMedian."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmedian(np.asarray(kymo, np.float64), axis=1)
+
+
+def _median(values) -> float:
+    v = np.asarray(values, np.float64)
+    v = v[np.isfinite(v)]
+    return float(np.median(v)) if v.size else float("nan")
+
+
+def step_frames(pop: np.ndarray, ev) -> list[int]:
+    """The frames in which the population is still changing at the stimulation and the calibration: a step often takes
+    two or three frames. From S (or C) on, every frame until the population median has made 95 % of the step (the
+    level before it: the 3 frames before; after it: the second half of the stretch that follows), and before it every
+    frame that has already made more than 5 %; at most STEP_MAX_FRAMES on either side. Mirrors FHScreen.stepFrames."""
+    if ev is None or ev.baseline_only or pop is None:
+        return []
+    t = len(pop)
+    events = sorted({int(f) for f in (ev.stimulation, ev.calibration) if f is not None and 0 < f < t})
+    out = set()
+    for j, f in enumerate(events):
+        prev, nxt = (events[j - 1] if j else 0), (events[j + 1] if j + 1 < len(events) else t)
+        if nxt - f < 2:
+            continue
+        before, after = _median(pop[max(prev, f - 3):f]), _median(pop[f + (nxt - f) // 2:nxt])
+        step = after - before
+        if not (abs(step) > 0):  # (also NaN)
+            continue
+        n_max = min(STEP_MAX_FRAMES, (nxt - f) // 2)
+        i = f
+        while i < f + n_max and (pop[i] - before) / step < STEP_REACHED:
+            out.add(i)
+            i += 1
+        i = f - 1
+        while i > max(prev, f - 1 - STEP_MAX_FRAMES) and (pop[i] - before) / step > STEP_STARTED:
+            out.add(i)
+            i -= 1
+    return sorted(out)
+
+
+def segment_starts(ev, mode: str = "segments", pop: np.ndarray | None = None) -> list[int]:
+    """Frames where the time smoothing starts afresh (mode 'segments'): the stimulation and calibration frames, so
+    that the baseline, the response and the calibration are each smoothed on their own, and, with the population
+    median ``pop``, every frame of a step that takes several frames (step_frames), which then is a stretch of its own
+    (not smoothed) and is not averaged into the frames around it. None for mode 'box'."""
     if mode != "segments" or ev is None or ev.baseline_only:
         return []
-    return [f for f in (ev.stimulation, ev.calibration) if f is not None]
+    starts = {f for f in (ev.stimulation, ev.calibration) if f is not None}
+    for f in step_frames(pop, ev) if pop is not None else []:
+        starts.update((f, f + 1))
+    return sorted(starts)
 
 
 def smooth_time(kymo: np.ndarray, radius: float, starts=()) -> np.ndarray:

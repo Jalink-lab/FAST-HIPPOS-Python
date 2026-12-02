@@ -898,7 +898,8 @@ def _analyze_one(result: ImageResult, settings: Settings, linked: pd.DataFrame |
     stage_to_rgn(result, sc)
     ev = events.determine(kymograph.population_mean(result.kymo), settings.events, result.kymo)  # (from the raw traces)
     result.kymo_smoothed = kymograph.smooth_time(result.kymo, settings.display.smooth_traces,
-                                                 kymograph.segment_starts(ev, settings.display.smooth_mode))
+                                                 kymograph.segment_starts(ev, settings.display.smooth_mode,
+                                                                          kymograph.population_median(result.kymo)))
     result.events = ev
     result.order = events.response_order(result.kymo, ev)
     metrics = screening.compute_metrics(result.hit_kymo, ev, sc, result.additional)

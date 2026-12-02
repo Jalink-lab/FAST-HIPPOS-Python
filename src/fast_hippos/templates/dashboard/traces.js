@@ -134,7 +134,7 @@ function traceLine(ctx, i, col, w) {
 }
 function drawTracesSel() {
   const ctx = TP.clear(1); ctx.save(); TP.clip(ctx); const n = S.sel.size;
-  if (n > 300) {  // many cells: a band reads better than 300+ lines
+  if (S.tmode === "bands" && n > 1) {  // the selection as the view shows the cells: lines, or (bands view) a band
     const xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
     drawBand(ctx, xs, bandStats([...S.sel], K()), css("--sel"), 0.12, 0.25, 2);
   } else {
@@ -187,7 +187,7 @@ function initTraces() {
     $("tfull").textContent = full ? "⤡" : "⤢"; $("tfull").title = full ? "Leave full screen (Esc)" : "Full screen (Esc to leave)";
   });
   const showBins = () => { $("tbinsL").hidden = S.tmode !== "density"; };
-  $("tmode").value = S.tmode; $("tmode").onchange = () => { S.tmode = $("tmode").value; showBins(); invalidate("traces"); };
+  $("tmode").value = S.tmode; $("tmode").onchange = () => { S.tmode = $("tmode").value; showBins(); othersDimmed = dimOthers(); invalidate("traces", "tracesSel"); };
   if (![25, 50, 100].includes(S.tbins)) S.tbins = 50;
   $("tbins").value = String(S.tbins); $("tbins").onchange = () => { S.tbins = +$("tbins").value; invalidate("traces"); }; showBins();
   $("tcol").value = S.tcol; $("tcol").onchange = () => { S.tcol = $("tcol").value; invalidate("traces", "tracesSel"); outlinesChanged(); };

@@ -24,7 +24,7 @@ def js():
         ? Array.from(v, x => Number.isFinite(x) ? x : (Number.isNaN(x) ? "nan" : (x > 0 ? "inf" : "-inf"))) : v); }
       function run(a) {
         const K = f32(a.K), A = a.A ? f32(a.A) : null;
-        const Ks = FHScreen.smooth(K, a.T, a.N, a.p.smooth_traces, FHScreen.segmentStarts(a.ev, a.p.smooth_mode));
+        const Ks = FHScreen.smooth(K, a.T, a.N, a.p.smooth_traces, FHScreen.segmentStarts(a.ev, a.p.smooth_mode, FHScreen.populationMedian(K, a.T, a.N)));
         const m = FHScreen.metrics(Ks, a.T, a.N, a.ev, a.p, A);
         const has = m.windows.calibration[1] > m.windows.calibration[0];
         const h = FHScreen.hits(m.cols, a.N, a.p, has);
@@ -75,7 +75,7 @@ def test_js_matches_python(js, data, ev, window, anchor, wmargin, smooth, mode, 
                   Criterion("additional_channel_intensity", "between", 50, 1000, logic=per[2])],
     )
     e = events.Events(t, stim, cal, baseline_only, margin=1)
-    ks = kymograph.smooth_time(kymo, smooth, kymograph.segment_starts(e, mode))
+    ks = kymograph.smooth_time(kymo, smooth, kymograph.segment_starts(e, mode, kymograph.population_median(kymo)))
     df = screening.compute_metrics(ks, e, sc, additional)
     has_cal = e.calibration_window.stop > e.calibration_window.start
     df = screening.find_hits(df, sc, has_cal)
@@ -209,3 +209,24 @@ def test_image_smoothing_matches_python(r, nt):
     ref = _nan_box(np.where(codes > 0, codes, np.nan).astype(np.float32), r, nt // 2)[own]
     assert np.array_equal(got == 0, ~np.isfinite(ref))
     assert np.abs(got - np.nan_to_num(ref))[got > 0].max() <= 0.5 + 1e-3  # rounded (ties may go either way)
+
+
+STEPS = [  # population traces (one cell is enough: its median is itself) with steps of one to several frames
+    ([2.0] * 5 + [3.0] * 15, (5, 15)),
+    ([2.0] * 5 + [2.6, 2.95, 3.0] + [3.0] * 12, (5, 15)),
+    ([2.0] * 4 + [2.2, 2.6, 3.0] + [3.0] * 8 + [3.1, 3.3] + [3.3] * 3, (5, 15)),
+    ([2.0] * 5 + [2.7] + [float("nan")] + [3.0] * 13, (5, None)),
+    ([2.0] * 20, (5, 15)),
+]
+
+
+@pytest.mark.parametrize("trace,ev", STEPS)
+def test_step_frames_js_matches_python(js, trace, ev):
+    t = len(trace)
+    e = events.Events(t, ev[0], ev[1])
+    kymo = np.array(trace, np.float32)[:, None]
+    pop = kymograph.population_median(kymo)
+    out = json.loads(js.eval(f"""JSON.stringify((() => {{ const K = f32({json.dumps([None if np.isnan(v) else v for v in trace])});
+        const pop = FHScreen.populationMedian(K, {t}, 1), ev = {{stimulation: {json.dumps(ev[0])}, calibration: {json.dumps(ev[1])}, baseline_only: false}};
+        return [FHScreen.stepFrames(pop, ev), FHScreen.segmentStarts(ev, "segments", pop)]; }})())"""))
+    assert out == [kymograph.step_frames(pop, e), kymograph.segment_starts(e, "segments", pop)]

@@ -27,10 +27,11 @@ function recompute() {
   const p = SCR.params, ev = SCR.events;
   SCR.version++;
   // the image follows the smoothing (radius, mode, and the stretches it keeps apart)
-  const smoothKey = JSON.stringify([p.smooth_traces, FHScreen.segmentStarts(ev, p.smooth_mode)]);
+  SCR.smoothStarts = FHScreen.segmentStarts(ev, p.smooth_mode, POPMED);  // (also for the image: timeNeighbour)
+  const smoothKey = JSON.stringify([p.smooth_traces, SCR.smoothStarts]);
   if (recompute.smooth !== undefined && recompute.smooth !== smoothKey) imageChanged();
   recompute.smooth = smoothKey;
-  KS = FHScreen.smooth(KR, T, N, p.smooth_traces, FHScreen.segmentStarts(ev, p.smooth_mode));
+  KS = FHScreen.smooth(KR, T, N, p.smooth_traces, SCR.smoothStarts);
   const m = FHScreen.metrics(KS, T, N, ev, p, KA);
   Object.assign(C, m.cols);
   const hasCal = m.windows.calibration[1] > m.windows.calibration[0];

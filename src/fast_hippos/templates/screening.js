@@ -27,11 +27,42 @@ const FHScreen = (() => {
     const b = Math.max(r1 - m, r0); return [Math.max(b - w, r0), b];
   }
 
-  // frames where the time smoothing starts afresh (mode 'segments': the stimulation and the calibration), as
-  // kymograph.segment_starts
-  function segmentStarts(ev, mode) {
+  // median of the finite values (float64; NaN if none), as kymograph._median
+  function medianOf(values) {
+    const a = Float64Array.from(values).filter(Number.isFinite).sort(), n = a.length;
+    if (!n) return nan;
+    const m = n >> 1; return n % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+  // median over the cells per frame, as kymograph.population_median
+  function populationMedian(K, T, N) {
+    const out = new Float64Array(T), col = new Float64Array(N);
+    for (let t = 0; t < T; t++) { for (let i = 0; i < N; i++) col[i] = K[t * N + i]; out[t] = medianOf(col); }
+    return out;
+  }
+  // the frames in which the population is still changing at S and C, as kymograph.step_frames
+  const STEP_REACHED = 0.95, STEP_STARTED = 0.05, STEP_MAX_FRAMES = 5;
+  function stepFrames(pop, ev) {
+    if (!ev || ev.baseline_only || !pop) return [];
+    const T = pop.length, out = new Set();
+    const events = [...new Set([ev.stimulation, ev.calibration].filter(f => f !== null && f !== undefined && f > 0 && f < T).map(Math.trunc))].sort((a, b) => a - b);
+    events.forEach((f, j) => {
+      const prev = j ? events[j - 1] : 0, nxt = j + 1 < events.length ? events[j + 1] : T;
+      if (nxt - f < 2) return;
+      const before = medianOf(pop.slice(Math.max(prev, f - 3), f)), after = medianOf(pop.slice(f + ((nxt - f) >> 1), nxt)), step = after - before;
+      if (!(Math.abs(step) > 0)) return;
+      const frac = (i) => (pop[i] - before) / step, nMax = Math.min(STEP_MAX_FRAMES, (nxt - f) >> 1);
+      for (let i = f; i < f + nMax && frac(i) < STEP_REACHED; i++) out.add(i);
+      for (let i = f - 1; i > Math.max(prev, f - 1 - STEP_MAX_FRAMES) && frac(i) > STEP_STARTED; i--) out.add(i);
+    });
+    return [...out].sort((a, b) => a - b);
+  }
+  // frames where the time smoothing starts afresh (mode 'segments'): S and C, and every frame of a step that takes
+  // several frames (with the population median pop), which is then a stretch of its own; as kymograph.segment_starts
+  function segmentStarts(ev, mode, pop = null) {
     if (mode !== "segments" || !ev || ev.baseline_only) return [];
-    return [ev.stimulation, ev.calibration].filter(f => f !== null && f !== undefined);
+    const s = new Set([ev.stimulation, ev.calibration].filter(f => f !== null && f !== undefined));
+    if (pop) for (const f of stepFrames(pop, ev)) { s.add(f); s.add(f + 1); }
+    return [...s].sort((a, b) => a - b);
   }
   // per frame the first and last frame of its stretch (the whole movie without starts)
   function segmentBounds(T, starts = []) {
@@ -297,6 +328,6 @@ const FHScreen = (() => {
     return r.value;
   }
 
-  return { windows, timedWindow, segmentStarts, segmentBounds, smooth, metrics, hits, order, otsuLog10, routeSteps, optimizePath, isGate, gatePoints, inPolygon, gatePass };
+  return { windows, timedWindow, populationMedian, stepFrames, segmentStarts, segmentBounds, smooth, metrics, hits, order, otsuLog10, routeSteps, optimizePath, isGate, gatePoints, inPolygon, gatePass };
 })();
 if (typeof module !== "undefined") module.exports = FHScreen;

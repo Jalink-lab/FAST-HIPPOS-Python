@@ -215,7 +215,7 @@ const timeRadius = () => (V.smoothed_xy === null || V.smoothed_xy === undefined 
 // response or calibration; beyond its edge the edge frame is repeated, as for the traces
 function timeNeighbour(vf, k) {
   let lo = 0, hi = NVF - 1;
-  const starts = FHScreen.segmentStarts(SCR.events, SCR.params.smooth_mode), f0 = V.frames[vf];
+  const starts = SCR.smoothStarts || [], f0 = V.frames[vf];
   for (const s of starts) { if (s <= f0) { while (lo < NVF - 1 && V.frames[lo] < s) lo++; } else { while (hi > 0 && V.frames[hi] >= s) hi--; } }
   return Math.min(hi, Math.max(lo, vf + k));
 }
