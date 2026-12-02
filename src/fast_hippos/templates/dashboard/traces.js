@@ -45,6 +45,27 @@ function drawDensity(ctx, ids, k) {
   const dx = T > 1 ? (TP.X(FI) - TP.X(0)) / 2 : 0;
   ctx.drawImage(densCanvas, TP.m.l - dx, TP.m.t, TP.pw + 2 * dx, TP.ph);
 }
+// width and opacity of the lines of the 'lines' view: thick and clear for a few cells, thinner and lighter for many
+function lineLook(n) { return n <= 50 ? [2, 0.95] : n <= 200 ? [1.6, 0.8] : n <= 1000 ? [1.3, 0.55] : [0.8, 0.25]; }
+const HIT_LINES_MAX = 50;  // density view, Color: hits: up to this many hits as lines, more as their 50/80 % band
+function polyline(ctx, xs, k, i) { ctx.beginPath(); let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } ctx.stroke(); }
+// the hits over the density: thin pink lines (a few hits), or the outlines of their 50 % (solid) and 80 % (dashed) range
+function drawHitsOverDensity(ctx, xs, k) {
+  const hits = []; for (let i = 0; i < N; i++) if (visible(i) && HIT[i]) hits.push(i);
+  if (!hits.length) return;
+  const hit = css("--hit"), bg = css("--bg");
+  if (hits.length <= HIT_LINES_MAX) {
+    for (const [col, w] of [[bg, 2.6], [hit, 1.3]]) { ctx.strokeStyle = col; ctx.lineWidth = w; for (const i of hits) polyline(ctx, xs, k, i); }
+    return;
+  }
+  const st = bandStats(hits, k), edge = (q, dash) => {
+    ctx.setLineDash(dash); ctx.beginPath(); let pen = false;
+    for (let t = 0; t < T; t++) { const v = st[q][t]; if (!Number.isFinite(v)) { pen = false; continue; } pen ? ctx.lineTo(xs[t], TP.Y(v)) : ctx.moveTo(xs[t], TP.Y(v)); pen = true; }
+    ctx.stroke();
+  };
+  for (const [col, w] of [[bg, 3.4], [hit, 1.6]]) { ctx.strokeStyle = col; ctx.lineWidth = w; edge(1, []); edge(3, []); edge(0, [6, 4]); edge(4, [6, 4]); }
+  ctx.setLineDash([]);
+}
 function drawTraces() {
   TP.resize(); TP.range(0, Math.max(1, T - 1) * FI, ...yRange());
   const ctx = TP.clear(0); TP.axes(ctx, "time (s)", D.is_lifetime ? "lifetime (ns)" : D.unit);
@@ -56,11 +77,11 @@ function drawTraces() {
   // out; one selected cell (e.g. a click) keeps the others as they are
   const dim = dimOthers(); if (dim) ctx.globalAlpha = 0.35;
   if (S.tmode === "lines" && dim) {
-    ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = nvis > 1000 ? 0.6 : 1;
-    for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) { ctx.beginPath(); let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } ctx.stroke(); }
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = lineLook(nvis)[0] * 0.8;
+    for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) polyline(ctx, xs, k, i);
   } else if (S.tmode === "lines") {
-    const alpha = nvis > 1000 ? 0.18 : nvis > 200 ? 0.35 : 0.7; ctx.lineWidth = nvis > 1000 ? 0.6 : 1;
-    const drawOne = (i) => { ctx.beginPath(); let pen = false; for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const y = TP.Y(v); pen ? ctx.lineTo(xs[t], y) : ctx.moveTo(xs[t], y); pen = true; } ctx.stroke(); };
+    const [lw, alpha] = lineLook(nvis); ctx.lineWidth = lw;
+    const drawOne = (i) => polyline(ctx, xs, k, i);
     const gray = css("--trace-gray"), hit = css("--hit");
     if (S.tcol === "hit") { ctx.strokeStyle = gray; for (let i = 0; i < N; i++) if (visible(i) && !HIT[i]) drawOne(i); ctx.strokeStyle = hit; ctx.globalAlpha = 0.85; for (let i = 0; i < N; i++) if (visible(i) && HIT[i]) drawOne(i); ctx.globalAlpha = 1; }
     else for (let i = 0; i < N; i++) if (visible(i)) { ctx.strokeStyle = cellColor(i, alpha); drawOne(i); }
@@ -71,13 +92,16 @@ function drawTraces() {
     // one density of all cells shown (the LUT of the page); the medians of the groups (hits / non-hits) on top
     const groups = groupsForBands(), all = []; for (let i = 0; i < N; i++) if (visible(i)) all.push(i);
     drawDensity(ctx, all, k);
+    if (S.tcol === "hit") drawHitsOverDensity(ctx, xs, k);
     for (const g of groups) { drawBand(ctx, xs, bandStats(g.ids, k), css("--bg"), 0, 0, 3.6); drawBand(ctx, xs, bandStats(g.ids, k), g.median, 0, 0, 1.6); }
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.font = "11px system-ui"; ctx.fillStyle = css("--muted");
   for (const [f, name] of [[ev.stimulation, "stim"], [ev.calibration, "cal"]]) if (f !== null && f !== undefined && !ev.baseline_only) { const x = TP.X(eventX(f)); ctx.beginPath(); ctx.moveTo(x, TP.m.t); ctx.lineTo(x, TP.m.t + TP.ph); ctx.stroke(); ctx.fillText(name, x + 3, TP.m.t + 10); }
   ctx.restore();
-  const what = S.tmode === "bands" ? "median, 50/80 %" : S.tmode === "density" ? "density, median" : "median";
+  const nh = S.tmode === "density" && S.tcol === "hit" ? HIT.filter((h, i) => h && visible(i)).length : 0;
+  const what = S.tmode === "bands" ? "median, 50/80 %" : S.tmode !== "density" ? "median"
+    : "density, median" + (nh ? (nh <= HIT_LINES_MAX ? " · hits as lines" : " · hits: 50 % (solid), 80 % (dashed)") : "");
   $("trinfo").textContent = `${nvis} cells · ${what}` + (S.tsrc === "smoothed" ? ` · time smoothing ± ${SCR.params.smooth_traces} frames` : "");
 }
 function traceLine(ctx, i, col, w) {
@@ -91,7 +115,7 @@ function drawTracesSel() {
     const xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
     drawBand(ctx, xs, bandStats([...S.sel], K()), css("--sel"), 0.12, 0.25, 2);
   } else {
-    const w = n <= 10 ? 2.6 : n <= 50 ? 1.8 : 1.2, a = n <= 50 ? 1 : 0.7;  // thicker than the other traces
+    const w = n <= 10 ? 3.2 : n <= 50 ? 2.4 : 1.6, a = n <= 50 ? 1 : 0.7;  // thicker than the other traces
     for (const i of S.sel) { if (n <= 50) traceLine(ctx, i, css("--bg"), w + 1.5); ctx.globalAlpha = a; traceLine(ctx, i, S.tcol === "cell" ? cellColor(i) : css("--sel"), w); ctx.globalAlpha = 1; }
   }
   ctx.restore();
