@@ -43,6 +43,55 @@ function drawColorbar() {
   if (fill) { $("vbarname").textContent = nameOf(S.fillMetric); $("vbar0").textContent = (+fillRange[0]).toPrecision(3); $("vbar1").textContent = (+fillRange[1]).toPrecision(3); return; }
   $("vbarname").textContent = D.is_lifetime ? "Lifetime (ns)" : D.unit; $("vbar0").textContent = (+S.dmin).toPrecision(3); $("vbar1").textContent = (+S.dmax).toPrecision(3);
 }
+// ---------------------------------------------------------------- keyboard shortcuts
+// One table for the handling and for the list under "Keys" in the top bar (and the badges on the controls): every
+// key has one meaning and works wherever the focus is, except while typing in a text or number field. A focused
+// dropdown no longer picks options by letter (the browser's type-to-select made "a" or "l" mean something else after
+// a click in a dropdown).
+const setSelect = (id, v) => { const el = $(id); if (el.disabled || el.value === v) return; el.value = v; if (el.onchange) el.onchange(); };
+const toggleSelect = (id, a, b) => setSelect(id, $(id).value === a ? b : a);
+const KEYS = [
+  { group: "Time", keys: [" "], show: ["Space"], what: "play / pause", act: () => togglePlay() },
+  { group: "Time", keys: ["ArrowLeft", "ArrowRight"], show: ["←", "→"], what: "previous / next frame", act: (e) => setFrame(S.frame + (e.key === "ArrowLeft" ? -1 : 1)) },
+  { group: "Time", keys: ["Home", "End"], show: ["Home", "End"], what: "first / last frame", act: (e) => setFrame(e.key === "Home" ? 0 : T - 1) },
+  { group: "Image", keys: ["f"], show: ["F"], what: "fit the whole image", act: () => fitView(true, true) },
+  { group: "Image", keys: ["1"], show: ["1"], what: "100 % (one image pixel per screen pixel)", act: () => $("v100").click() },
+  { group: "Image", keys: ["z"], show: ["Z"], what: "zoom to the selection (or the hits)", act: () => $("vzsel").click() },
+  { group: "Image", keys: ["o"], show: ["O"], what: "outlines on / off", act: () => $("voutl").click() },
+  { group: "Image", keys: ["a"], show: ["A"], what: "lifetime / additional channel", when: () => !$("layerL").hidden, act: () => toggleSelect("layer", "lifetime", "additional") },
+  { group: "Image", keys: ["F"], show: ["Shift", "F"], what: "image full screen", act: () => $("vfull").click() },
+  { group: "Traces", keys: ["l"], show: ["L"], what: "view: lines", act: () => setSelect("tmode", "lines") },
+  { group: "Traces", keys: ["b"], show: ["B"], what: "view: bands", act: () => setSelect("tmode", "bands") },
+  { group: "Traces", keys: ["d"], show: ["D"], what: "view: density", act: () => setSelect("tmode", "density") },
+  { group: "Traces", keys: ["c"], show: ["C"], what: "colour: per cell / hits", act: () => toggleSelect("tcol", "cell", "hit") },
+  { group: "Traces", keys: ["s"], show: ["S"], what: "raw / smoothed (with time smoothing on)", when: () => !$("tsrc").disabled, act: () => toggleSelect("tsrc", "raw", "smoothed") },
+  { group: "Traces", keys: ["T"], show: ["Shift", "T"], what: "traces full screen", act: () => $("tfull").click() },
+  { group: "Cells", keys: ["h"], show: ["H"], what: "select the hits", act: () => $("selhits").click() },
+  { group: "Cells", keys: ["Escape"], show: ["Esc"], what: "clear the selection", act: () => select(-1) },
+  { group: "Help", keys: [], show: ["?"], what: "the manual for the panel under the mouse (also F1)" },
+];
+function initKeys() {
+  // the menus of the top bar (Files, Keys) close on a click elsewhere and on Esc
+  const closeMenus = (except) => document.querySelectorAll("details.menu[open]").forEach(d => { if (d !== except) d.open = false; });
+  document.addEventListener("click", (e) => closeMenus(e.target.closest("details.menu")));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(null); });
+  const typing = (t) => t.isContentEditable || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !["range", "checkbox", "radio", "button"].includes(t.type));
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || typing(e.target)) return;
+    const key = e.key.length === 1 && !e.shiftKey ? e.key.toLowerCase() : e.key;
+    const k = KEYS.find(x => x.keys.includes(key));
+    if (!k) { if (e.target.tagName === "SELECT" && e.key.length === 1) e.preventDefault(); return; }  // no type-to-select
+    if (key !== "Escape") e.preventDefault();
+    if (!k.when || k.when()) k.act(e);
+  }, true);
+  // the list under "Keys" in the top bar
+  const groups = [...new Set(KEYS.map(k => k.group))];
+  $("keysMenu").innerHTML = groups.map(g => `<div class="grp">${g}</div>` + KEYS.filter(k => k.group === g).map(k =>
+    `<div class="krow"><span class="kk">${k.show.map(s => `<kbd>${esc(s)}</kbd>`).join(k.show.length > 1 && k.show[0] === "Shift" ? "+" : " ")}</span><span>${esc(k.what)}</span></div>`).join("")).join("")
+    + '<div class="grp">Mouse</div><div class="krow"><span class="kk"><kbd>Ctrl</kbd>+click</span><span>add / remove a cell</span></div>'
+    + '<div class="krow"><span class="kk"><kbd>Shift</kbd>+drag</span><span>select a box or lasso (image, scatter) or a range (kymograph)</span></div>'
+    + '<div class="krow"><span class="kk"><kbd>Ctrl</kbd>+scroll</span><span>zoom (image, kymograph)</span></div>';
+}
 function initControls() {
   $("title").textContent = D.name; document.title = `${D.name} · FAST-HIPPOS`; $("ver").textContent = `fast-hippos ${D.version}`;
   const fr = $("frame"); fr.max = T - 1; fr.oninput = () => setFrame(+fr.value);
@@ -72,25 +121,12 @@ function initControls() {
     imageChanged(); invalidate(...ON.display); drawColorbar(); }; }
   $("tsrc").value = S.tsrc; $("tsrc").onchange = () => { S.tsrc = $("tsrc").value; invalidate(...ON.display, "table"); imageChanged(); };
   $("show").value = S.show; $("show").onchange = () => { S.show = $("show").value; invalidate("traces", "tracesSel", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "cell"); };
-  const setTool = seg($("tool"), S.tool, (v) => { S.tool = v; });
+  seg($("tool"), S.tool, (v) => { S.tool = v; });
   $("theme").onclick = () => {
     const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
     document.documentElement.dataset.theme = cur === "light" ? "dark" : "light"; hitRGB = hexToRgb(css("--hit")); outlinesChanged(); invalidate(...ALL()); updateScreenUI();
   };
-  document.addEventListener("keydown", (e) => {
-    const tag = e.target.tagName;
-    if ((tag === "INPUT" && e.target.type !== "range" && e.target.type !== "checkbox") || tag === "SELECT" || tag === "TEXTAREA") return;
-    if (e.key === " ") { e.preventDefault(); togglePlay(); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); setFrame(S.frame + 1); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); setFrame(S.frame - 1); }
-    else if (e.key === "Escape") select(-1);
-    else if (e.key === "z") $("vzsel").click();
-    else if (e.key === "f") fitView(true, true);
-    else if (e.key === "F") $("vfull").click();
-    else if (e.key === "l") { S.tool = S.tool === "lasso" ? "rect" : "lasso"; setTool(S.tool); }
-    else if (e.key === "o") $("voutl").click();
-    else if (e.key === "1") $("v100").click();
-  });
+  initKeys();
   updateTimeLabel();
 }
 

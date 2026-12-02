@@ -107,7 +107,6 @@ function initScatter() {
   $("sy").onchange = () => { S.sy = $("sy").value; gateState(); invalidate("scatter", "scatterSel", "scatterHov"); };
   $("sgate").onclick = () => setGateDraw(!GATE_DRAW);
   addEventListener("keydown", (e) => { if (GATE_DRAW && e.key === "Escape") { e.stopImmediatePropagation(); setGateDraw(false); } }, true);
-  addEventListener("keydown", (e) => { if (GATE_DRAW && e.key === "l") setTimeout(gateState, 0); });
   gateState();
   $("slogx").onchange = () => { S.slogx = $("slogx").checked; invalidate("scatter", "scatterSel", "scatterHov"); };
   if (C.class_additional) {

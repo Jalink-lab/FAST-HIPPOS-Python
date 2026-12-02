@@ -129,3 +129,12 @@ details.menu a { color: var(--text); text-decoration: none; padding: 2px 6px; bo
 button.drawing { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .gatehint { font-size: 12px; color: var(--accent); }
 .stack.drawgate canvas { cursor: crosshair; }
+
+/* keyboard shortcuts: a small key on the control, and the list under "Keys" in the top bar */
+kbd.key { font: 10px/1.4 ui-monospace, monospace; padding: 0 3px; margin-left: 5px; color: var(--muted); border: 1px solid var(--line);
+  border-bottom-width: 1px; border-radius: 3px; vertical-align: 1px; white-space: nowrap; }
+kbd.key + kbd.key { margin-left: 2px; }
+button.icon.keyed { width: auto; padding: 3px 6px; }
+details.menu.keys > div { min-width: 330px; }
+.krow { display: grid; grid-template-columns: 112px 1fr; gap: 8px; align-items: baseline; padding: 2px 6px; font-size: 12px; }
+.krow .kk { white-space: nowrap; color: var(--muted); }
