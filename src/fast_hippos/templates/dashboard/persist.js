@@ -2,7 +2,7 @@
 // Display choices are kept per dashboard (localStorage: also when it is opened again later); the view (frame, zoom,
 // selection, scroll position) only across a reload of the tab, e.g. after 'Apply to run' (sessionStorage).
 const PERSIST_KEY = "fast-hippos:" + location.pathname;
-const DISPLAY_KEYS = ["lut", "dmin", "dmax", "bright", "isrc", "outl", "tsrc", "show", "tcol", "tmode", "ksort", "kdesc", "rows",
+const DISPLAY_KEYS = ["lut", "dmin", "dmax", "bright", "isrc", "outl", "tsrc", "show", "tcol", "tmode", "tbins", "ksort", "kdesc", "rows",
   "sortCol", "sortDir", "sx", "sy", "slogx", "slogy", "sclass", "hlog", "cllog", "tool", "showRoute", "fillMetric", "showOutl", "smoothxy", "fps", "layer"];
 function readStore(store) { try { return JSON.parse(store.getItem(PERSIST_KEY) || "null"); } catch { return null; } }
 function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.stringify(value)); } catch { /* storage unavailable */ } }

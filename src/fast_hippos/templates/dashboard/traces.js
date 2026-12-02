@@ -25,17 +25,23 @@ function drawBand(ctx, xs, stats, color, alphaOuter = 0.13, alphaInner = 0.28, l
   ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); let pen = false;
   for (let t = 0; t < T; t++) { const v = stats[2][t]; if (!Number.isFinite(v)) { pen = false; continue; } pen ? ctx.lineTo(xs[t], TP.Y(v)) : ctx.moveTo(xs[t], TP.Y(v)); pen = true; } ctx.stroke();
 }
+// density: per frame a histogram of the cells over S.tbins lifetime bins (the range of the axis), scaled to the fullest
+// bin of that frame (the shape of the distribution at each time point), in the colours of the LUT of the page: √(count / max), empty bins
+// transparent; drawn stretched over the plot as one block per frame and bin
 const densCanvas = document.createElement("canvas");
-function drawDensity(ctx, ids, k, color) {
-  const ny = Math.max(20, Math.round(TP.ph / 2)); densCanvas.width = T; densCanvas.height = ny;
-  const x = densCanvas.getContext("2d"), img = x.createImageData(T, ny), [r, g, b] = hexToRgb(color);
+function drawDensity(ctx, ids, k) {
+  const ny = S.tbins; densCanvas.width = T; densCanvas.height = ny;
+  const x = densCanvas.getContext("2d"), img = x.createImageData(T, ny), L = LUTS[S.lut] || LUTS.turbo;
   for (let t = 0; t < T; t++) {
     const h = new Float64Array(ny); let mx = 0;
     for (const i of ids) { const v = k[t * N + i]; if (Number.isNaN(v)) continue; const bi = Math.floor((1 - (v - TP.y0) / (TP.y1 - TP.y0)) * ny); if (bi >= 0 && bi < ny) { h[bi]++; if (h[bi] > mx) mx = h[bi]; } }
-    for (let bi = 0; bi < ny; bi++) { const q = (bi * T + t) * 4; img.data[q] = r; img.data[q + 1] = g; img.data[q + 2] = b; img.data[q + 3] = mx ? Math.round(Math.sqrt(h[bi] / mx) * 235) : 0; }
+    for (let bi = 0; bi < ny; bi++) {
+      const q = (bi * T + t) * 4, j = mx ? Math.round(Math.sqrt(h[bi] / mx) * 255) * 3 : 0;
+      img.data[q] = L[j]; img.data[q + 1] = L[j + 1]; img.data[q + 2] = L[j + 2]; img.data[q + 3] = h[bi] ? 235 : 0;
+    }
   }
   x.putImageData(img, 0, 0);
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;  // sharp blocks: one per frame and bin (smoothing turns empty bins into blurred holes)
   const dx = T > 1 ? (TP.X(FI) - TP.X(0)) / 2 : 0;
   ctx.drawImage(densCanvas, TP.m.l - dx, TP.m.t, TP.pw + 2 * dx, TP.ph);
 }
@@ -62,9 +68,10 @@ function drawTraces() {
   } else if (S.tmode === "bands") {
     for (const g of groupsForBands()) if (g.ids.length) drawBand(ctx, xs, bandStats(g.ids, k), g.color);
   } else {
-    const groups = groupsForBands();  // the hits last: on top
-    for (const g of groups) drawDensity(ctx, g.ids, k, g.color);
-    for (const g of groups) drawBand(ctx, xs, bandStats(g.ids, k), g.median, 0, 0, 1.6);
+    // one density of all cells shown (the LUT of the page); the medians of the groups (hits / non-hits) on top
+    const groups = groupsForBands(), all = []; for (let i = 0; i < N; i++) if (visible(i)) all.push(i);
+    drawDensity(ctx, all, k);
+    for (const g of groups) { drawBand(ctx, xs, bandStats(g.ids, k), css("--bg"), 0, 0, 3.6); drawBand(ctx, xs, bandStats(g.ids, k), g.median, 0, 0, 1.6); }
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.font = "11px system-ui"; ctx.fillStyle = css("--muted");
@@ -131,6 +138,9 @@ function initTraces() {
     const full = document.fullscreenElement === panel;
     $("tfull").textContent = full ? "⤡" : "⤢"; $("tfull").title = full ? "Leave full screen (Esc)" : "Full screen (Esc to leave)";
   });
-  $("tmode").value = S.tmode; $("tmode").onchange = () => { S.tmode = $("tmode").value; invalidate("traces"); };
+  const showBins = () => { $("tbinsL").hidden = S.tmode !== "density"; };
+  $("tmode").value = S.tmode; $("tmode").onchange = () => { S.tmode = $("tmode").value; showBins(); invalidate("traces"); };
+  if (![25, 50, 100].includes(S.tbins)) S.tbins = 50;
+  $("tbins").value = String(S.tbins); $("tbins").onchange = () => { S.tbins = +$("tbins").value; invalidate("traces"); }; showBins();
   $("tcol").value = S.tcol; $("tcol").onchange = () => { S.tcol = $("tcol").value; invalidate("traces", "tracesSel"); outlinesChanged(); };
 }

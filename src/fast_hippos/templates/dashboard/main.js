@@ -64,7 +64,7 @@ function initControls() {
     || '<div class="grp">No files</div>';
   $("fps").value = String(S.fps); $("fps").onchange = () => { S.fps = +$("fps").value; };
   const lut = $("lut"); Object.keys(LUTS).forEach(k => lut.add(new Option(k, k))); lut.value = S.lut;
-  lut.onchange = () => { S.lut = lut.value; imageChanged(); invalidate("kymo", "hist"); drawColorbar(); };
+  lut.onchange = () => { S.lut = lut.value; imageChanged(); invalidate("kymo", "hist", "traces"); drawColorbar(); };  // (traces: the density)
   $("rangeName").textContent = D.is_lifetime ? "Lifetime (ns)" : D.unit;
   const step = D.is_lifetime ? 0.05 : Math.max(1e-3, +((S.dmax - S.dmin) / 50).toPrecision(1));
   for (const id of ["dmin", "dmax"]) { $(id).step = step; $(id).value = +S[id].toPrecision(4); $(id).oninput = () => {
