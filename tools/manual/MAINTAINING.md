@@ -40,7 +40,7 @@ are not in it (Getting started, command line) open the online manual.
 
 ## The example
 
-- Folder: `C:/PythonProjects/FAST-HIPPOS/data/manual` (outside the synced project folder): `example_screen_1-3.tif`,
+- Folder: `C:/PythonProjects/FAST-HIPPOS/data/manual` (outside the project folder): `example_screen_1-3.tif`,
   `stage_positions.txt`, `example.toml` (with the local Cellpose environments), `example_settings.toml` (the public
   copy, in the release ZIP), `experiment/` (the output: the three images, each in a folder of its own).
 - The example experiment (`guide/screen.md`): `experiment/` in the same folder, made with

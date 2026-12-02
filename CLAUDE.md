@@ -4,10 +4,14 @@ Python port of the FAST-HIPPOS Fiji macro: single-cell FLIM time-lapse analysis 
 screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` files for LAS X.
 
 ## Environment
-- The project folder is in surfdrive (synced). The uv environment is OUTSIDE it: always
-  `export UV_PROJECT_ENVIRONMENT=C:/PythonProjects/FAST-HIPPOS/.venv` before `uv` commands, or call
-  `C:/PythonProjects/FAST-HIPPOS/.venv/Scripts/python.exe` directly. The file `.venv` in the project folder is a
-  placeholder that stops uv from making an environment in surfdrive: never delete it.
+- The project folder is `C:/PythonProjects/FAST-HIPPOS-Python` (since 2026-12-02; it was in surfdrive, whose sync
+  client kept turning `.git` files into online-only placeholders and broke git). Keep the repository out of synced
+  folders; GitHub is the synchronisation between computers. The old copy in surfdrive is not used any more.
+- The uv environment is `C:/PythonProjects/FAST-HIPPOS/.venv` (with the example data in `C:/PythonProjects/FAST-HIPPOS/data`):
+  always `export UV_PROJECT_ENVIRONMENT=C:/PythonProjects/FAST-HIPPOS/.venv` before `uv` commands, or call
+  `C:/PythonProjects/FAST-HIPPOS/.venv/Scripts/python.exe` directly. FAST-HIPPOS is installed there as editable from
+  this folder. The file `.venv` in the project folder is a placeholder that stops uv from making a second
+  environment here: never delete it.
 - Tests: `python -m pytest -q -p no:warnings` (~3 min); lint: `python -m ruff check src tests tools`.
 - The user's own window state is in `~/.fast_hippos` (last_settings.toml): back it up before testing the window, or
   use an isolated test window: `python tools/manual/gui_instance.py <example folder> 8766` (own home folder).
