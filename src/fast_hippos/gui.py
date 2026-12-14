@@ -17,6 +17,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -86,7 +87,8 @@ FIELDS: dict[str, dict] = {
     "input.experiment": {"label": "Experiment folder", "widget": "folder",
         "help": "One folder per image inside it, and the overview of all images"},
     "input.readouts": {"label": "FLIM readouts", "widget": "readouts", "wide": True,
-        "help": "The FLIM channels of the LAS X fit, on the same cells"},
+        "help": "The FLIM channels of the LAS X fit, or a fitted TIFF and the one linked to it (＋ readout), on the same cells"},
+    "input.readout_files": {"label": "Linked readout files"},  # (set from the image list: ＋ readout)
     "input.sample_label": {"label": "Sample label", "wide": True, "show": {"input.experiment": {"set": True}},
         "placeholder": "e.g. the condition or library of this image",
         "help": "Shown in the experiment overview, to tell or group the samples"},
@@ -231,7 +233,7 @@ TIPS: dict[str, str] = {
         "exported from LAS X (stitched into one image), or each series or scene of a .lif, .czi or OME-TIFF file (untick "
         "the ones to leave out). All are analyzed with the same settings, each in a run of its own. Screening, with its "
         "hits and .rgn files, is available for Leica data only.",
-    "input.readouts": "The FLIM channels of a .lif with a LAS X fit, each with its own name and, if needed, its own "
+    "input.readouts": "The FLIM channels of a .lif with a LAS X fit, or a fitted TIFF and a second fitted TIFF linked to it (＋ readout in the image list; then each with its own τ₁ and τ₂), each with its own name and, if needed, its own "
         "stimulation and calibration frames. The cells are found once, in the first readout; its hit criteria can use the "
         "metrics of the other readout.",
     "input.output": "The folder of one image (one run): tables, plots, dashboards and .rgn files. The window sets "
@@ -239,6 +241,9 @@ TIPS: dict[str, str] = {
     "input.experiment": "The folder that holds one folder per sample, and the overview of all samples (index.html), "
         "updated after every run and re-apply, with a warning when samples were analyzed with different settings. "
         "Chosen with New or Open at the top of the window.",
+    "input.readout_files": "Fitted TIFFs: a second fitted TIFF of an image (e.g. the calcium fit next to the cAMP fit), "
+        "analyzed as a second readout on the same cells, by image file. Set with ＋ readout in the image list; in a "
+        "settings file: readout_files = { \"plate1_cAMP.tif\" = \"plate1_Ca.tif\" }.",
     "input.sample_label": "A short description of this sample (e.g. its condition, cell line or library), shown in "
         "the experiment overview. Empty = none.",
     "input.modality": "What the pixel values mean, and so how the lifetime (or ratio) per cell is calculated. TCSPC: "
@@ -450,7 +455,7 @@ FD = {"input.modality": ["fd_flim"]}
 # Every setting appears exactly once (checked by the tests).
 # "|" in a group starts a new row, so that only related settings are next to each other
 # set per sample by the rows of the Images table (each image a sample), not as fields of their own
-PER_SAMPLE = ["input.output", "input.sample_label"]
+PER_SAMPLE = ["input.output", "input.sample_label", "input.readout_files"]  # (readout_files: from the image list)
 LAYOUT = [
     {"title": "Images", "basic": ["input.experiment", "input.files", "input.readouts", "input.modality", "input.tau1", "input.tau2",
                                   "input.additional_channel"],
@@ -648,8 +653,9 @@ def _toml_value(v) -> str:
         return repr(v)
     if isinstance(v, str):
         return json.dumps(v, ensure_ascii=False)
-    if isinstance(v, dict):
-        return "{ " + ", ".join(f"{k} = {_toml_value(x)}" for k, x in v.items() if x is not None) + " }"
+    if isinstance(v, dict):  # (a key that is not a bare TOML key, such as a file path, is quoted)
+        key = lambda k: k if re.fullmatch(r"[A-Za-z0-9_-]+", str(k)) else json.dumps(str(k), ensure_ascii=False)
+        return "{ " + ", ".join(f"{key(k)} = {_toml_value(x)}" for k, x in v.items() if x is not None) + " }"
     if isinstance(v, (list, tuple)):
         if v and isinstance(v[0], dict):
             return "[\n" + "".join(f"  {_toml_value(x)},\n" for x in v) + "]"
@@ -800,8 +806,10 @@ def experiment_info(path: str, settings: dict | None = None, job: Job | None = N
         images = overview.get("images") or []
         given = used.get("input") or {}
         files, series = given.get("files") or [], given.get("series") or []
+        linked = given.get("readout_files") or {}
         samples.append({"name": run.name, "label": given.get("sample_label") or "",
                         "file": files[0] if len(files) == 1 else None, "series": series[0] if len(series) == 1 else None,
+                        "readout_file": linked.get(files[0]) if len(files) == 1 else None,
                         "started": overview.get("started"), "images": [im.get("folder") for im in images],
                         "hits": sum(im.get("n_hits") or 0 for im in images) if overview.get("screening") else None})
         if page is not None:
@@ -915,6 +923,7 @@ print(json.dumps(r))
 FILETYPES = {
     "files": [["Images", "*.tif *.tiff *.lif *.czi"], ["All files", "*.*"]],
     "file": [["All files", "*.*"]],
+    "tiff": [["Fitted TIFF", "*.tif *.tiff"], ["All files", "*.*"]],
     "positions": [["Stage positions: .lif file or text file", "*.lif *.txt *.tsv *.csv"], ["All files", "*.*"]],
     "python": [["Python", "python.exe python"], ["All files", "*.*"]],
     "toml": [["Settings", "*.toml"], ["All files", "*.*"]],

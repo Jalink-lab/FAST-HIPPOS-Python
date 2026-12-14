@@ -145,6 +145,7 @@ def run(settings: Settings, reapply: bool = False, experiment_overview: bool = T
                                      settings.input.modality == Modality.TCSPC)
             for image in images:
                 log.info("--- %s (file %d of %d: %s)", image.name, f, n_files, Path(path).name)
+                image = link_readout_file(image, settings)
                 if image.extra.get("tiles") and not Path(path).is_dir():  # a tile scan in a .lif, stitched
                     image.extra["stitched_file"] = _save_stitched(image, out)
                 if "stitched_file" in image.extra:
@@ -261,9 +262,10 @@ def run_samples(settings: Settings, samples: list[dict] | None = None) -> list[s
         print(f"=== Image {k} of {len(samples)}: {s['name']}", flush=True)  # the run logs go to their own folders
         d = copy.deepcopy(base)
         name = sample_name(s["name"])  # a safe folder name inside the experiment folder
+        linked = s.get("readout_file") or readout_file_for(settings, s["file"])  # (only its own: the runs stay comparable)
         d["input"] |= {"files": [s["file"]], "series": None if s.get("series") is None else [int(s["series"])],
                        "output": str(experiment / name), "sample_label": s.get("label") or None,
-                       "experiment": str(experiment)}
+                       "experiment": str(experiment), "readout_files": {str(s["file"]): str(linked)} if linked else {}}
         try:
             # one image per folder, so its results go directly in it (a file with series, without a chosen one, may hold more)
             flat = s.get("series") is not None or not has_series(Path(s["file"]))
@@ -637,7 +639,8 @@ def process_image(
 
     readouts = chosen_readouts(settings, image)
     if readouts:
-        log.info("LAS X fit: readout%s %s", "s" if len(readouts) > 1 else "", ", ".join(_describe_readout(r) for r in readouts))
+        log.info("%s: readout%s %s", "Linked fitted TIFFs" if s_in.readout_files else "LAS X fit", "s" if len(readouts) > 1 else "",
+                 ", ".join(_describe_readout(r) for r in readouts))
         intensity, lifetime = modalities.lif_fit(image.channel(readouts[0]["photons"]), image.channel(readouts[0]["weighted"]))
     else:
         intensity, lifetime = modalities.compute(image, s_in, settings.fdflim)
@@ -771,6 +774,52 @@ def chosen_readouts(settings: Settings, image: ImageData) -> list[dict]:
 def readout_folder(name: str) -> str:
     folder = safe_name(name).strip(" .") or "readout"
     return f"readout {folder}" if folder.lower() in (*_IMAGE_FOLDERS, PREVIOUS_RUN) else folder
+
+
+def _same_file(a, b) -> bool:
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+def readout_file_for(settings: Settings, image_file) -> str | None:
+    """The fitted TIFF linked to this image file as its second readout (input.readout_files), if any."""
+    if settings.input.modality != Modality.TCSPC:
+        return None
+    return next((v for k, v in settings.input.readout_files.items() if _same_file(k, image_file)), None)
+
+
+def link_readout_file(image: ImageData, settings: Settings) -> ImageData:
+    """A fitted TIFF with a second fitted TIFF linked to it (input.readout_files): both become readouts, as the FLIM
+    channels of a LAS X fit in a .lif. Per file the photons A1 + A2 and photons x lifetime A1 tau1 + A2 tau2 (with the
+    taus of that readout) are added as channels, so that registration and the readouts work as for a .lif."""
+    from .io import read_tiff
+
+    linked = readout_file_for(settings, image.source)
+    if linked is None:
+        return image
+    s_in = settings.input
+    other = read_tiff(Path(linked), 0)
+    a, b = image.data.shape, other.data.shape
+    if (a[0], *a[2:]) != (b[0], *b[2:]):
+        raise ValueError(f"{Path(linked).name} cannot be a readout of {image.source.name}: {b[0]} frames of {b[3]} x {b[2]} "
+                         f"pixels, against {a[0]} frames of {a[3]} x {a[2]}")
+    c = s_in.intensity_channel - 1
+    if b[1] < c + 2:
+        raise ValueError(f"{Path(linked).name} has {b[1]} channel(s): a fitted TCSPC image needs the two components in "
+                         f"channels {c + 1} and {c + 2}")
+    own = {r.channel: r for r in s_in.readouts}
+    n, extra, fits = a[1], [], []
+    for k, (src, path) in enumerate([(image.data, image.source), (other.data, Path(linked))], start=1):
+        r = own.get(k)
+        t1 = r.tau1 if r is not None and r.tau1 is not None else s_in.tau1
+        t2 = r.tau2 if r is not None and r.tau2 is not None else s_in.tau2
+        a1, a2 = src[:, c].astype(np.float32), src[:, c + 1].astype(np.float32)
+        extra += [a1 + a2, a1 * t1 + a2 * t2]
+        fits.append({"channel": k, "taus": [t1, t2], "fixed": True, "detector": Path(path).name, "emission_nm": None,
+                     "photons": n + 2 * k - 1, "weighted": n + 2 * k})
+    del other
+    image.data = np.concatenate([image.data.astype(np.float32), np.stack(extra, axis=1)], axis=1)
+    image.extra["flim_fit"] = fits
+    return image
 
 
 def _readout_entry(r: dict) -> dict:

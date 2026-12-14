@@ -90,6 +90,7 @@ def check_inputs(settings: Settings, samples: bool = False, only: dict[str, list
             folders.setdefault(key, label)
             n_images += 1
             problems += _check_image(label, info, settings.for_image(name), own="events" in settings.image.get(name, {}))
+            problems += _check_readout_file(path, info, settings)
     if seg.method == "labelmap" and (seg.labelmap is None or not Path(seg.labelmap).exists()):
         problems.append(f"Label image not found: {seg.labelmap} (Cell segmentation)." if seg.labelmap
                         else "No label image chosen (Cell segmentation).")
@@ -119,6 +120,35 @@ def check_inputs(settings: Settings, samples: bool = False, only: dict[str, list
                 and e.calibration_frame <= e.stimulation_frame):
             problems.append(f"The calibration frame ({e.calibration_frame}) must come after the stimulation frame "
                             f"({e.stimulation_frame}) ({where}).")
+    return problems
+
+
+def _check_readout_file(path: Path, info: dict, settings: Settings) -> list[str]:
+    """A fitted TIFF linked to this image as its second readout: there, a fitted TIFF, and the same frames and size."""
+    from .pipeline import readout_file_for
+
+    linked = readout_file_for(settings, path)
+    if linked is None:
+        return []
+    other = Path(linked)
+    where = f"the readout linked to {path.name} (Images)"
+    if path.suffix.lower() not in (".tif", ".tiff"):
+        return [f"Only a fitted TIFF can have a readout file linked to it, not {path.name} (Images)."]
+    if not other.exists():
+        return [f"Readout file not found: {other}, {where}."]
+    try:
+        theirs = image_info(other)[0]
+    except Exception as e:  # noqa: BLE001 - reported to the user
+        return [f"{other.name} cannot be read: {e} ({where})."]
+    problems = []
+    if (theirs["frames"], theirs.get("width"), theirs.get("height")) != (info["frames"], info.get("width"), info.get("height")):
+        problems.append(f"{other.name} has {theirs['frames']} frames of {theirs.get('width')} x {theirs.get('height')} pixels, "
+                        f"{path.name} {info['frames']} of {info.get('width')} x {info.get('height')}: they must be the same "
+                        f"image ({where}).")
+    c = settings.input.intensity_channel
+    if theirs["channels"] < c + 1:
+        problems.append(f"{other.name} has {theirs['channels']} channel(s): its two fitted components must be in channels "
+                        f"{c} and {c + 1}, as in {path.name} ({where}).")
     return problems
 
 

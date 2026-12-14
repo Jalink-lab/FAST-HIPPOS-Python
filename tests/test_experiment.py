@@ -1,6 +1,7 @@
 """A screen of several samples: one run per sample inside an experiment folder, and the overview of all samples."""
 
 import json
+import tomllib
 
 import numpy as np
 import pytest
@@ -325,11 +326,49 @@ def test_two_readouts_share_cells_and_hits(tmp_path, monkeypatch):
     assert gui._run_folder(image / "Calcium" / "dashboard.html") == image
     page = (image / "Calcium" / "dashboard.html").read_text(encoding="utf-8")
     assert '"overview_href":"../../index.html"' in page and '"href":"../dashboard.html"' in page
+    # the image of the other readout, for the second channel of the image panel: its frames and projection
+    assert '"frames_path":"../frames"' in page and (image / "frames" / "p.js").exists()
 
     assert reapply_experiment(s.input.experiment, {"screening": {"criteria": [
         {"metric": "Calcium.peak_response", "op": ">", "value": 99.0}]}}) == []
     assert not pd.read_csv(image / "cells.tsv", sep="\t")["hit"].any()
     assert not pd.read_csv(image / "Calcium" / "cells.tsv", sep="\t")["hit"].any()
+
+
+def test_two_linked_fitted_tiffs_are_two_readouts(tmp_path):
+    """A fitted TIFF with a second fitted TIFF linked to it: two readouts on the same cells, each with its own taus."""
+    import pandas as pd
+
+    from fast_hippos.checks import check_inputs
+    from fast_hippos.config import Modality, ReadoutSettings
+    from fast_hippos.gui import to_toml
+    from fast_hippos.pipeline import run_samples
+
+    camp = save_tiff(make_timelapse(seed=3)[0], tmp_path / "plate_cAMP.tif")
+    ca = save_tiff(make_timelapse(seed=3, tau1=0.5, tau2=2.8, stimulation=30)[0], tmp_path / "plate_Ca.tif")
+    s = Settings()
+    s.input.files = [camp]
+    s.input.modality = Modality.TCSPC
+    s.input.experiment = tmp_path / "screen"
+    s.input.readout_files = {str(camp): str(ca)}
+    s.input.readouts = [ReadoutSettings("cAMP", 1), ReadoutSettings("Calcium", 2, tau1=0.5, tau2=2.8)]
+    s.segmentation.method = "threshold"
+    s.segmentation.diameter = 18
+    s.segmentation.min_cell_size = 30
+    s.screening.enabled = False
+    assert Settings.from_dict(tomllib.loads(to_toml(s.to_dict()))).input.readout_files == s.input.readout_files  # (paths as keys)
+    assert check_inputs(s, True) == []
+    assert run_samples(s, [{"file": str(camp), "series": None, "name": "plate", "label": None}]) == []
+    image = tmp_path / "screen" / "plate"
+    first, second = (pd.read_csv(d / "cells.tsv", sep="\t") for d in (image, image / "Calcium"))
+    assert len(first) == len(second) > 0
+    assert json.loads((image / "Calcium" / "readout.json").read_text())["taus"] == [0.5, 2.8]
+    assert json.loads((image / "Calcium" / "events.json").read_text())["stimulation"] == 30
+    assert json.loads((image / "settings_used.json").read_text())["input"]["readout_files"] == {str(camp): str(ca)}
+
+    other = save_tiff(make_timelapse(seed=3, n_frames=40)[0], tmp_path / "short.tif")
+    s.input.readout_files = {str(camp): str(other)}
+    assert any("must be the same image" in p for p in check_inputs(s, True))
 
 
 def test_the_experiment_remembers_its_images(tmp_path):
@@ -340,7 +379,8 @@ def test_the_experiment_remembers_its_images(tmp_path):
     assert read_image_list(exp) == []  # an experiment without the list still shows its analyzed images
     info = gui.experiment_info(str(exp))
     assert info["samples"][0]["file"] == str(tmp_path / "plate.tif") and info["samples"][0]["label"] == "control"
-    new = {"file": "D:/data/next.lif", "series": 2, "series_name": "Series003", "name": "next", "label": "drug", "use": True}
+    new = {"file": "D:/data/next.lif", "series": 2, "series_name": "Series003", "name": "next", "label": "drug", "use": True,
+           "readout_file": "D:/data/next_Ca.tif"}
     write_image_list(exp, [new])
     assert gui.experiment_info(str(exp))["saved"] == [new]
     assert [f.name for f in run_folders(exp)] == ["first"]  # the list is not a run

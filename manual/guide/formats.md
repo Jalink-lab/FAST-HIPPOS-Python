@@ -35,7 +35,8 @@ A Leica `.lif` holds the FLIM fit that you made in LAS X, so you do not have to 
 ### Several FLIM readouts { #flim-readouts }
 
 When the fit has several FLIM channels, for instance cAMP and calcium, the *Images* card shows a **FLIM readouts** table.
-Give each readout a name, and untick one to leave it out.
+Give each readout a name, and untick one to leave it out. Fitted TIFFs can be two readouts as well: see
+[Two fitted TIFFs of one image](#linked-tiffs).
 
 - The **first ticked readout** finds the cells. All readouts are measured in exactly the same cells.
 - **Timing.** Each readout has its own stimulation and calibration, detected in its own trace. To set a frame by hand,
@@ -50,6 +51,22 @@ Give each readout a name, and untick one to leave it out.
 - **Files.** The first readout is directly in the folder of the image, a further readout in a subfolder with its name
   (`plate 1\Calcium\`). `cells.tsv` and `hits.tsv` of the first readout also hold the metrics of the other readout.
 - The overview of the experiment shows the first readout.
+
+### Two fitted TIFFs of one image { #linked-tiffs }
+
+When the two FLIM channels of an image were fitted and exported as two TIFFs (for instance `plate1_cAMP.tif` and
+`plate1_Ca.tif`), link them, so that they are analyzed as two readouts of one image:
+
+1. Choose the image type *Fitted TCSPC data / TauSeparation* and add the first TIFF with **Add images…**. It finds the
+   cells.
+2. Click **＋ readout** in its row and choose the second TIFF. The row then shows *＋ readout:* with its name; ✕ removes
+   the link.
+3. In the **FLIM readouts** table, name both readouts and give each its **τ₁** and **τ₂**. A TIFF does not store the
+   lifetimes of the fit, so an empty box takes τ₁ or τ₂ under *Images*.
+
+Both TIFFs must be the same image: the same number of frames and pixels, with the two fitted components in the same
+channels (*First FLIM / ratio channel*, under *Images → Advanced settings*). Everything else works as for the FLIM channels of a `.lif`, described above. Link
+the TIFFs of every image of the experiment that has two readouts; the experiment remembers the links.
 
 ## Zeiss CZI (beta)
 

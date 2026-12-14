@@ -157,6 +157,9 @@ body.pages #expBar, body:not(.pages) #selImage { display: none; }
 .rorow { display: grid; grid-template-columns: 18px minmax(110px, 170px) minmax(220px, 1fr) 84px 84px; gap: 6px; align-items: center; min-width: 560px; }
 .rorow.head { color: var(--muted); font-size: 11.5px; } .rorow .src { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rorow input[type=text], .rorow input[type=number] { min-width: 0; width: 100%; }
+.rorow.linked { grid-template-columns: 18px minmax(110px, 170px) minmax(100px, 1fr) 70px 70px 84px 84px; }
+.irow .linkro { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.irow .linkro button { padding: 0 5px; font-size: 11px; }
 .itools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .itools .sp { flex: 1; }
 .results .grp { color: var(--muted); margin-top: 6px; }
 /*__HELP_CSS__*/
@@ -883,6 +886,7 @@ document.addEventListener("click", async (e) => {
   }
   if (b.dataset.imgopen) { openRow(b.dataset.imgopen); return; }
   if (b.dataset.imgrm) { IMGS = IMGS.filter(i => imgKey(i) !== b.dataset.imgrm); saveImages(); render(); return; }
+  if (b.dataset.rolink || b.dataset.rounlink) { linkReadout(b.dataset.rolink || b.dataset.rounlink, !!b.dataset.rolink); return; }
   if (b.dataset.tick) { tickRows(b.dataset.tick); return; }
   if (b.dataset.rmimg) {
     const name = b.dataset.rmimg; delete S.image[name]; render();
@@ -988,7 +992,7 @@ async function startSamples() {
       + bulletList(rows.map(r => r.name + (r.label ? ` (${r.label})` : "")), 20)
       + (again.length ? `\n\nThese have results already, which are replaced (kept in _previous_run in their folder until the new run is complete):\n${bulletList(again, 20)}` : "")
       + "\n\nEach image is analyzed in a run of its own, then the experiment overview is updated.\n\nContinue?", { ok: "Analyze" })) return;
-  const samples = rows.map(r => ({ file: r.file, series: r.series, name: r.name, label: r.label || null }));
+  const samples = rows.map(r => ({ file: r.file, series: r.series, name: r.name, label: r.label || null, readout_file: (isTiff(r.file) && r.readout) || null }));
   const before = S.input.output; S.input.output = joinP(S.input.experiment, rows[rows.length - 1].name);  // shown afterwards
   OPEN_AFTER = sampleRows(true).length === 1;  // an experiment of one image: its dashboard when it is done
   let r; try { r = await api("run", { settings: S, samples }); } catch (e) { OPEN_AFTER = false; S.input.output = before; toast(e.message, 6000); return; }
@@ -1052,10 +1056,11 @@ function sampleRows(all = false) {  // the ticked rows (all: every image of the 
     seen.add(im.name.toLowerCase());
     if (!use && !all) continue;
     rows.push({ key: imgKey(im), file: im.file, series: im.series, seriesName: im.series_name || null, use, has: !!has, sample: has || null,
-      image: autoName(im.file, im.series_name, im.series_name ? 2 : 1), name: im.name, label: has ? has.label : im.label || "" });
+      image: autoName(im.file, im.series_name, im.series_name ? 2 : 1), name: im.name, label: has ? has.label : im.label || "",
+      readout: "readout_file" in im ? im.readout_file || null : (has && has.readout_file) || null });  // a linked fitted TIFF
   }
   if (all) for (const d of done) if (!seen.has(d.name.toLowerCase()))
-    rows.push({ key: "done|" + d.name, file: d.file || "", series: d.series ?? null, seriesName: null, use: false, has: true, sample: d, image: d.name, name: d.name, label: d.label || "" });
+    rows.push({ key: "done|" + d.name, file: d.file || "", series: d.series ?? null, seriesName: null, use: false, has: true, sample: d, image: d.name, name: d.name, label: d.label || "", readout: d.readout_file || null });
   return rows.sort(byName);
 }
 // the files of the ticked images: what the settings are checked against
@@ -1063,12 +1068,20 @@ function syncFiles() {
   if (!S || !S.input.experiment || IMGS_FOR !== S.input.experiment) return;
   const files = [...new Set(sampleRows().map(r => r.file))];
   if (!same(files, S.input.files)) { S.input.files = files; S.input.series = null; }
+  // the fitted TIFFs linked to images as their second readout (checked with the settings; each run gets its own)
+  const links = Object.fromEntries(sampleRows().filter(r => r.readout && isTiff(r.file)).map(r => [r.file, r.readout]));
+  if (!same(links, S.input.readout_files || {})) S.input.readout_files = links;
   const known = [...new Set([...files, ...fitRows().map(r => r.file)])];
   if (known.some(f => !(f in INFO))) inspect(known);
   syncReadouts();
 }
 // ---------------------------------------------------------------- FLIM readouts: the channels of a LAS X fit in a .lif
-const rowFits = (r) => (INFO[r.file] && INFO[r.file].series_fits && INFO[r.file].series_fits[r.series]) || null;
+const isTiff = (f) => /\.tiff?$/i.test(f || "");
+// a fitted TIFF with a second fitted TIFF linked to it: two readouts, 1 = the image, 2 = the linked file, each with its
+// own τ₁ and τ₂ (in the readouts table; empty = those under Images)
+const LINKED_FITS = [{ channel: 1, linked: true, what: "the image" }, { channel: 2, linked: true, what: "the linked file" }];
+const rowFits = (r) => r.readout && isTiff(r.file) ? LINKED_FITS
+  : (INFO[r.file] && INFO[r.file].series_fits && INFO[r.file].series_fits[r.series]) || null;
 const fitRows = () => { const ticked = sampleRows(); return ticked.length ? ticked : sampleRows(true).filter(r => r.has && r.file); };  // ticked, else analyzed
 function readoutFits() {  // the FLIM channels of the fits of those images
   if (!S || S.input.modality !== "tcspc") return [];
@@ -1076,7 +1089,9 @@ function readoutFits() {  // the FLIM channels of the fits of those images
   for (const r of fitRows()) for (const f of rowFits(r) || []) if (!out.has(f.channel)) out.set(f.channel, f);
   return [...out.values()].sort((a, b) => a.channel - b.channel);
 }
-function fitActive() { const rows = fitRows(); return S.input.modality === "tcspc" && rows.length > 0 && rows.every(r => rowFits(r)); }
+// the τ of the images come from the LAS X fit in their .lif (linked TIFFs: from the readouts table, with τ₁ and τ₂ under
+// Images for an empty one)
+function fitActive() { const rows = fitRows(); return S.input.modality === "tcspc" && rows.length > 0 && rows.every(r => rowFits(r) && !r.readout); }
 function readoutMetrics() {  // metrics of the further readouts, for the hit criteria
   const used = (S.input.readouts || []).filter(r => r.use);
   return used.slice(1).flatMap(r => READOUT_METRICS.map(m => `${r.name || "ch" + r.channel}.${m}`));
@@ -1098,18 +1113,26 @@ function syncReadouts() {
   } else if (!fitActive() && TAU_BEFORE) { [S.input.tau1, S.input.tau2] = TAU_BEFORE; TAU_BEFORE = null; }
 }
 function readoutsHTML() {
-  const fits = readoutFits(), rows = S.input.readouts || [];
+  const fits = readoutFits(), rows = S.input.readouts || [], linked = fits.some(f => f.linked);
   const line = (r) => {
     const f = fits.find(x => x.channel === r.channel); if (!f) return "";
-    const what = [`ch${f.channel}`, f.detector, f.emission_nm ? f.emission_nm + " nm" : "", f.fixed && f.taus.length ? f.taus.map(t => t + "").join(" / ") + " ns" : `${f.taus.length} free lifetimes`].filter(Boolean).join(" · ");
     const frame = (k, tip) => `<input type="number" min="0" step="1" data-ro="${r.channel}" data-rf="${k}" value="${r[k] ?? ""}" placeholder="as below" title="${tip}">`;
-    return `<div class="rorow"><input type="checkbox" data-ro="${r.channel}" data-rf="use" ${r.use ? "checked" : ""} title="Analyze this readout">`
+    let src;
+    if (f.linked) {  // a linked fitted TIFF: its own τ₁ and τ₂ (empty: those under Images)
+      const tau = (k) => `<input type="number" min="0" step="0.01" data-ro="${r.channel}" data-rf="${k}" value="${r[k] ?? ""}" placeholder="${S.input[k]}" title="τ${k === "tau1" ? "₁" : "₂"} of the fit of ${f.what} (ns). Empty: as under Images (${S.input[k]} ns)">`;
+      src = `<span class="src" title="The first readout is the fitted TIFF of the image, the second the TIFF linked to it (＋ readout in the image list)">${esc(f.what)}</span>${tau("tau1")}${tau("tau2")}`;
+    } else {
+      const what = [`ch${f.channel}`, f.detector, f.emission_nm ? f.emission_nm + " nm" : "", f.fixed && f.taus.length ? f.taus.map(t => t + "").join(" / ") + " ns" : `${f.taus.length} free lifetimes`].filter(Boolean).join(" · ");
+      src = `<span class="src wide" title="Read from the LAS X fit">${esc(what)}</span>`;
+    }
+    return `<div class="rorow${linked ? " linked" : ""}"><input type="checkbox" data-ro="${r.channel}" data-rf="use" ${r.use ? "checked" : ""} title="Analyze this readout">`
       + `<input type="text" data-ro="${r.channel}" data-rf="name" value="${esc(r.name)}" placeholder="name, e.g. cAMP" title="The name of this readout: in the dashboards, the tables and the hit criteria">`
-      + `<span class="src" title="Read from the LAS X fit">${esc(what)}</span>`
+      + src
       + frame("stimulation_frame", "Its own stimulation frame. Empty: as under Stimulation and calibration (detected per readout when that is automatic)")
       + frame("calibration_frame", "Its own calibration frame. Empty: as under Stimulation and calibration (detected per readout when that is automatic)") + `</div>`;
   };
-  return `<div class="ro"><div class="rorow head"><span></span><span>Name</span><span>From the LAS X fit</span><span>Stim. frame</span><span>Cal. frame</span></div>${rows.map(line).join("")}`
+  const head = linked ? "<span>File</span><span>τ₁ (ns)</span><span>τ₂ (ns)</span>" : "<span>From the LAS X fit</span>";
+  return `<div class="ro"><div class="rorow head${linked ? " linked" : ""}"><span></span><span>Name</span>${head}<span>Stim. frame</span><span>Cal. frame</span></div>${rows.map(line).join("")}`
     + `<div class="muted" style="font-size:11.5px">The first ticked readout finds the cells and holds the hit criteria, which can use the metrics of the other readout.</div></div>`;
 }
 function editReadout(el) {
@@ -1122,6 +1145,8 @@ function editReadout(el) {
     if (S.input.readouts.some(x => x !== r && x.name.toLowerCase() === name.toLowerCase())) { toast("Two readouts cannot have the same name", 4000); render(); return; }
     const was = r.name; r.name = name;
     for (const c of S.screening.criteria) for (const k of ["metric", "metric2"]) if (c[k] && c[k].startsWith(was + ".")) c[k] = name + c[k].slice(was.length);  // criteria follow the name
+  } else if (k === "tau1" || k === "tau2") {
+    const v = parseFloat(el.value); r[k] = el.value === "" || !(v > 0) ? null : v;
   } else r[k] = el.value === "" ? null : parseInt(el.value, 10);
   render();
 }
@@ -1178,9 +1203,13 @@ function imagesHTML() {
     const meta = info ? " · " + fileMeta(info) : "";
     const name = r.has ? `<b title="The folder of this image in the experiment">${esc(r.name)}</b>`
       : `<input type="text" data-rkey="${esc(r.key)}" data-field="name" value="${esc(r.name)}" title="The name of this image, and of its folder in the experiment">`;
+    // fitted TIFFs: a second fitted TIFF of the same image (e.g. calcium next to cAMP) as its second readout
+    const link = !isTiff(r.file) || S.input.modality !== "tcspc" ? ""
+      : r.readout ? `<span class="linkro" title="Second readout: ${esc(r.readout)}">＋ readout: ${esc(baseName(r.readout))} <button class="link" data-rounlink="${esc(r.key)}" title="Remove the link: the image becomes a single readout again">✕</button></span>`
+      : `<span class="linkro"><button class="link" data-rolink="${esc(r.key)}" title="Link a second fitted TIFF of this image (e.g. the calcium fit next to the cAMP fit): analyzed as a second readout on the same cells, see FLIM readouts">＋ readout</button></span>`;
     return `<div class="irow${r.use ? "" : " skip"}${r.has ? " done" : ""}${isCur ? " current" : ""}" ${r.has ? `data-pick="${esc(r.name)}"` : ""}>`
       + `<input type="checkbox" data-rkey="${esc(r.key)}" data-field="use" ${r.use ? "checked" : ""} ${r.file ? "" : "disabled"} title="${r.has ? "Tick to analyze this image again (its results are replaced)" : "Analyze this image (untick to leave it out)"}">`
-      + `<span class="nm">${name}<span class="src" title="${esc(r.file || "")}">${esc(where)}${meta}</span></span>`
+      + `<span class="nm">${name}<span class="src" title="${esc(r.file || "")}">${esc(where)}${meta}</span>${link}</span>`
       + `<input type="text" data-rkey="${esc(r.key)}" data-field="label" value="${esc(r.label)}" placeholder="label (optional)" title="E.g. the condition: shown in the overview, to tell or group the images">`
       + `<span class="st ${cls}" title="${esc(tip)}">${esc(text)}</span>`
       + `<span class="hits">${r.sample && r.sample.hits != null ? esc(r.sample.hits) : ""}</span>`
@@ -1195,6 +1224,21 @@ function rowImage(key) {  // the entry of a row; an analyzed image of an earlier
     if (d && d.file) { im = { file: d.file, series: d.series ?? null, name: d.name, label: d.label || "" }; IMGS.push(im); }
   }
   return im;
+}
+// ＋ readout: link a second fitted TIFF to an image (or ✕: remove the link); an analyzed image is ticked to analyze again
+async function linkReadout(key, add) {
+  const row = sampleRows(true).find(r => r.key === key); if (!row) return;
+  let file = null;
+  if (add) {
+    file = (await api("browse", { kind: "file", title: `Second readout of ${row.name}: its fitted TIFF`, initial: parentPath(row.file), types: "tiff" })).result;
+    if (!file) return;
+    if (sameName(normP(file), normP(row.file))) { toast("That is the image itself: choose the fitted TIFF of the other readout", 5000); return; }
+  }
+  const im = rowImage(key); if (!im) return;
+  im.readout_file = file;
+  if (row.has) im.use = true;
+  saveImages(); render();
+  if (add) toast(`${baseName(file)} is the second readout of ${row.name}: name both and set their τ under FLIM readouts`, 5000);
 }
 async function editRow(el) {
   const key = el.dataset.rkey, k = el.dataset.field, row = sampleRows(true).find(r => r.key === key); if (!row) return;

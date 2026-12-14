@@ -32,12 +32,16 @@ GATES = ("baseline_calibration_diff", "max_baseline_deviation")
 
 @dataclass
 class ReadoutSettings:
-    """One FLIM channel of a .lif with a LAS X fit, analyzed on the cells of the first readout."""
+    """One FLIM channel of a .lif with a LAS X fit, or one of two linked fitted TIFFs (InputSettings.readout_files),
+    analyzed on the cells of the first readout."""
     name: str = ""  # e.g. cAMP; also the folder of a further readout and the prefix of its metrics
-    channel: int = 1  # the FLIM channel of the fit (ch1, ch2, ...)
+    channel: int = 1  # the FLIM channel of the fit (ch1, ch2, ...); linked TIFFs: 1 = the image, 2 = the linked file
     use: bool = True
     stimulation_frame: int | None = None  # None: as under Stimulation and calibration
     calibration_frame: int | None = None
+    # the lifetimes of the components, for linked TIFFs (a .lif has them in its fit); None: tau1 / tau2 of [input]
+    tau1: float | None = None
+    tau2: float | None = None
 
 
 @dataclass
@@ -58,6 +62,9 @@ class InputSettings:
     additional_channel: int | None = None  # measure mean intensity of this channel per cell
     series: list[int] | None = None  # .lif series to analyze (0-based); None = all
     readouts: list[ReadoutSettings] = field(default_factory=list)  # empty: every FLIM channel of the fit
+    # fitted TCSPC TIFFs: a second fitted TIFF of the same image (another FLIM channel, e.g. calcium next to cAMP),
+    # analyzed as a second readout on the same cells, by image file: {"plate1_cAMP.tif": "plate1_Ca.tif"}
+    readout_files: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -248,6 +255,7 @@ class Settings:
         # relative paths in the config are relative to the config file
         base = path.parent
         settings.input.files = [_resolve(base, f) for f in settings.input.files]
+        settings.input.readout_files = {str(_resolve(base, k)): str(_resolve(base, v)) for k, v in settings.input.readout_files.items()}
         settings.input.output = _resolve(base, settings.input.output)
         for section, name in [
             (settings.input, "experiment"),
@@ -383,6 +391,8 @@ def _convert(tp, value):
     args = get_args(tp)
     if is_dataclass(tp):
         return _from_dict(tp, value)
+    if origin is dict and args == (str, str):  # InputSettings.readout_files
+        return {str(k): str(v) for k, v in value.items() if v}
     if origin is dict:  # Settings.image
         return _image_settings(value)
     if origin is list:

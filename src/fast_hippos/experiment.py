@@ -27,7 +27,7 @@ IMAGES_FILE = "fast_hippos_experiment.json"  # the images of the experiment in t
 
 # settings that make no difference to how comparable the samples are (paths, output, display, .rgn files, ...)
 NOT_COMPARED = {
-    "input": {"files", "output", "experiment", "sample_label", "series"},
+    "input": {"files", "output", "experiment", "sample_label", "series", "readout_files"},
     "segmentation": {"cellpose3_python", "cellpose4_python", "use_gpu"},
     "screening": {"stage_positions_file", "n_tiles", "tile_overlap", "max_hits_per_rgn", "optimize_path",
                   "max_optimization_time", "random_seed", "rgn_swap_xy", "rgn_invert_x", "rgn_invert_y",
@@ -79,6 +79,8 @@ def _image_entry(image: dict) -> dict:
         entry["series_name"] = image["series_name"]
     if isinstance(image.get("use"), bool):  # (no value: ticked unless it has results)
         entry["use"] = image["use"]
+    if isinstance(image.get("readout_file"), str) and image["readout_file"]:  # a linked fitted TIFF: a second readout
+        entry["readout_file"] = image["readout_file"]
     return entry
 
 
