@@ -35,13 +35,29 @@ function togglePlay() {
   };
   step();
 }
-function drawColorbar() {
-  const fill = S.fillMetric && C[S.fillMetric];
-  const c = $("vbarc"), x = c.getContext("2d"), img = x.createImageData(256, 1), L = LUTS[fill ? "viridis" : S.lut];
+function paintBar(id, L) {
+  const x = $(id).getContext("2d"), img = x.createImageData(256, 1);
   for (let i = 0; i < 256; i++) { img.data[i * 4] = L[i * 3]; img.data[i * 4 + 1] = L[i * 3 + 1]; img.data[i * 4 + 2] = L[i * 3 + 2]; img.data[i * 4 + 3] = 255; }
   x.putImageData(img, 0, 0);
+}
+function drawColorbar() {
+  const fill = S.fillMetric && C[S.fillMetric];
+  paintBar("vbarc", LUTS[fill ? "viridis" : S.lut]);
+  // the second channel of the image, when it is shown (not with cells filled by a value)
+  const two = !fill && S.layer !== "lifetime" && !$("layerL").hidden;
+  $("vbar").hidden = !fill && S.layer === "ch2"; $("vbar2").hidden = !two;
+  if (two) {
+    paintBar("vbar2c", LUTS[lut2()] || LUTS.gray);
+    const partner = S.ch2 === "partner";
+    $("vbar2name").textContent = partner ? `${D.partner.name}: lifetime (ns)` : "Additional channel";
+    $("vbar20").textContent = partner ? (+S.dmin2).toPrecision(3) : "low"; $("vbar21").textContent = partner ? (+S.dmax2).toPrecision(3) : "high";
+    // on top of each other below the first bar; side by side each in its own half
+    $("vbar2").style.top = S.layer === "overlay" ? `${$("vbar").offsetTop + $("vbar").offsetHeight + 6}px` : "";
+  }
   if (fill) { $("vbarname").textContent = nameOf(S.fillMetric); $("vbar0").textContent = (+fillRange[0]).toPrecision(3); $("vbar1").textContent = (+fillRange[1]).toPrecision(3); return; }
-  $("vbarname").textContent = D.is_lifetime ? "Lifetime (ns)" : D.unit; $("vbar0").textContent = (+S.dmin).toPrecision(3); $("vbar1").textContent = (+S.dmax).toPrecision(3);
+  const name = D.is_lifetime ? "Lifetime (ns)" : D.unit;
+  $("vbarname").textContent = two && D.readout ? `${D.readout.name}: ${name.toLowerCase()}` : name;
+  $("vbar0").textContent = (+S.dmin).toPrecision(3); $("vbar1").textContent = (+S.dmax).toPrecision(3);
 }
 // ---------------------------------------------------------------- keyboard shortcuts
 // One table for the handling and for the list under "Keys" in the top bar (and the badges on the controls): every
@@ -58,8 +74,10 @@ const KEYS = [
   { group: "Image", keys: ["1"], show: ["1"], what: "100 % (one image pixel per screen pixel)", act: () => $("v100").click() },
   { group: "Image", keys: ["z"], show: ["Z"], what: "zoom to the selection (or the hits)", act: () => $("vzsel").click() },
   { group: "Image", keys: ["o"], show: ["O"], what: "outlines on / off", act: () => $("voutl").click() },
-  { group: "Image", keys: ["a"], show: ["A"], what: "lifetime / additional channel", when: () => !$("layerL").hidden, act: () => toggleSelect("layer", "lifetime", "additional") },
+  { group: "Image", keys: ["a"], show: ["A"], what: "show: lifetime / channel 2 / overlay / side by side", when: () => !$("layerL").hidden,
+    act: () => { const el = $("layer"); setSelect("layer", el.options[(el.selectedIndex + 1) % el.options.length].value); } },
   { group: "Image", keys: ["F"], show: ["Shift", "F"], what: "image full screen", act: () => $("vfull").click() },
+  { group: "Image", keys: ["r"], show: ["R"], what: "switch to the other FLIM readout (same view)", when: () => !$("readoutSw").hidden, act: () => $("readoutSw").click() },
   { group: "Traces", keys: ["l"], show: ["L"], what: "view: lines", act: () => setSelect("tmode", "lines") },
   { group: "Traces", keys: ["b"], show: ["B"], what: "view: bands", act: () => setSelect("tmode", "bands") },
   { group: "Traces", keys: ["d"], show: ["D"], what: "view: density", act: () => setSelect("tmode", "density") },
@@ -104,7 +122,12 @@ function initControls() {
   if (D.readouts) {  // the other readout of this image: its dashboard, at the same frame
     const el = $("readout"); $("readoutL").hidden = false;
     D.readouts.forEach(r => { el.add(new Option(r.name, r.href)); if (r.current) el.value = r.href; });
-    el.onchange = () => { try { sessionStorage.setItem("fh-readout-frame", S.frame); } catch { /* no storage */ } location.replace(el.value); };
+    el.onchange = () => carryToReadout(el.value);
+    // ⇄: one click to the next readout (with two: the other one), the image showing the same
+    const i = D.readouts.findIndex(r => r.current), next = D.readouts[(i + 1) % D.readouts.length];
+    const sw = $("readoutSw"); sw.hidden = false; sw.querySelector("span").textContent = next.name;
+    sw.title = `Switch to the dashboard of ${next.name} (R): same cells, frame, zoom and selection; the image keeps showing both channels`;
+    sw.onclick = () => carryToReadout(next.href);
   }
   // the files of the run of this image (tables, .rgn files, plots, log), grouped
   const groups = [["Tables", /\.tsv$/i], ["Stage positions (.rgn)", /\.rgn$/i], ["Plots", /\.png$/i], ["Logs and settings", /\.(txt|toml)$/i]];
@@ -132,7 +155,7 @@ function initControls() {
 
 initControls(); initScreening(); initViewer(); initTraces(); initKymo(); initScatter(); initTable();
 recompute(); routeFromRun(); restoreSession(); drawColorbar(); updateChips();
-try { const f = sessionStorage.getItem("fh-readout-frame"); if (f !== null) { sessionStorage.removeItem("fh-readout-frame"); setFrame(+f); } } catch { /* no storage */ }
+restoreCarried();  // (arrived from the other readout of the image: its frame, zoom and selection)
 new ResizeObserver(() => invalidate("traces", "tracesSel", "tracesHov", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "scatterHov", "cell")).observe(document.querySelector("main"));
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { hitRGB = hexToRgb(css("--hit")); outlinesChanged(); invalidate(...ALL()); });
 invalidate(...ALL());

@@ -36,6 +36,9 @@ const S = {
   cllog: true,  // the histogram of the additional channel (classification) on a log axis: intensities are about log-normal
   tool: "rect", showRoute: false, fillMetric: "", showOutl: true,
   smoothxy: Math.max(0, Math.min(3, Math.round(D.display.smooth_xy ?? 1))),  // spatial smoothing of the lifetime colours
+  // the second channel of the image (viewer.js): which one, its colours (per kind), lifetime range and brightness
+  ch2: D.partner && D.partner.viewer && !D.viewer.additional ? "partner" : "additional", lutAdd: "gray", lutPartner: D.display.lut,
+  dmin2: D.partner ? D.partner.min : 0, dmax2: D.partner ? D.partner.max : 1, bright2: Math.pow(10, 0.2),
 };
 const K = () => (S.tsrc === "smoothed" ? KS : KR);
 const val = (t, i) => K()[t * N + i];

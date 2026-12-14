@@ -16,7 +16,8 @@ image (with `frames/` and `tiles/`) to a colleague.
 
 The name of the image, the number of cells and frames, the stimulation and calibration frames (*auto* = detected,
 *set* = from the settings, *this image* = [set for this image only](own-settings.md)) and the number of hits (not when
-screening is off). Below it: the lookup table and the lifetime range of the images, which cells are shown, and how
+screening is off). Below it: the lookup table (colour scales, and single colours from black to red, green, blue,
+cyan, magenta or yellow, for an [overlay](#image)) and the lifetime range of the images, which cells are shown, and how
 to select (box or lasso). *Files ▾* lists the files of the image and its run: tables, `.rgn`
 files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
 overview of the experiment, ◐ switches between light and dark.
@@ -70,8 +71,18 @@ any outlines.
   (*Display and output → Advanced settings → Smoothing*).
 - *Cells* colours the cells by a value instead, for instance their response, so that you see where the responders
   are. *Intensity* plays the intensity as a movie, or shows its projection.
-- *Show* (++a++): **lifetime** or **additional channel**. The second shows the intensity of the additional channel in grey
-  (only for images analyzed with this version of FAST-HIPPOS, and with an additional channel).
+- *Show* (++a++ goes through the choices) shows a second channel next to the lifetime: the additional channel, or
+  the lifetime of the other [FLIM readout](formats.md#flim-readouts) of the image. The choices are the lifetime, the
+  second channel, **overlay** and **side by side**:
+    - **overlay** adds both channels in one image. It works best with single colours: choose for instance *green* as
+      the *LUT* in the top bar and *magenta* as *Colour 2*, so that places where both are bright show white.
+    - **side by side** shows each channel in its own half, with the same view: zooming, panning, outlines and the
+      selection go together, and a crosshair in the other half shows the point under the mouse.
+    - Under the image, *Channel 2* chooses the second channel (when there are both), *Colour 2* its colours,
+      *Range 2* the lifetime range of the other readout, and *Brightness 2* its brightness.
+    - In a single colour, a lifetime goes from black (the minimum) to the full colour (the maximum), times the
+      intensity, as with the other lookup tables.
+    - The lifetime of the other readout is there for images analyzed or re-applied with this version of FAST-HIPPOS.
 - *route* shows the visiting order of the hits in the `.rgn` files.
 - ⤢ (++shift+f++) shows the image full-screen.
 
@@ -188,7 +199,7 @@ The keys work wherever you clicked last, except while typing in a text or number
 | ++1++ | show the image at 100 % |
 | ++z++ | zoom to the selection (or the hits) |
 | ++o++ | show or hide the cell outlines |
-| ++a++ | image: lifetime or additional channel |
+| ++a++ | image: lifetime, second channel, overlay or side by side |
 | ++shift+f++ | image full screen |
 | ++l++ ++b++ ++d++ | traces: lines, bands, density |
 | ++c++ | traces: colour per cell or hits |

@@ -16,6 +16,7 @@
 </header>
 <div class="toolbar" data-help-scope="guide/dashboard#the-top-bar">
   <label id="readoutL" hidden title="The FLIM readout shown on this page: same cells, its own lifetimes and timing">Readout <select id="readout"></select></label>
+  <button id="readoutSw" class="keyed" hidden>⇄ <span></span><kbd class="key">R</kbd></button>
   <label title="Colour scale of the lifetime (or ratio) image and plots">LUT <select id="lut"></select></label>
   <label title="Range of the colour scale and of the lifetime axes: values below the minimum get the first colour, above the maximum the last"><span id="rangeName">Lifetime</span> <input id="dmin" type="number" step="any"> – <input id="dmax" type="number" step="any"></label>
   <label title="Which cells appear in the traces, kymograph, distribution, scatter plot and cell panel: all cells, only the hits, or only the selected cells">Show <select id="show"><option value="all">all cells</option><option value="hits">hits</option><option value="sel">selection</option></select></label>
@@ -33,6 +34,7 @@
       <span id="vzoom" class="zoomlvl" title="The current zoom: screen pixels per image pixel">100 %</span><button id="v100" class="small" title="Show the image at 100 %: one image pixel per screen pixel (1)">1:1<kbd class="key">1</kbd></button><button id="vzsel" title="Zoom in on the selected cells, or on the hits when nothing is selected (Z)">Zoom to selection<kbd class="key">Z</kbd></button><button id="vzout" class="icon" title="Zoom out (or Ctrl+scroll wheel)">−</button><button id="vzin" class="icon" title="Zoom in (or Ctrl+scroll wheel)">+</button><button id="vfit" title="Show the whole image (F)">Fit<kbd class="key">F</kbd></button><button id="vfull" class="icon keyed" title="Full screen (Shift+F; Esc to leave)">⤢<kbd class="key">⇧F</kbd></button></div>
     <div id="vwrap"><canvas id="vimg"></canvas><canvas id="vsel"></canvas><canvas id="vhov"></canvas><svg id="vsvg" class="selsvg"></svg>
       <div id="vbar"><div id="vbarname"></div><canvas id="vbarc" width="256" height="1"></canvas><div class="ends"><span id="vbar0"></span><span id="vbar1"></span></div></div>
+      <div id="vbar2" hidden><div id="vbar2name"></div><canvas id="vbar2c" width="256" height="1"></canvas><div class="ends"><span id="vbar20"></span><span id="vbar21"></span></div></div>
       <div id="loading"></div></div>
     <div class="dim" id="tdim" title="Time frame: drag, or ← / → to step one frame; Space plays the time-lapse">
       <span class="axis">T</span><button id="play" class="play" title="Play or pause the time-lapse (Space). It waits for each frame to be loaded, so that it never shows half a frame" aria-label="Play">▶</button>
@@ -41,7 +43,13 @@
     <div class="panel-f">
       <label title="Show or hide the cell outlines (O)"><input type="checkbox" id="voutl" checked> Outlines<kbd class="key">O</kbd></label><select id="outl" title="Which cell outlines are drawn: only the selected cells, the hits, or all cells"><option value="none">selection only</option><option value="hits">hits</option><option value="all">all cells</option></select>
       <label title="Fill every cell with a colour for one of its values (e.g. its response), to see spatial patterns. The first choice = the image itself">Cells <select id="vfill"></select></label>
-      <label id="layerL" title="Show the lifetime (colour) or the additional channel (grey, e.g. a transfection marker) in the image">Show<kbd class="key">A</kbd> <select id="layer"><option value="lifetime">lifetime</option><option value="additional">additional channel</option></select></label>
+      <label id="layerL" title="What the image shows: this page's lifetime, the second channel (the additional channel, e.g. a transfection marker, or the lifetime of the other FLIM readout), both added on top of each other (overlay: best with single colours, e.g. green and magenta), or both side by side with the same view">Show<kbd class="key">A</kbd> <select id="layer"></select></label>
+      <span id="ch2ctl" class="ch2ctl" hidden>
+        <label id="ch2L" title="The second channel: the additional channel, or the lifetime of the other FLIM readout of this image">Channel 2 <select id="ch2"></select></label>
+        <label title="Colours of the second channel: a single colour (from black to that colour; for an overlay) or a colour scale. The colours of the first channel are the LUT in the top bar">Colour 2 <select id="lut2"></select></label>
+        <label id="range2L" title="Range of the colours of the other readout's lifetime: values below the minimum get the first colour, above the maximum the last">Range 2 <input id="dmin2" type="number" step="any"> – <input id="dmax2" type="number" step="any"></label>
+        <label class="slider" title="Brightness of the second channel">Brightness 2 <input id="bright2" type="range" min="-1" max="1.2" step="0.01" value="0.2"></label>
+      </span>
       <label title="Brightness from the current frame (movie) or from the average over all frames (projection, less noisy)">Intensity <select id="isrc"><option value="movie">movie</option><option value="projection">projection</option></select></label>
       <label title="Spatial smoothing of the lifetime colours (the brightness stays sharp): the mean over a square of pixels around each pixel, which makes the colours less noisy. Over time the image is smoothed as the traces are (time smoothing under Traces, while the traces show the smoothed values). Only for display: the cell values do not change."><span id="vsmoothl">Lifetime</span> spatial smoothing <select id="vsmooth"><option value="0">off</option><option value="1">3 × 3 px</option><option value="2">5 × 5 px</option><option value="3">7 × 7 px</option></select></label>
       <label class="slider" title="Brightness of the image">Brightness <input id="bright" type="range" min="-1" max="1.2" step="0.01" value="0.2"></label>

@@ -24,6 +24,9 @@ if TYPE_CHECKING:
     from .pipeline import ImageResult
 
 LUTS = ["turbo", "viridis", "plasma", "magma", "inferno", "cividis", "gray"]
+# single colours (black to the colour) for the dashboard only: for showing two channels on top of each other
+SINGLE_COLOURS = {"red": (1, 0, 0), "green": (0, 1, 0), "blue": (0, 0, 1), "cyan": (0, 1, 1), "magenta": (1, 0, 1),
+                  "yellow": (1, 1, 0)}
 
 
 def _template(name: str) -> str:
@@ -32,8 +35,12 @@ def _template(name: str) -> str:
 
 def _luts() -> dict[str, str]:
     out = {}
+    ramp = np.linspace(0, 1, 256)
     for name in LUTS:
-        rgb = (colormaps[name](np.linspace(0, 1, 256))[:, :3] * 255).round().astype(np.uint8)
+        rgb = (colormaps[name](ramp)[:, :3] * 255).round().astype(np.uint8)
+        out[name] = base64.b64encode(rgb.tobytes()).decode("ascii")
+    for name, colour in SINGLE_COLOURS.items():
+        rgb = (np.outer(ramp, colour) * 255).round().astype(np.uint8)
         out[name] = base64.b64encode(rgb.tobytes()).decode("ascii")
     return out
 
@@ -248,7 +255,7 @@ def run_files(image_dir: Path) -> list[str]:
     return own + ["../" + n for n in sorted(run)]
 
 
-def _readout_data(result: ImageResult, settings: Settings) -> dict:
+def _readout_data(result: ImageResult, settings: Settings, own_viewer: ViewerData | None = None) -> dict:
     """The other readouts of the image: links to their dashboards, and the traces of the other one for the cell panel."""
     if not result.readout:
         return {}
@@ -266,14 +273,29 @@ def _readout_data(result: ImageResult, settings: Settings) -> dict:
     other = next(r for r in group if r is not result)
     lo, hi = display_range(other, settings)
     data["partner"] = {"name": other.readout["name"], "kymo": float_b64(other.kymo), "min": lo, "max": hi}
+    data["partner"]["viewer"] = _partner_viewer(other, href(other).removesuffix("dashboard.html"), own_viewer)
     return data
+
+
+def _partner_viewer(other: ImageResult, folder: str, own: ViewerData | None) -> dict | None:
+    """Where the image of the other readout is (its frames and tiles, relative to this dashboard), for the second
+    channel of the image panel; None when it cannot be shown on top of this one (another size or set of frames)."""
+    path = other.out_dir / "viewer.npz"
+    meta = ViewerData.read_meta(path) if path.exists() else None
+    if meta is None or own is None or meta["factor"] != own.factor:
+        return None
+    levels, own_levels = (meta.get("tiles") or {}).get("levels", []), (own.tiles or {}).get("levels", [])
+    if [(lv["width"], lv["height"]) for lv in levels] != [(lv["width"], lv["height"]) for lv in own_levels]:
+        return None
+    return {"lo": meta["lo"], "hi": meta["hi"], "frames_path": folder + FRAMES_DIR,
+            "tiles_path": folder + meta["tiles"]["path"] if levels else None}
 
 
 def write_image_dashboard(result: ImageResult, viewer: ViewerData, settings: Settings, route=None) -> Path:
     path = result.out_dir / "dashboard.html"
     data = build_image_data(result, viewer, settings, route, folder=result.out_dir)
     data["files"] = run_files(result.out_dir)
-    data |= _readout_data(result, settings)
+    data |= _readout_data(result, settings, viewer)
     if result.readout:
         data["screen"]["metrics"] = data["screen"]["metrics"] | {
             c: f"{c.split('.', 1)[1]} of the readout {c.split('.', 1)[0]}" for c in result.cells.columns if "." in c}

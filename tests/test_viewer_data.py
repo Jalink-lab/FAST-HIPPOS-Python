@@ -39,5 +39,7 @@ def test_frames_are_files_next_to_the_dashboard(tmp_path):
     assert [f.name for f in files] == ["t0.js", "t1.js", "t2.js"]
     assert first.startswith("data:image/png;base64,")
     assert (tmp_path / FRAMES_DIR / "t1.js").read_text().startswith('FHTile("O/t1","data:image/png;base64,')
+    # the projection too, for the dashboard of another readout of the image (its second channel)
+    assert (tmp_path / FRAMES_DIR / "p.js").read_text().startswith('FHTile("O/p","data:image/png;base64,')
     write_frames(v, tmp_path)  # again: the old files are replaced, not added to
-    assert len(list((tmp_path / FRAMES_DIR).iterdir())) == 3
+    assert len(list((tmp_path / FRAMES_DIR).iterdir())) == 4

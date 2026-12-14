@@ -3,7 +3,8 @@
 // selection, scroll position) only across a reload of the tab, e.g. after 'Apply to run' (sessionStorage).
 const PERSIST_KEY = "fast-hippos:" + location.pathname;
 const DISPLAY_KEYS = ["lut", "dmin", "dmax", "bright", "isrc", "outl", "tsrc", "show", "tcol", "tmode", "tbins", "ksort", "kdesc", "rows",
-  "sortCol", "sortDir", "sx", "sy", "slogx", "slogy", "sclass", "hlog", "cllog", "tool", "showRoute", "fillMetric", "showOutl", "smoothxy", "fps", "layer"];
+  "sortCol", "sortDir", "sx", "sy", "slogx", "slogy", "sclass", "hlog", "cllog", "tool", "showRoute", "fillMetric", "showOutl", "smoothxy", "fps", "layer",
+  "ch2", "lutAdd", "lutPartner", "dmin2", "dmax2", "bright2"];
 function readStore(store) { try { return JSON.parse(store.getItem(PERSIST_KEY) || "null"); } catch { return null; } }
 function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.stringify(value)); } catch { /* storage unavailable */ } }
 
@@ -12,10 +13,46 @@ function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.string
   const saved = readStore(localStorage); if (!saved) return;
   for (const k of DISPLAY_KEYS) if (k in saved && typeof saved[k] === typeof S[k]) S[k] = saved[k];
   if (!(S.dmax > S.dmin)) { S.dmin = D.display.min; S.dmax = D.display.max; }
+  if (!(S.dmax2 > S.dmin2) && D.partner) { S.dmin2 = D.partner.min; S.dmax2 = D.partner.max; }
+  for (const k of ["lut", "lutAdd", "lutPartner"]) if (!(S[k] in D.luts)) S[k] = k === "lutAdd" ? "gray" : D.display.lut;
   if (S.fillMetric && !(S.fillMetric in C)) S.fillMetric = "";
   if (!["hit", "cell"].includes(S.tcol)) S.tcol = "cell";  // 'gray' no longer exists
   if (saved.theme) document.documentElement.dataset.theme = saved.theme;
 })();
+
+// ---- switching to the other FLIM readout of the image (⇄ Readout in the top bar, or R): the view goes along. The
+// image keeps showing the same: what was the second channel (the other readout) is now the first, and the other way
+// round, each with its own colours, range and brightness; frame, zoom and selection stay.
+const CARRY_KEY = "fh-readout-carry";
+const CARRY_DISPLAY = ["isrc", "outl", "showOutl", "smoothxy", "show", "tool", "tmode", "tcol", "tsrc", "fps", "lutAdd", "ch2", "layer"];
+function carryToReadout(href) {
+  const partner = S.ch2 === "partner", display = {};
+  for (const k of CARRY_DISPLAY) display[k] = S[k];
+  if (partner) {  // the two lifetimes swap places
+    Object.assign(display, { lut: S.lutPartner, lutPartner: S.lut, dmin: S.dmin2, dmax: S.dmax2, dmin2: S.dmin, dmax2: S.dmax,
+      bright: S.bright2, bright2: S.bright });
+    if (S.layer === "ch2") display.layer = "lifetime";  // the other readout alone: that is the first channel there
+  } else display.bright = S.bright;
+  try {
+    sessionStorage.setItem(CARRY_KEY, JSON.stringify({ from: location.pathname, display, theme: document.documentElement.dataset.theme || "",
+      frame: S.frame, sel: [...S.sel], view: { s: view.s, tx: view.tx, ty: view.ty, auto: view.auto } }));
+  } catch { /* no storage: only the page changes */ }
+  saveState(); location.replace(href);
+}
+let CARRY = null;
+(function arriveFromReadout() {
+  try { CARRY = JSON.parse(sessionStorage.getItem(CARRY_KEY) || "null"); sessionStorage.removeItem(CARRY_KEY); } catch { CARRY = null; }
+  if (!CARRY || CARRY.from === location.pathname) { CARRY = null; return; }
+  for (const [k, v] of Object.entries(CARRY.display || {})) if (k in S && typeof v === typeof S[k]) S[k] = v;
+  if (!(S.dmax > S.dmin)) { S.dmin = D.display.min; S.dmax = D.display.max; }
+  if (CARRY.theme) document.documentElement.dataset.theme = CARRY.theme;
+})();
+function restoreCarried() {  // after the panels are built: frame, selection and zoom of the other readout's page
+  if (!CARRY) return;
+  if (Number.isInteger(CARRY.frame)) setFrame(CARRY.frame);
+  if (Array.isArray(CARRY.sel)) selectMany(CARRY.sel.filter(i => Number.isInteger(i) && i >= 0 && i < N), false);
+  const v = CARRY.view; if (v && !v.auto) { Object.assign(view, { s: v.s, tx: v.tx, ty: v.ty, auto: false, fitted: true }); invalidate("viewer"); }
+}
 
 function saveState() {
   const display = { theme: document.documentElement.dataset.theme || "" };

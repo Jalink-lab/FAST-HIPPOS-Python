@@ -67,6 +67,12 @@ class ViewerData:
         meta = {"factor": self.factor, "lo": self.lo, "hi": self.hi, "tiles": self.tiles, "smoothed_xy": self.smoothed_xy}
         np.savez_compressed(path, meta=np.array(json.dumps(meta)), **arrays)
 
+    @staticmethod
+    def read_meta(path) -> dict | None:
+        """Only the small part (factor, lo, hi, tiles), without the frames; None for a file without it."""
+        with np.load(path) as z:
+            return json.loads(str(z["meta"])) if "meta" in z.files else None
+
     @classmethod
     def load(cls, path) -> ViewerData:
         with np.load(path) as z:
@@ -298,6 +304,9 @@ def write_frames(v: ViewerData, folder: Path) -> str:
         (d / f"t{i}.js").write_text(f'FHTile("O/t{i}","{url}");', encoding="ascii")
         return url
 
+    # the projection too (the page holds its own): for the dashboard of another readout of the image, which shows
+    # this readout as its second channel
+    (d / "p.js").write_text(f'FHTile("O/p","{png_data_url(v.projection8)}");', encoding="ascii")
     return _map(one, range(len(v.frames)))[0]
 
 

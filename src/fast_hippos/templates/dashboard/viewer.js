@@ -58,8 +58,8 @@ DECODERS.forEach(w => {
     for (const [id, r] of decodeWaiters) { decodeWaiters.delete(id); r({ error: "worker" }); }
   };
 });
-function splitRGBA(d, w, h) {  // the channels that are used: lifetime code (R), intensity (G), additional channel (B)
-  const n = w * h, c = new Uint8Array(n), g = new Uint8Array(n), b = V.additional ? new Uint8Array(n) : null;
+function splitRGBA(d, w, h, ab) {  // the channels that are used: lifetime code (R), intensity (G), additional channel (B)
+  const n = w * h, c = new Uint8Array(n), g = new Uint8Array(n), b = ab ? new Uint8Array(n) : null;
   for (let p = 0, q = 0; p < n; p++, q += 4) { c[p] = d[q]; g[p] = d[q + 1]; if (b) b[p] = d[q + 2]; }
   return { c, g, b, w, h };
 }
@@ -70,28 +70,37 @@ function decodeInPage(url) {
     res({ data: x.getImageData(0, 0, im.width, im.height).data, w: im.width, h: im.height }); }; im.onerror = rej; im.src = url; });
 }
 // a decoded image: { c, g, w, h } (frames, tiles, projection) or { data, w, h } with RGBA (labels, for labelEntry)
-async function decodeURL(url, isLab) {
+async function decodeURL(url, isLab, ab) {
   if (DECODERS.length) {
     const r = await new Promise((res) => { const id = ++decodeId; decodeWaiters.set(id, res);
-      DECODERS[decodeNext++ % DECODERS.length].postMessage({ id, url, lab: isLab, ab: !!V.additional }); });
+      DECODERS[decodeNext++ % DECODERS.length].postMessage({ id, url, lab: isLab, ab }); });
     if (!r.error) return isLab ? { data: new Uint8ClampedArray(r.rgba), w: r.w, h: r.h }
       : { c: new Uint8Array(r.c), g: new Uint8Array(r.g), b: r.b ? new Uint8Array(r.b) : null, w: r.w, h: r.h };
   }
   const img = await decodeInPage(url);  // no workers, or the worker could not decode it
-  return isLab ? img : splitRGBA(img.data, img.w, img.h);
+  return isLab ? img : splitRGBA(img.data, img.w, img.h, ab);
 }
-// tiles and frames are .js files calling FHTile(key, dataURL): works from file:// where fetch() is blocked
+// tiles and frames are .js files calling FHTile(key, dataURL): works from file:// where fetch() is blocked. The
+// answer is matched to its <script> element (the frames of the other readout have the same keys as these)
 const tileWaiters = new Map();
-window.FHTile = (key, url) => { const r = tileWaiters.get(key); if (r) { tileWaiters.delete(key); r(url); } };
+window.FHTile = (key, url) => { const s = document.currentScript, r = tileWaiters.get(s); if (r) { tileWaiters.delete(s); r(url); } };
 function loadScriptURL(key, src) {
   return new Promise((resolve) => {
-    tileWaiters.set(key, resolve);
-    const s = document.createElement("script"); s.src = src;
-    s.onload = () => s.remove(); s.onerror = () => { s.remove(); tileWaiters.delete(key); resolve(null); };
+    const s = document.createElement("script"); s.src = src; tileWaiters.set(s, resolve);
+    s.onload = () => { s.remove(); if (tileWaiters.delete(s)) resolve(null); };  // (a file without FHTile)
+    s.onerror = () => { s.remove(); tileWaiters.delete(s); resolve(null); };
     document.head.appendChild(s);
   });
 }
+// the second channel can be the lifetime of the other FLIM readout of the image: its frames, tiles and projection are
+// files next to its own dashboard, with the same keys as here; in the caches they get the prefix "P|"
+const PV = (D.partner && D.partner.viewer) || null;
 function sourceURL(key) {
+  if (key.startsWith("P|")) {
+    const k = key.slice(2);
+    if (k.startsWith("O/")) return loadScriptURL(k, `${PV.frames_path}/${k === "O/p" ? "p" : k.slice(2)}.js`);
+    return PV.tiles_path ? loadScriptURL(k, `${PV.tiles_path}/${k}.js`) : Promise.resolve(null);
+  }
   if (key === "O/lab") return Promise.resolve(V.labels);
   if (key === "O/p") return Promise.resolve(V.projection);
   if (key.startsWith("O/t")) {  // overview frames: in the page (older dashboards: all; now the first), else frames/t<i>.js
@@ -121,7 +130,8 @@ function pump() {
     let bi = 0; for (let i = 1; i < queue.length; i++) if (queue[i].prio < queue[bi].prio || (queue[i].prio === queue[bi].prio && i > bi)) bi = i;
     const { key, isLab } = queue.splice(bi, 1)[0];  // the most urgent; among equals the newest (on screen now)
     active++;
-    sourceURL(key).then(url => url ? decodeURL(url, isLab) : null).then(img => {
+    // (the additional channel only from the frames of this readout: those of the other readout hold the same)
+    sourceURL(key).then(url => url ? decodeURL(url, isLab, !!V.additional && !key.startsWith("P|")) : null).then(img => {
       if (img) (isLab ? labCache : rawCache).set(key, isLab ? labelEntry(img) : img); else FAILED.set(key, performance.now());
     }).catch(() => FAILED.set(key, performance.now())).finally(() => {
       const e = inflight.get(key); active--; inflight.delete(key); invalidate(...(e ? e.then : [])); pump();
@@ -167,12 +177,34 @@ const frameKey = (t, vf) => t.L ? `L${t.L.level}/t${vf}_${t.ty}_${t.tx}` : `O/t$
 const projKey = (t) => t.L ? `L${t.L.level}/p_${t.ty}_${t.tx}` : "O/p";
 const labKey = (t) => t.L ? `L${t.L.level}/lab_${t.ty}_${t.tx}` : "O/lab";
 
+// ---- channels. 1 = the lifetime (or ratio, or intensity) of this page; 2 = the additional channel or the lifetime of
+// the other FLIM readout (S.ch2). The image shows one of them, both added on top of each other (overlay: best with
+// single colours such as green and magenta), or both side by side with the same view (split).
+const CH2 = [V.additional ? "additional" : null, PV ? "partner" : null].filter(Boolean);
+const showsWhich = () => (S.layer === "ch2" ? 2 : S.layer === "overlay" ? 3 : 1);  // bits: 1 = channel 1, 2 = channel 2
+const panes = (w) => S.layer === "split" ? [{ x: 0, w: w / 2, which: 1 }, { x: w / 2, w: w / 2, which: 2 }] : [{ x: 0, w, which: showsWhich() }];
+const paneW = () => { const w = vwrap.getBoundingClientRect().width; return S.layer === "split" ? w / 2 : w; };
+const lut2 = () => (S.ch2 === "partner" ? S.lutPartner : S.lutAdd);
+// what a pane with these channels needs: the frames of this page (own), those of the other readout (partner), and the
+// time smoothing (frames around the current one; not for the additional channel alone, which is not smoothed)
+function needs(which) {
+  const partner = !!(which & 2) && S.ch2 === "partner" && !!PV, own = !!(which & 1) || !partner;
+  return { own, partner, rt: which === 2 && !partner ? 0 : timeRadius() };
+}
+
 // ---- compositing: lifetime code (R) through the LUT, times intensity (G or projection)
-function luts() {
+function codeIndex(lo, hi, dmin, dmax) {  // lifetime code -> index into a LUT (x 3); -1 = no value
   const tauIdx = new Int16Array(256); tauIdx[0] = -1;
-  for (let r = 1; r < 256; r++) { const v = V.lo + (r - 1) / 254 * (V.hi - V.lo); let x = (v - S.dmin) / (S.dmax - S.dmin); x = x < 0 ? 0 : x > 1 ? 1 : x; tauIdx[r] = Math.round(x * 255) * 3; }
-  const gain = new Float32Array(256); for (let g = 0; g < 256; g++) gain[g] = Math.min(1, g / 255 * S.bright);
-  return { tauIdx, gain, L: LUTS[S.lut] };
+  for (let r = 1; r < 256; r++) { const v = lo + (r - 1) / 254 * (hi - lo); let x = (v - dmin) / (dmax - dmin); x = x < 0 ? 0 : x > 1 ? 1 : x; tauIdx[r] = Math.round(x * 255) * 3; }
+  return tauIdx;
+}
+function gains(bright) { const gain = new Float32Array(256); for (let g = 0; g < 256; g++) gain[g] = Math.min(1, g / 255 * bright); return gain; }
+function luts() {
+  const one = { tauIdx: codeIndex(V.lo, V.hi, S.dmin, S.dmax), gain: gains(S.bright), L: LUTS[S.lut] };
+  const two = { L: LUTS[lut2()] || LUTS.gray, gain: gains(S.bright2) };
+  if (S.ch2 === "partner" && PV) two.tauIdx = codeIndex(PV.lo, PV.hi, S.dmin2, S.dmax2);
+  else { two.addIdx = new Int16Array(256); for (let b = 0; b < 256; b++) two.addIdx[b] = Math.min(255, Math.round(b * S.bright2)) * 3; }
+  return { one, two };
 }
 let LT = null;
 // the lifetime codes (R; 0 = no value) as the NaN-aware mean over a (2r+1)² square of pixels and over the frames
@@ -219,30 +251,52 @@ function timeNeighbour(vf, k) {
   for (const s of starts) { if (s <= f0) { while (lo < NVF - 1 && V.frames[lo] < s) lo++; } else { while (hi > 0 && V.frames[hi] >= s) hi--; } }
   return Math.min(hi, Math.max(lo, vf + k));
 }
-function composite(frs, pr, f = 1, own = 0) {
-  const fr = frs[own], c = document.createElement("canvas"); c.width = fr.w; c.height = fr.h;
-  const x = c.getContext("2d"), img = x.createImageData(fr.w, fr.h), out = img.data, dc = fr.c, dg = fr.g, { tauIdx, gain, L } = LT;
-  if (S.layer === "additional" && fr.b) {  // the additional channel, in grey (brightness as the intensity)
-    const ab = fr.b; for (let q = 0, p = 0; q < out.length; q += 4, p++) { out[q] = out[q + 1] = out[q + 2] = gain[ab[p]] * 255; out[q + 3] = 255; }
-    x.putImageData(img, 0, 0); return c;
-  }
-  const useProj = !!pr, r = smoothRadius(f), sm = r > 0 || frs.length > 1 ? smoothCodes(frs, r, own) : null;
+// a lifetime channel into out (RGBA bytes, which clamp at 255): the lifetime through the LUT, times the intensity.
+// add: on top of what is there (the second channel of an overlay); bare: pixels without a lifetime stay black (in an
+// overlay), else they show their intensity in grey
+function paintLifetime(out, frs, pr, f, own, lt, add, bare) {
+  const fr = frs[own], dc = fr.c, dg = fr.g, { tauIdx, gain, L } = lt, useProj = !!pr;
+  const r = smoothRadius(f), sm = r > 0 || frs.length > 1 ? smoothCodes(frs, r, own) : null;
   for (let q = 0, p = 0; q < out.length; q += 4, p++) {
     const k = tauIdx[sm ? sm[p] : dc[p]], g = gain[useProj ? pr.c[p] : dg[p]];
-    if (k < 0) { const v = g * 140; out[q] = out[q + 1] = out[q + 2] = v; }
+    if (k < 0) { if (bare) continue; const v = g * 140; out[q] = out[q + 1] = out[q + 2] = v; }
+    else if (add) { out[q] += L[k] * g; out[q + 1] += L[k + 1] * g; out[q + 2] += L[k + 2] * g; }
     else { out[q] = L[k] * g; out[q + 1] = L[k + 1] * g; out[q + 2] = L[k + 2] * g; }
-    out[q + 3] = 255;
+  }
+}
+function paintAdditional(out, ab, lt, add) {  // the additional channel through its LUT (grey: brightness = intensity)
+  const { addIdx, L } = lt;
+  for (let q = 0, p = 0; q < out.length; q += 4, p++) {
+    const k = addIdx[ab[p]];
+    if (add) { out[q] += L[k]; out[q + 1] += L[k + 1]; out[q + 2] += L[k + 2]; }
+    else { out[q] = L[k]; out[q + 1] = L[k + 1]; out[q + 2] = L[k + 2]; }
+  }
+}
+// frs / pfrs: the frame and its neighbours (time smoothing) of this page / of the other readout; pr / ppr: projections
+function composite(which, frs, pfrs, pr, ppr, f, own) {
+  const fr = (frs || pfrs)[own], c = document.createElement("canvas"); c.width = fr.w; c.height = fr.h;
+  const x = c.getContext("2d"), img = x.createImageData(fr.w, fr.h), out = img.data, both = which === 3;
+  for (let q = 3; q < out.length; q += 4) out[q] = 255;
+  if (which & 1) paintLifetime(out, frs, pr, f, own, LT.one, false, both);
+  if (which & 2) {
+    if (pfrs) paintLifetime(out, pfrs, ppr, f, own, LT.two, both, both);
+    else if (frs[own].b) paintAdditional(out, frs[own].b, LT.two, both);
   }
   x.putImageData(img, 0, 0); return c;
 }
-function tileImage(t, vf, then) {
-  const fk = frameKey(t, vf), key = `${fk}|${S.isrc}|${S.layer}|${renderVersion}`;
+function tileImage(t, vf, then, which = showsWhich()) {
+  const { own, partner, rt } = needs(which), proj = S.isrc === "projection";
+  const fk = frameKey(t, vf), key = `${fk}|${S.isrc}|${which}|${which & 2 ? S.ch2 : ""}|${renderVersion}`;
   let c = compCache.get(key); if (c) return c;
-  const rt = timeRadius(), frs = [];  // the frame and its neighbours (the edge frame repeated, as for the traces)
-  for (let k = -rt; k <= rt; k++) frs.push(request(frameKey(t, timeNeighbour(vf, k)), then));
-  const pr = S.isrc === "projection" ? request(projKey(t), then) : null;
-  if (frs.some(fr => !fr) || (S.isrc === "projection" && !pr)) return null;
-  c = composite(frs, pr, t.L ? t.L.factor : F0, rt); compCache.set(key, c); return c;
+  const frs = own ? [] : null, pfrs = partner ? [] : null;  // (beyond the ends the edge frame is repeated, as for the traces)
+  for (let k = -rt; k <= rt; k++) {
+    const kk = frameKey(t, timeNeighbour(vf, k));
+    if (frs) frs.push(request(kk, then));
+    if (pfrs) pfrs.push(request("P|" + kk, then));
+  }
+  const pr = proj && own ? request(projKey(t), then) : null, ppr = proj && partner ? request("P|" + projKey(t), then) : null;
+  if ((frs && frs.some(fr => !fr)) || (pfrs && pfrs.some(fr => !fr)) || (proj && own && !pr) || (proj && partner && !ppr)) return null;
+  c = composite(which, frs, pfrs, pr, ppr, t.L ? t.L.factor : F0, rt); compCache.set(key, c); return c;
 }
 let hitRGB = [255, 79, 176], selRGB = [255, 255, 255];
 const cellRGBCache = new Map();
@@ -293,21 +347,21 @@ function fillsChanged() {
 }
 
 // generic renderer (used for the main view and for the cell card crop)
-function renderImage(ctx, cw, ch, vw, then) {
+function renderImage(ctx, cw, ch, vw, then, which = showsWhich()) {
   const vf = vfIndex(S.frame), L = chooseLevel(vw.s);
   const drawOverview = () => {
     ctx.imageSmoothingEnabled = vw.s * F0 < 1;
-    const ov = tileImage({ L: null }, vf, then);
+    const ov = tileImage({ L: null }, vf, then, which);
     if (ov) ctx.drawImage(ov, vw.tx, vw.ty, VW * F0 * vw.s, VH * F0 * vw.s);
   };
   if (L === OVERVIEW) { drawOverview(); return; }
   // the tiles of this frame; the overview underneath only where a tile is missing (it costs as much as several tiles)
-  const tiles = tilesInView(L, cw, ch, vw).map(t => [t, tileImage(t, vf, then)]);
+  const tiles = tilesInView(L, cw, ch, vw).map(t => [t, tileImage(t, vf, then, which)]);
   if (tiles.some(([, c]) => !c)) drawOverview();
   ctx.imageSmoothingEnabled = vw.s * L.factor < 1;
   for (const [t, c0] of tiles) {
-    let c = c0;
-    if (c) lastComp.set(t.pos, c); else c = lastComp.get(t.pos);  // previous frame while loading
+    let c = c0; const pos = `${t.pos}|${which}`;
+    if (c) lastComp.set(pos, c); else c = lastComp.get(pos);  // previous frame while loading
     if (c) ctx.drawImage(c, vw.tx + t.x * t.f * vw.s, vw.ty + t.y * t.f * vw.s, c.width * t.f * vw.s, c.height * t.f * vw.s);
   }
 }
@@ -335,10 +389,13 @@ function cellBoundary(i, cw, ch, vw) {
 
 // ---- layers
 function canvasSize(c) { const r = vwrap.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height); return [x, r.width, r.height]; }
+// draw into one pane of the image (side by side: each channel its own half, with the same view)
+function inPane(x, pn, h, draw) { x.save(); x.beginPath(); x.rect(pn.x, 0, pn.w, h); x.clip(); x.translate(pn.x, 0); draw(); x.restore(); }
 function drawViewer() {
   if (!view.fitted) fitView(false);
   LT = luts();
-  const [x, w, h] = canvasSize(vimg); renderImage(x, w, h, view);
+  const [x, w, h] = canvasSize(vimg);
+  for (const pn of panes(w)) inPane(x, pn, h, () => renderImage(x, pn.w, h, view, undefined, pn.which));
   if (S.playing) prefetch();
   const L = chooseLevel(view.s);
   const z = view.s * 100; $("vzoom").textContent = `${z < 10 ? z.toFixed(1) : Math.round(z)} %`;
@@ -348,10 +405,17 @@ function drawViewer() {
 // the decoded frames that the view needs for viewer frame vf: the tiles (or the overview) in view, with the neighbouring
 // frames of the time smoothing
 function viewKeys(vf) {
-  const L = chooseLevel(view.s), r = vwrap.getBoundingClientRect(), rt = timeRadius(), keys = [];
-  const tiles = L === OVERVIEW ? [{ L: null }] : tilesInView(L, r.width, r.height, view);
-  for (const t of tiles) for (let k = -rt; k <= rt; k++) keys.push(frameKey(t, timeNeighbour(vf, k)));
-  return keys;
+  const L = chooseLevel(view.s), r = vwrap.getBoundingClientRect(), keys = new Set();
+  for (const pn of panes(r.width)) {
+    const { own, partner, rt } = needs(pn.which);
+    const tiles = L === OVERVIEW ? [{ L: null }] : tilesInView(L, pn.w, r.height, view);
+    for (const t of tiles) for (let k = -rt; k <= rt; k++) {
+      const kk = frameKey(t, timeNeighbour(vf, k));
+      if (own) keys.add(kk);
+      if (partner) keys.add("P|" + kk);
+    }
+  }
+  return [...keys];
 }
 const frameReady = (vf) => viewKeys(vf).every(k => rawCache.has(k) || FAILED.has(k));  // (a missing file: play on)
 // playing: the frames ahead in the current view are loaded in advance, the nearest first, as many as fit in half the
@@ -364,16 +428,42 @@ function prefetch(from = S.frame) {
 }
 function drawViewerSel() {
   const [x, w, h] = canvasSize(vsel);
-  if (S.fillMetric && C[S.fillMetric]) renderOutlines(x, w, h, view, fillImage);
-  if (S.showOutl) renderOutlines(x, w, h, view);
+  for (const pn of panes(w)) inPane(x, pn, h, () => {
+    if (S.fillMetric && C[S.fillMetric]) renderOutlines(x, pn.w, h, view, fillImage);
+    if (S.showOutl) renderOutlines(x, pn.w, h, view);
+  });
 }
+let mouseImg = null;  // the image point under the mouse (side by side: a pointer at the same point in the other half)
 function drawViewerHov() {
-  const [x, w, h] = canvasSize(vhov);
-  if (S.hover >= 0) { x.fillStyle = css("--hover"); for (const [px, py, sz] of cellBoundary(S.hover, w, h, view)) x.fillRect(px, py, Math.max(1, sz), Math.max(1, sz)); }
-  if (S.showRoute && SCR.route) drawRoute(x);
-  if (D.pixel_size) drawScaleBar(x, w, h);  // always
-  drawLocator(x, w, h);
-  drawTimeNote(x, w, h);
+  const [x, w, h] = canvasSize(vhov), ps = panes(w);
+  ps.forEach((pn, k) => inPane(x, pn, h, () => {
+    if (S.hover >= 0) { x.fillStyle = css("--hover"); for (const [px, py, sz] of cellBoundary(S.hover, pn.w, h, view)) x.fillRect(px, py, Math.max(1, sz), Math.max(1, sz)); }
+    if (S.showRoute && SCR.route) drawRoute(x);
+    if (k === 0 && D.pixel_size) drawScaleBar(x, pn.w, h);  // always
+    if (k === 0) drawLocator(x, pn.w, h);
+    if (k === ps.length - 1) drawTimeNote(x, pn.w, h);
+    if (ps.length > 1) {
+      if (S.fillMetric) drawPaneName(x, pn, k);  // (else the colour bars name the channels)
+      if (mouseImg && mouseImg.pane !== k) drawPointer(x, view.tx + mouseImg.x * view.s, view.ty + mouseImg.y * view.s);
+    }
+  }));
+  if (ps.length > 1) { x.fillStyle = "rgba(255,255,255,.6)"; x.fillRect(Math.round(w / 2) - 0.5, 0, 1, h); }
+}
+function channelName(which) {
+  if (which === 1) return D.readout ? D.readout.name : $("vsmoothl").textContent.toLowerCase();
+  return S.ch2 === "partner" ? D.partner.name : "additional channel";
+}
+function drawPaneName(x, pn, k) {
+  const t = channelName(k + 1); x.font = "12px system-ui"; const tw = x.measureText(t).width, cx = pn.w / 2;
+  x.fillStyle = "rgba(0,0,0,.5)"; x.fillRect(cx - tw / 2 - 6, 8, tw + 12, 19);
+  x.fillStyle = "#fff"; x.textAlign = "center"; x.fillText(t, cx, 22); x.textAlign = "start";
+}
+function drawPointer(x, px, py) {  // a crosshair with a dark edge, visible on light and dark parts of the image
+  for (const [col, lw] of [["rgba(0,0,0,.7)", 3], ["#fff", 1.2]]) {
+    x.strokeStyle = col; x.lineWidth = lw; x.beginPath();
+    x.moveTo(px - 9, py); x.lineTo(px - 3, py); x.moveTo(px + 3, py); x.lineTo(px + 9, py);
+    x.moveTo(px, py - 9); x.lineTo(px, py - 3); x.moveTo(px, py + 3); x.lineTo(px, py + 9); x.stroke();
+  }
 }
 // the image is smoothed over time with the traces (Timing, far from the image): say so in the image
 function drawTimeNote(x, w, h) {
@@ -422,10 +512,10 @@ function imageChanged() { renderVersion++; lastComp.clear(); invalidate("viewer"
 
 // ---- navigation
 // the scale at which the whole image fits in the panel: zooming out stops there
-function fitScale() { const r = vwrap.getBoundingClientRect(); return r.width ? Math.min(r.width / W0, r.height / H0) : 0; }
+function fitScale() { const r = vwrap.getBoundingClientRect(), pw = paneW(); return pw ? Math.min(pw / W0, r.height / H0) : 0; }
 function fitView(redraw = true, smooth = false) {  // smooth: glide there (the Fit button); else at once (start, resizing)
-  const r = vwrap.getBoundingClientRect(); if (!r.width) return;
-  const s = fitScale(), tx = (r.width - W0 * s) / 2, ty = (r.height - H0 * s) / 2;
+  const r = vwrap.getBoundingClientRect(), pw = paneW(); if (!pw) return;
+  const s = fitScale(), tx = (pw - W0 * s) / 2, ty = (r.height - H0 * s) / 2;
   view.fitted = true; view.auto = true;
   if (smooth) { glideTo(s, tx, ty); return; }
   glide = null; view.s = s; view.tx = tx; view.ty = ty;
@@ -471,12 +561,20 @@ function zoomTo(ids) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const i of ids) { const b = cellBox(i); x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
   const pad = Math.max(20, 0.15 * Math.max(x1 - x0, y1 - y0)); x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-  const r = vwrap.getBoundingClientRect(); view.auto = false;
-  const s = Math.min(32, Math.min(r.width / (x1 - x0), r.height / (y1 - y0)));
+  const r = vwrap.getBoundingClientRect(), pw = paneW(); view.auto = false;
+  const s = Math.min(32, Math.min(pw / (x1 - x0), r.height / (y1 - y0)));
   if (s <= fitScale() * 1.0001) { fitView(true, true); return; }  // cells all over the image: the whole image
-  glideTo(s, r.width / 2 - (x0 + x1) / 2 * s, r.height / 2 - (y0 + y1) / 2 * s);
+  glideTo(s, pw / 2 - (x0 + x1) / 2 * s, r.height / 2 - (y0 + y1) / 2 * s);
 }
-function imgCoords(ev) { const r = vwrap.getBoundingClientRect(); return [(ev.clientX - r.left - view.tx) / view.s, (ev.clientY - r.top - view.ty) / view.s]; }
+// a point of the panel in the coordinates of its pane (side by side: the right half starts again at 0)
+function inPaneXY(px, py) {
+  const ps = panes(vwrap.getBoundingClientRect().width), k = ps.length > 1 && px >= ps[1].x ? 1 : 0;
+  return [px - ps[k].x, py, k];
+}
+function imgCoords(ev) {
+  const r = vwrap.getBoundingClientRect(), [px, py, k] = inPaneXY(ev.clientX - r.left, ev.clientY - r.top);
+  return [(px - view.tx) / view.s, (py - view.ty) / view.s, k];
+}
 function labelAt(x, y) {
   if (x < 0 || y < 0 || x >= W0 || y >= H0) return -1;
   const L = chooseLevel(view.s);
@@ -491,32 +589,34 @@ function labelAt(x, y) {
 }
 function initViewer() {
   let drag = null;
-  vwrap.addEventListener("wheel", (e) => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); const r = vwrap.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.pow(WHEEL_STEP, -e.deltaY / 100)); }, { passive: false });
+  vwrap.addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
+    const r = vwrap.getBoundingClientRect(), [px, py] = inPaneXY(e.clientX - r.left, e.clientY - r.top);
+    zoomAt(px, py, Math.pow(WHEEL_STEP, -e.deltaY / 100));
+  }, { passive: false });
   vwrap.addEventListener("pointerdown", (e) => { if (e.shiftKey) return; glide = null; vwrap.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false }; });
   vwrap.addEventListener("pointermove", (e) => {
+    const [x, y, k] = imgCoords(e);
+    if (S.layer === "split") { mouseImg = { x, y, pane: k }; invalidate("viewerHov"); }
     if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.moved) { view.auto = false; view.tx = drag.tx + dx; view.ty = drag.ty + dy; invalidate("viewer"); } return; }
-    const [x, y] = imgCoords(e); setHover(labelAt(x, y), e);
+    setHover(labelAt(x, y), e);
   });
   vwrap.addEventListener("pointerup", (e) => { const d = drag; drag = null; if (d && !d.moved) { const [x, y] = imgCoords(e); select(labelAt(x, y), e); } });
   vwrap.addEventListener("dblclick", (e) => { const [x, y] = imgCoords(e); const i = labelAt(x, y); if (i >= 0) zoomTo([i]); });
-  vwrap.addEventListener("pointerleave", () => setHover(-1));
+  vwrap.addEventListener("pointerleave", () => { mouseImg = null; setHover(-1); invalidate("viewerHov"); });
   attachSelector(vwrap, vsvg, (poly, add) => {
-    const r = vwrap.getBoundingClientRect(), list = [];
-    const img = poly.map(([px, py]) => [(px - view.tx) / view.s, (py - view.ty) / view.s]);
+    const list = [], k = inPaneXY(poly[0][0], poly[0][1])[2], x0 = panes(vwrap.getBoundingClientRect().width)[k].x;
+    const img = poly.map(([px, py]) => [(px - x0 - view.tx) / view.s, (py - view.ty) / view.s]);  // (in the pane where it began)
     for (let i = 0; i < N; i++) if (inPolygon(POSX[i], POSY[i], img)) list.push(i);
     selectMany(list, add);
   });
-  const zc = (f) => { const r = vwrap.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, f); };
+  const zc = (f) => { const r = vwrap.getBoundingClientRect(); zoomAt(paneW() / 2, r.height / 2, f); };
   $("vzin").onclick = () => zc(1.4); $("vzout").onclick = () => zc(1 / 1.4); $("vfit").onclick = () => fitView(true, true);
   $("vzsel").onclick = () => zoomTo(S.sel.size ? [...S.sel] : HIT.map((h, i) => h ? i : -1).filter(i => i >= 0));
   $("outl").value = S.outl; $("outl").onchange = () => { S.outl = $("outl").value; outlinesChanged(); };
   $("voutl").checked = S.showOutl; $("outl").disabled = !S.showOutl;
   $("voutl").onchange = () => { S.showOutl = $("voutl").checked; $("outl").disabled = !S.showOutl; invalidate("viewerSel"); };
   $("isrc").onchange = () => { S.isrc = $("isrc").value; imageChanged(); };
-  // lifetime or the additional channel (when the image has one, in a run of this version)
-  if (!V.additional) { $("layerL").hidden = true; S.layer = "lifetime"; }
-  $("layer").value = S.layer; $("vbar").style.visibility = S.layer === "additional" ? "hidden" : "";
-  $("layer").onchange = () => { S.layer = $("layer").value; $("vbar").style.visibility = S.layer === "additional" ? "hidden" : ""; imageChanged(); };
   $("vsmooth").value = String(S.smoothxy);
   $("vsmoothl").textContent = D.is_lifetime ? "Lifetime" : String(D.unit).startsWith("Ratio") ? "Ratio" : "Intensity";
   $("vsmooth").onchange = () => { S.smoothxy = +$("vsmooth").value; imageChanged(); };
@@ -531,14 +631,15 @@ function initViewer() {
   $("vroute").checked = S.showRoute; $("vroute").onchange = () => { S.showRoute = $("vroute").checked; invalidate("viewerHov"); };
   const fm = $("vfill"); fm.add(new Option(`${$("vsmoothl").textContent.toLowerCase()} image`, "")); METRIC_KEYS.forEach(k => fm.add(nameOpt(k)));
   fm.onchange = () => { S.fillMetric = fm.value; fillsChanged(); };
-  $("v100").onclick = () => { const r = vwrap.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1 / viewTarget().s); };
+  $("v100").onclick = () => { const r = vwrap.getBoundingClientRect(); zoomAt(paneW() / 2, r.height / 2, 1 / viewTarget().s); };
   hitRGB = hexToRgb(css("--hit"));
+  initChannels();
   // when the size changes (window, full screen): refit, or keep the same spot in the middle when zoomed in
   let lastSize = null;
   new ResizeObserver(() => {
-    const r = vwrap.getBoundingClientRect();
+    const r = vwrap.getBoundingClientRect(), half = S.layer === "split" ? 0.5 : 1;  // (side by side: the panes grow half)
     if (!view.fitted || view.auto) fitView(false);
-    else if (lastSize) { view.tx += (r.width - lastSize[0]) / 2; view.ty += (r.height - lastSize[1]) / 2; }
+    else if (lastSize) { view.tx += (r.width - lastSize[0]) * half / 2; view.ty += (r.height - lastSize[1]) / 2; }
     lastSize = [r.width, r.height]; invalidate("viewer");
   }).observe(vwrap);
   // full screen (the time slider is part of the panel, so it comes along)
@@ -548,4 +649,41 @@ function initViewer() {
     const full = document.fullscreenElement === panel;
     $("vfull").textContent = full ? "⤡" : "⤢"; $("vfull").title = full ? "Leave full screen (Esc)" : "Full screen (Shift+F; Esc to leave)";
   });
+}
+
+// ---- the controls of the channels (under the image): what is shown, and the colours of the second channel
+function initChannels() {
+  if (S.layer === "additional") S.layer = "ch2";  // (remembered from before the second channel could be the other readout)
+  if (!CH2.length) { $("layerL").hidden = true; $("ch2ctl").hidden = true; S.layer = "lifetime"; return; }
+  if (!CH2.includes(S.ch2)) S.ch2 = CH2[0];
+  if (!["lifetime", "ch2", "overlay", "split"].includes(S.layer)) S.layer = "lifetime";
+  const ch2 = $("ch2");
+  CH2.forEach(k => ch2.add(new Option(k === "partner" ? `${D.partner.name} (other readout)` : "additional channel", k)));
+  $("ch2L").hidden = CH2.length < 2; ch2.value = S.ch2;
+  ch2.onchange = () => { S.ch2 = ch2.value; channelsChanged(); };
+  const lut = $("lut2"); Object.keys(LUTS).forEach(k => lut.add(new Option(k, k)));
+  lut.onchange = () => { if (S.ch2 === "partner") S.lutPartner = lut.value; else S.lutAdd = lut.value; channelsChanged(); };
+  for (const id of ["dmin2", "dmax2"]) $(id).oninput = () => {
+    const v = parseFloat($(id).value); if (!Number.isFinite(v)) return; S[id] = v; if (S.dmax2 > S.dmin2) channelsChanged();
+  };
+  if (D.partner) { const step = D.is_lifetime ? 0.05 : Math.max(1e-3, +((D.partner.max - D.partner.min) / 50).toPrecision(1)); $("dmin2").step = $("dmax2").step = step; }
+  $("bright2").value = Math.log10(S.bright2);
+  $("bright2").oninput = () => { S.bright2 = Math.pow(10, +$("bright2").value); imageChanged(); };
+  $("layer").onchange = () => {
+    const before = paneW(); S.layer = $("layer").value;
+    if (!view.fitted || view.auto) fitView(false); else view.tx += (paneW() - before) / 2;  // the same spot in the middle
+    mouseImg = null; channelsChanged();
+  };
+  channelsChanged(false);
+}
+function channelsChanged(redraw = true) {
+  const sel = $("layer"), names = { lifetime: channelName(1), ch2: channelName(2), overlay: "overlay", split: "side by side" };
+  if (sel.options.length !== 4) Object.keys(names).forEach(k => sel.add(new Option(k, k)));
+  for (const o of sel.options) o.textContent = names[o.value];
+  sel.value = S.layer;
+  $("ch2ctl").hidden = S.layer === "lifetime";
+  $("lut2").value = lut2(); $("range2L").hidden = S.ch2 !== "partner";
+  $("dmin2").value = +(+S.dmin2).toPrecision(4); $("dmax2").value = +(+S.dmax2).toPrecision(4);
+  vwrap.classList.toggle("split", S.layer === "split");
+  if (redraw) { imageChanged(); invalidate("viewerSel", "viewerHov"); drawColorbar(); }
 }
