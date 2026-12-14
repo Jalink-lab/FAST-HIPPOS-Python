@@ -31,11 +31,20 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-header { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 6px 16px; position: sticky; top: 0; z-index: 15;
-  background: var(--bg); border-bottom: 1px solid var(--line); margin-bottom: 10px; }
-header .logo { width: 44px; height: 44px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 1px var(--line); flex: none; }
-header h1 { margin: 0; font-size: 18px; } header .sub { color: var(--muted); }
+header { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; padding: 6px 16px; position: sticky; top: 0; z-index: 15;
+  background: var(--panel); border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+header .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15px; white-space: nowrap; }
+header .logo { width: 28px; height: 28px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--line); flex: none; }
 header .sp { flex: 1; }
+/* the status bar: what runs, on every page */
+#statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; align-items: center; gap: 12px; height: 28px;
+  padding: 0 16px; font-size: 12.5px; background: var(--panel); border-top: 1px solid var(--line); }
+#statusbar .sp { flex: 1; } #sbState { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#sbState.running { color: var(--accent); } #sbState.done { color: var(--ok); } #sbState.failed, #sbState.stopped { color: var(--err); }
+#sbProg { flex: 0 0 140px; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+#sbProg > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+#statusbar button { padding: 0 9px; font-size: 12px; } #sbVer { color: var(--muted); white-space: nowrap; }
+body { padding-bottom: 28px; }
 input, select, button, textarea { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; }
 input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
 button { cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
@@ -51,7 +60,7 @@ main { display: grid; grid-template-columns: minmax(0, 940px) 700px; justify-con
 .card.folded > h2.toggle .fold { transform: rotate(-90deg); }
 .card.folded > h2 { border-bottom: none; }
 .card.folded > :not(h2) { display: none; }
-.tabs { display: flex; gap: 4px; height: 28px; align-items: center; margin-bottom: 10px; }
+.tabs { display: flex; gap: 6px 10px; min-height: 28px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
 /* side by side: the Run panel starts level with the first settings section (below the row above it) */
 @media (min-width: 1331px) { .side { margin-top: 38px; } }
 .tabs button { border-radius: 999px; padding: 5px 14px; }
@@ -79,6 +88,7 @@ main { display: grid; grid-template-columns: minmax(0, 940px) 700px; justify-con
 .card > h2 .sp { flex: 1; }
 .body { padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 18px; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#prefFields { grid-template-columns: 1fr; }  /* one setting: its label on one line */
 .field.wide { grid-column: 1 / -1; }
 .field > label { color: var(--text); font-size: 12px; font-weight: 500; display: flex; gap: 6px; align-items: center; }
 .field.off { opacity: .42; }
@@ -125,24 +135,30 @@ pre.log .w { color: var(--warn); } pre.log .e { color: var(--err); }
 .results { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .muted { color: var(--muted); }
 /* the top bar: Setup | Overview | Image; the overview and the dashboards are shown inside the window */
-.views { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-.views button.v { border-radius: 999px; padding: 5px 14px; }
-.views button.v.on { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.views { display: flex; gap: 2px 14px; align-items: center; flex-wrap: wrap; }
+.views button.v { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 7px 2px 5px; color: var(--muted); }
+.views button.v:hover:not(:disabled) { color: var(--text); }
+.views button.v.on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
 .views select { max-width: 240px; padding: 4px 6px; }
-#viewPages { display: none; } body.pages #viewPages { display: block; } body.pages main, body.pages .setupOnly { display: none; }
+#viewPages { display: none; } body.pages #viewPages { display: block; } body.pages main, body.prefs main { display: none; }
+#prefsPage { display: none; max-width: 940px; margin: 0 auto; padding: 0 16px 24px; } body.prefs #prefsPage { display: block; }
+#prefsPage .pbody { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; } #prefsPage .pbody p { margin: 0; }
+#prefsPage .row { flex-wrap: wrap; } #about { font-size: 12px; } #about code { font-size: 11.5px; overflow-wrap: anywhere; }
 body.pages header { margin-bottom: 0; }
-#viewPages iframe { border: 0; width: 100%; height: calc(100vh - var(--hdr, 60px)); display: none; background: var(--bg); }
+#viewPages iframe { border: 0; width: 100%; height: calc(100vh - var(--hdr, 60px) - 28px); display: block; background: var(--bg); }
+#viewPages iframe:not(.on) { display: none; }
 #viewPages iframe.on { display: block; }
 .menu { position: relative; } .menu > summary { list-style: none; cursor: pointer; }
 .menu > summary::-webkit-details-marker { display: none; }
 .menu[open] > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .menu summary.btnlike { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; }
-.setupOnly { display: contents; }
+/* the settings file, on the Setup page (Open / Save / Defaults) */
+.setfile { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .setfile b { font-weight: 600; }
 /* the bar of the experiment, above everything else on the Setup page */
 #expBar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 1654px; margin: 0 auto 12px; padding: 8px 12px; width: calc(100% - 32px);
   background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 #expBar b { font-size: 13.5px; } #expBar select { flex: 0 1 460px; min-width: 180px; font-weight: 600; } #expBar .sp { flex: 1; }
-body.pages #expBar, body:not(.pages) #selImage { display: none; }
+body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: none; }
 /* the images of the experiment: one table */
 .itable { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; overflow-x: auto; }
 .irow { display: grid; grid-template-columns: 18px minmax(170px, 1.4fr) minmax(120px, 1fr) 132px 58px 58px 24px; gap: 6px; align-items: center; min-width: 640px; padding: 3px 5px; border-radius: 6px; border: 1px solid transparent; }
@@ -181,28 +197,27 @@ body.pages #expBar, body:not(.pages) #selImage { display: none; }
 #updDlg::backdrop { background: rgba(0,0,0,.4); } #updDlg h2 { margin: 0 0 8px; font-size: 16px; }
 #updNotes { white-space: pre-wrap; max-height: 40vh; overflow: auto; background: var(--panel2); border-radius: 6px; padding: 8px 10px; font: 12px/1.45 system-ui, sans-serif; margin: 8px 0; }
 #updDlg .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; } #updDlg .btns .sp { flex: 1; }
+/* the explanation of a setting: opened with its ? */
+#tipPop { position: fixed; z-index: 40; max-width: 420px; padding: 10px 12px; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.2); font-size: 12.5px; line-height: 1.45; }
+#tipPop[hidden] { display: none; } #tipPop .key { margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+#tipPop code { font: 11px ui-monospace, Consolas, monospace; } #tipPop p { margin: 0 0 5px; }
+#tipPop a { color: var(--accent); cursor: pointer; }
 #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 7px 14px; border-radius: 8px; display: none; z-index: 10; }
 </style>
 </head>
 <body data-help-home="guide/window">
 <header data-help-scope="guide/window">
-  <img class="logo" src="__FH_LOGO__" alt="FAST-HIPPOS">
-  <div><h1>FAST-HIPPOS</h1><div class="sub"><span id="ver"></span> · <button class="link" id="bUpdates" title="See whether a newer version of FAST-HIPPOS is available, and install it">Check for updates</button> · <span id="from"></span></div></div>
+  <span class="brand"><img class="logo" src="__FH_LOGO__" alt="">FAST-HIPPOS</span>
   <nav class="views" id="views" data-help-scope="guide/window#finding-your-way">
     <button class="v on" data-view="setup" title="The settings, the checks and running the analysis">Setup</button>
     <button class="v" data-view="overview" title="The overview of the experiment: all analyzed images compared">Overview</button>
     <button class="v" data-view="image" title="The dashboard of the current image: cells, traces, kymograph and the screening">Image</button>
     <select id="selImage" title="Go to the dashboard of another analyzed image of the experiment"></select>
+    <button class="v" data-view="prefs" title="Settings of this computer: Cellpose, the window, updates, a problem report">Preferences</button>
   </nav>
   <span class="sp"></span>
   <button id="popOut" hidden title="Open this page in a browser tab of its own (e.g. to see it next to another page)">↗</button>
-  <span class="setupOnly">
-  <details class="menu" data-help-scope="guide/window#settings-files"><summary class="btnlike" title="Open, save or reset the settings">Settings ▾</summary><div>
-  <button id="bOpen" data-help-scope="guide/window#settings-files" title="Load settings from a .toml file (e.g. fast_hippos_settings.toml from an output folder)">Open settings…</button>
-  <button id="bSave" data-help-scope="guide/window#settings-files" title="Save the settings as a .toml file">Save settings…</button>
-  <button id="bReset" title="All settings back to the defaults">Defaults</button>
-  </div></details>
-  </span>
   <button id="helpBtn" title="The manual of this window. ? or F1 over a section: the part about that section">? Help</button>
   <button id="bTheme" title="Light / dark">◐</button>
   <button id="bQuit" title="Stop FAST-HIPPOS (a running analysis is stopped too)">Quit</button>
@@ -210,7 +225,7 @@ body.pages #expBar, body:not(.pages) #selImage { display: none; }
 <div id="updateBar"><span id="updBarText"></span><span class="sp"></span><button class="small" id="updBarShow" title="See what is new and install it">What's new / update</button><button class="small" id="updBarLater" title="Do not mention it for a week">Later</button><button class="small" id="updBarSkip" title="Do not mention this version again; a newer one is offered as usual">Skip this version</button></div>
 <dialog id="updDlg"><h2>Updates</h2><div id="updBody"></div><div class="btns"><label class="switch" title="Ask GitHub once a day whether there is a newer version. Nothing else is sent."><input type="checkbox" id="updAuto"> Check once a day</label><span class="sp"></span><button id="updCheck">Check now</button><button class="primary" id="updInstall" hidden>Install update</button><button id="updClose">Close</button></div></dialog>
 <div id="stopped"><img class="logo" src="__FH_LOGO__" alt="" style="width:96px;height:96px;border-radius:14px;background:#fff">
-  <h2 style="margin:0" id="stopTitle">FAST-HIPPOS has stopped</h2><div class="spinner"></div><div class="muted" id="stopText">You can close this tab. Start FAST-HIPPOS again to continue.</div></div>
+  <h2 style="margin:0" id="stopTitle">FAST-HIPPOS has stopped</h2><div class="spinner"></div><div class="muted" id="stopText">You can close this window. Start FAST-HIPPOS again to continue.</div></div>
 <div id="expBar" data-help-scope="guide/window#the-experiment">
   <b>Experiment</b>
   <select id="expSel" title="The experiment you work in: its images, results and overview. Lists your recent experiments"></select>
@@ -221,16 +236,21 @@ body.pages #expBar, body:not(.pages) #selImage { display: none; }
 </div>
 <main>
   <section>
-    <div class="tabs"><label class="switch" title="Open the advanced settings of all sections at once"><input type="checkbox" id="advAll"> Show all advanced settings</label><span class="note" id="advNote"></span>
-      <span class="sp"></span><button class="small" id="bFoldAll" title="Fold or unfold all settings sections at once (the Run panel stays as it is)">Fold all</button></div>
+    <div class="tabs"><span class="setfile" data-help-scope="guide/window#settings-files"><b>Analysis settings</b>
+      <button class="small" id="bOpen" title="Load the analysis settings from a .toml file (e.g. fast_hippos_settings.toml of a run)">Open…</button>
+      <button class="small" id="bSave" title="Save the analysis settings as a .toml file">Save…</button>
+      <button class="small" id="bReset" title="All analysis settings back to the defaults (experiment and images stay)">Defaults</button>
+      <span class="muted" id="from"></span></span>
+      <span class="sp"></span><label class="switch" title="Open the advanced settings of all sections at once"><input type="checkbox" id="advAll"> Show all advanced settings</label><span class="note" id="advNote"></span>
+      <button class="small" id="bFoldAll" title="Fold or unfold all settings sections at once (the Run panel stays as it is)">Fold all</button></div>
     <div id="form"></div>
   </section>
   <aside class="side">
     <div class="card" style="--h:150" data-card-title="Run"><h2 class="toggle" data-fold="Run" data-help="guide/window#the-run-card" title="Click to fold or unfold this section"><span class="fold">▾</span>Run</h2><div style="padding:10px 12px">
       <ul class="checks" id="checks"></ul>
       <div class="runbtns">
-        <button class="primary" id="bRun" title="Analyze all images with these settings: segmentation, traces, screening and dashboards. The checks above must show no errors.">▶ Run analysis</button>
-        <button id="bReapply" title="Redo event detection, screening and dashboards on the saved output in the output folder, without segmentation (seconds instead of minutes)">↻ Re-apply screening</button>
+        <button class="primary" id="bRun" title="Analyze the ticked images with these settings (the checks above must show no errors)">▶ Run analysis</button>
+        <button id="bReapply" title="Redo screening and dashboards of the current image from its saved results, without segmentation (seconds)">↻ Re-apply screening</button>
         <button id="bReapplyAll" hidden title="">↻ Re-apply all images</button>
         <button id="bStop" disabled title="Stop the running analysis. Results of images that were already finished are kept.">■ Stop</button>
       </div>
@@ -241,8 +261,27 @@ body.pages #expBar, body:not(.pages) #selImage { display: none; }
     </div></div>
   </aside>
 </main>
+<div id="prefsPage">
+  <div class="card" style="--h:175"><h2 data-help="guide/preferences#cellpose-on-this-computer">Cellpose on this computer</h2>
+    <div class="body" id="prefFields"></div><div id="prefCellpose"></div></div>
+  <div class="card" style="--h:212"><h2 data-help="guide/preferences#the-window">The window</h2><div class="pbody">
+    <div class="row"><label class="switch"><input type="checkbox" id="optWindow"> Open FAST-HIPPOS in a window of its own</label>
+      <span class="muted" id="optWindowNote"></span></div>
+    <div class="muted" id="about"></div></div></div>
+  <div class="card" style="--h:262"><h2 data-help="guide/preferences#updates">Updates</h2><div class="pbody">
+    <div class="row"><label class="switch"><input type="checkbox" id="updAuto2"> Check for updates once a day</label>
+      <button class="small" id="bUpdates" title="Ask GitHub now whether there is a newer version">Check for updates now</button></div>
+    <div class="muted" id="updInfo"></div></div></div>
+  <div class="card" style="--h:330"><h2 data-help="guide/preferences#problem-report">Problem report</h2><div class="pbody">
+    <p class="muted">Something does not work? Save a report and send it to whoever helps you, or attach it to an issue on GitHub. Read it first: it holds no image or folder names, but the end of the experiment's log can.</p>
+    <div class="row"><button class="small" id="repSave">Save report…</button><button class="small" id="repCopy">Copy</button>
+      <button class="small" id="repIssue" title="Open a new issue on GitHub (needs an account); attach the saved report to it">Report on GitHub</button></div></div></div>
+</div>
 <div id="viewPages"><iframe id="fr-overview" title="Overview of the experiment"></iframe></div>
+<footer id="statusbar"><span id="sbState">Ready</span><div id="sbProg"><div id="sbBar"></div></div>
+  <button id="sbStop" hidden title="Stop the running analysis; finished images are kept">■ Stop</button><span class="sp"></span><span id="sbVer"></span></footer>
 <div id="toast"></div>
+<div id="tipPop" hidden role="dialog"></div>
 <script id="fh-prefs" type="application/json">__FH_PREFS__</script>
 <script id="fh-help" type="application/json">__FH_HELP__</script>
 <script>
@@ -257,7 +296,16 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 async function api(name, body = {}) {
   const r = await fetch("/api/" + name, { method: "POST", headers: { "Content-Type": "application/json", "X-FH-Token": TOKEN }, body: JSON.stringify(body) });
+  if (r.status === 403) reloadOnce();  // FAST-HIPPOS was started again (an update, a restart): its window has another token
   const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+function reloadOnce() {  // at most once a minute, so that a real problem cannot make the window reload for ever
+  try {
+    const last = +sessionStorage.getItem("fh-reloaded") || 0;
+    if (Date.now() - last < 60000) return;
+    sessionStorage.setItem("fh-reloaded", String(Date.now()));
+  } catch { return; }
+  location.reload();
 }
 // Hover texts (title attributes) are drawn by the browser, which makes them very wide; break them into lines of
 // about 60 characters when the mouse comes over them (works for titles set later too; already short lines stay).
@@ -401,7 +449,7 @@ function cellposeHTML() {
   if (!CPS) return `<div class="cps" id="cpSetup"><span class="muted">Looking for Cellpose…</span></div>`;
   const s = CPS.search;
   const searching = s.running ? `<span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">${s.full ? `searching all drives: ${(s.folders || 0).toLocaleString("en")} folders` : "searching…"}</span><button class="small" data-cp="cancel">Stop</button>` : "";
-  return `<div class="cps" id="cpSetup"><div class="cps-h"><span>Cellpose on this computer</span><span class="sp"></span>${searching}
+  return `<div class="cps" id="cpSetup"><div class="cps-h"><span>Environments</span><span class="sp"></span>${searching}
     <button class="small" data-cp="search" ${s.running ? "disabled" : ""} title="Look again in the usual places (conda, mamba, uv and venv folders)">Search again</button>
     <button class="small" data-cp="full" ${s.running ? "disabled" : ""} title="Look through all local hard drives. Only names are read; this can take several minutes.">Search all drives</button></div>${cpRow(3)}${cpRow(4)}</div>`;
 }
@@ -448,7 +496,10 @@ function paintUpdates() {
   const n = UPD.latest;
   $("updateBar").classList.toggle("on", !!UPD.offer && !UPDATING);
   if (n) $("updBarText").textContent = `FAST-HIPPOS ${n.version} is available (you have ${UPD.current}).`;
-  $("updAuto").checked = UPD.check;
+  $("updAuto").checked = $("updAuto2").checked = UPD.check;
+  $("updInfo").textContent = `You have version ${UPD.current}. Last checked: ${UPD.last_check ? new Date(UPD.last_check * 1000).toLocaleString() : "never"}.`
+    + (UPD.checking ? " Checking…" : UPD.newer ? ` Version ${UPD.latest.version} is available.` : UPD.last_check && !UPD.error ? " That is the newest version." : "")
+    + (UPD.error ? " " + UPD.error : "");
   $("updCheck").disabled = UPD.checking;
   $("updCheck").textContent = UPD.checking ? "Checking…" : "Check now";
   $("updInstall").hidden = !(UPD.newer && UPD.can_install);
@@ -459,7 +510,7 @@ function paintUpdates() {
     + (ins.state === "failed" ? `<div style="color:var(--err)">The update could not start: ${esc(ins.error)}</div>` : "")
     + (ins.state === "downloading" ? `<div>Downloading version ${esc(ins.version)}… ${Math.round((ins.permille || 0) / 10)} %</div>` : "")
     + (UPD.newer ? `<div style="margin-top:6px">Version <b>${esc(n.version)}</b>${n.date ? ` (${esc(n.date)})` : ""} is available. <a href="${esc(n.page)}" target="_blank" rel="noopener">Release page</a></div><div id="updNotes">${esc(n.notes || "No release notes.")}</div>`
-      + (UPD.can_install ? `<div class="muted">Your settings and results stay as they are. FAST-HIPPOS restarts in this tab.</div>` : `<div class="muted">This copy runs from source: update it with <code>git pull</code> and <code>uv sync</code>.</div>`)
+      + (UPD.can_install ? `<div class="muted">Your settings and results stay as they are. FAST-HIPPOS restarts in this window.</div>` : `<div class="muted">This copy runs from source: update it with <code>git pull</code> and <code>uv sync</code>.</div>`)
       : `<div style="margin-top:6px;color:var(--ok)">${UPD.last_check ? "You have the newest version." : ""}</div>`);
 }
 async function updateChoice(action) { try { UPD = await api("update_choice", { action }); paintUpdates(); } catch (e) { toast(e.message); } }
@@ -469,6 +520,7 @@ $("updBarLater").onclick = () => updateChoice("later");
 $("updBarSkip").onclick = () => updateChoice("skip");
 $("updClose").onclick = () => $("updDlg").close();
 $("updAuto").onchange = () => updateChoice($("updAuto").checked ? "auto_on" : "auto_off");
+$("updAuto2").onchange = () => updateChoice($("updAuto2").checked ? "auto_on" : "auto_off");
 $("updCheck").onclick = () => checkUpdatesNow();
 async function checkUpdatesNow() {
   if (UPD) { UPD.checking = true; paintUpdates(); }
@@ -477,7 +529,7 @@ async function checkUpdatesNow() {
 }
 $("updInstall").onclick = async () => {
   if (JOB.state === "running") { toast("An analysis is running. Update when it has finished.", 4000); return; }
-  if (!await fhConfirm(`Install FAST-HIPPOS ${UPD.latest.version} now?\n\nFAST-HIPPOS closes, updates and restarts in this tab. Your settings and results stay as they are.`, { ok: "Install and restart" })) return;
+  if (!await fhConfirm(`Install FAST-HIPPOS ${UPD.latest.version} now?\n\nFAST-HIPPOS closes, updates and restarts in this window. Your settings and results stay as they are.`, { ok: "Install and restart" })) return;
   try { await api("remember", { settings: S }); UPD = await api("update_start"); } catch (e) { toast(e.message, 5000); return; }
   UPDATING = true; $("updDlg").close();
   $("stopTitle").textContent = "Updating FAST-HIPPOS…"; $("stopText").textContent = "Your settings and results stay as they are.";
@@ -498,7 +550,7 @@ $("updInstall").onclick = async () => {
       }
     } catch { /* between the two programs */ }
   }
-  $("stopTitle").textContent = "The update takes longer than expected"; $("stopText").textContent = "Reload this tab, or start FAST-HIPPOS again.";
+  $("stopTitle").textContent = "The update takes longer than expected"; $("stopText").textContent = "Reload this window (F5), or start FAST-HIPPOS again.";
   $("stopped").classList.remove("busy");
 };
 
@@ -529,7 +581,7 @@ function widget(f) {
       return `<div class="row"><select id="${id}">${Object.entries(CP_MODELS).map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("")}
         <option value="__custom" ${custom ? "selected" : ""}>custom model file…</option></select></div>
         ${custom ? `<div class="row"><input id="${id}_path" type="text" value="${esc(v)}"><button class="small" data-browse="${f.key}" data-kind="file" title="Choose a model file you trained yourself">Browse…</button></div>` : ""}
-        <div>${cpStatus()}</div>`;
+        <div class="row">${cpStatus()}<button class="link" data-goprefs title="Which Cellpose environments are used, and the graphics card">Cellpose on this computer (Preferences)</button></div>`;
     }
     case "pair": {
       const [a, b] = v || ["", ""];
@@ -564,20 +616,20 @@ function fieldHTML(f) {
   const why = unusedReason(f);
   if (why) {  // same field, inputs disabled
     const html = fieldHTMLRaw(f).replace(/<(input|select|button)\b/g, "<$1 disabled");
-    return html.replace(/^<div title="([^"]*)" class="field/, (m, tip) => `<div title="${esc("Not used: " + why)}&#10;&#10;${tip}" class="off${f.unused ? " unused" : ""} field`);
+    return html.replace(/^<div class="field/, () => `<div title="${esc("Not used: " + why)}" class="off${f.unused ? " unused" : ""} field`);
   }
   return fieldHTMLRaw(f);
 }
 function fieldHTMLRaw(f) {
   const wide = f.wide || ["files", "criteria", "model"].includes(f.kind) || ["file", "python", "folder"].includes(f.kind);
   const cls = ["field", f.kind === "bool" ? "check" : "", wide ? "wide" : "", isChanged(f) && f.level !== "basic" ? "changed" : ""].join(" ");
-  const label = `<label for="f_${f.key.replace(".", "_")}">${esc(f.label)}</label>`;
-  // hover text: the fuller explanation, and the name of the setting in settings files
-  const tip = esc((f.tip || f.help || "") + "\n\nSetting: " + f.key).replace(/\n/g, "&#10;");
+  // the explanation is behind a ? next to the label (a click opens it), with the name of the setting in settings files
+  const q = `<button class="hq" type="button" data-tip="${esc(f.key)}" aria-label="Explain ${esc(f.label)}">?</button>`;
+  const label = `<label for="f_${f.key.replace(".", "_")}">${esc(f.label)}${q}</label>`;
   const hint = hintFor(f);
   const help = (f.help || hint) ? `<div class="help">${esc(f.help || "")}${hint ? (f.help ? " · " : "") + hint : ""}</div>` : "";
-  return f.kind === "bool" ? `<div title="${tip}" class="${cls}" data-key="${f.key}">${widget(f)}${label}${help ? `<span class="help">${help}</span>` : ""}</div>`
-    : `<div title="${tip}" class="${cls}" data-key="${f.key}">${label}${widget(f)}${help}</div>`;
+  return f.kind === "bool" ? `<div class="${cls}" data-key="${f.key}">${widget(f)}${label}${help ? `<span class="help">${help}</span>` : ""}</div>`
+    : `<div class="${cls}" data-key="${f.key}">${label}${widget(f)}${help}</div>`;
 }
 // context-dependent hints, derived from the selected images
 function hintFor(f) {
@@ -588,6 +640,29 @@ function hintFor(f) {
   if (f.key === "input.default_frame_interval" && ff.files.length && !ff.interval) return `<span style="color:var(--warn)">used: not all images have a frame interval</span>`;
   return "";
 }
+
+// the ? of a setting: its explanation in a popover (Esc or a click elsewhere closes it), with a link to the manual
+function openTip(btn) {
+  const f = FIELD[btn.dataset.tip], pop = $("tipPop"); if (!f) return;
+  if (!pop.hidden && pop.dataset.key === f.key) { pop.hidden = true; return; }
+  const card = btn.closest("[data-card-title]"), more = card ? CARD_HELP[card.dataset.cardTitle] : btn.closest("#prefsPage") ? "guide/preferences" : "";
+  const text = f.tip || f.help || "";
+  pop.innerHTML = text.split(/\n\s*\n/).map(s => `<p>${esc(s)}</p>`).join("")
+    + `<div class="key">In a settings file: <code>${esc(f.key)}</code>${more ? ` · <a data-more="${esc(more)}">More in the manual</a>` : ""}</div>`;
+  pop.dataset.key = f.key; pop.hidden = false;
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left - 12)) + "px";
+  pop.style.top = (r.bottom + 6 + h > innerHeight - 30 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
+}
+document.addEventListener("click", (e) => {
+  const q = e.target.closest("[data-tip]");
+  if (q) { e.preventDefault(); e.stopPropagation(); openTip(q); return; }
+  const more = e.target.closest("#tipPop [data-more]");
+  if (more) { $("tipPop").hidden = true; HELP.open(more.dataset.more); return; }
+  if (!e.target.closest("#tipPop")) $("tipPop").hidden = true;
+}, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("tipPop").hidden) { $("tipPop").hidden = true; e.stopPropagation(); } }, true);
+addEventListener("scroll", () => { $("tipPop").hidden = true; }, true);
 
 // ---------------------------------------------------------------- layout: per card the basic settings and an expanding advanced pane
 const openAdv = new Set();
@@ -619,7 +694,7 @@ function render() {
     html += `<div class="card" style="--h:${HUES[card.title] ?? 212}" data-card-title="${esc(card.title)}"><h2 class="toggle" data-fold="${esc(card.title)}" data-help="${CARD_HELP[card.title] || "guide/window#the-cards"}" title="Click to fold or unfold this section"><span class="fold">▾</span>${esc(card.title)}</h2>` +
       (basic.length ? `<div class="body">${basic.map(fieldHTML).join("")}</div>` : `<div class="note">${esc(card.note || "")}</div>`) +
       (card.title === "Stimulation and calibration" ? imageSettingsHTML() : "") +
-      (card.title === "Cell segmentation" && S.segmentation.method === "cellpose" ? cellposeHTML() : "");
+      "";
     if (subs.length) {
       html += `<div class="adv"><button class="advtoggle" data-card="${esc(card.title)}" title="Show or hide the less common settings of this section. A dot marks settings that differ from the default.">${open ? "▾" : "▸"} Advanced settings` +
         (changed ? ` · <span class="count">${changed} changed</span>` : "") + `</button>`;
@@ -636,7 +711,39 @@ function render() {
   if (active && $(active)) $(active).focus();
   renderChecks();
   renderResults();
+  renderPrefs();
 }
+
+// ---------------------------------------------------------------- Preferences: settings of this computer, not of an analysis
+const PREF_KEYS = () => SCHEMA.preferences || [];
+function renderPrefs() {
+  const active = document.activeElement && document.activeElement.closest("#prefFields") ? document.activeElement.id : null;
+  $("prefFields").innerHTML = fieldHTML(FIELD["segmentation.use_gpu"]);  // (the environments: the rows below)
+  $("prefCellpose").innerHTML = cellposeHTML();
+  if (active && $(active)) $(active).focus();
+}
+let PROGRAM = null;
+async function loadProgram(change) {
+  try { if (change) await api("prefs", change); PROGRAM = await api("program"); } catch (e) { toast(e.message); return; }
+  $("optWindow").checked = PROGRAM.window;
+  $("optWindowNote").textContent = !PROGRAM.browser ? "(needs Edge or Chrome; FAST-HIPPOS opens in a browser tab now)" : change ? "from the next start" : "";
+  $("about").innerHTML = `FAST-HIPPOS <b>${esc(PROGRAM.version)}</b>, ${esc(PROGRAM.installation)}.<br>Python: <code>${esc(PROGRAM.python)}</code><br>`
+    + `The window keeps its settings and the experiments it knows in <code>${esc(PROGRAM.home)}</code>.`;
+}
+$("optWindow").onchange = () => loadProgram({ window: $("optWindow").checked });
+async function reportText() { return (await api("report", { settings: S })).text; }
+$("repSave").onclick = async () => {
+  const r = (await api("browse", { kind: "save", title: "Save the problem report", types: "txt", initial: S.input.experiment ? joinP(S.input.experiment, "fast-hippos-report.txt") : "fast-hippos-report.txt" })).result;
+  if (!r) return;
+  try { await api("report_save", { path: r, settings: S }); toast("Saved " + r, 4000); } catch (e) { toast(e.message, 5000); }
+};
+$("repCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(await reportText()); toast("The report is on the clipboard"); } catch (e) { toast(e.message, 5000); }
+};
+$("repIssue").onclick = () => {
+  const body = "What did you do, what did you expect, and what happened?\n\n\n(Please attach the problem report: Preferences, Save report…)";
+  window.open("https://github.com/Jalink-lab/FAST-HIPPOS-Python/issues/new?body=" + encodeURIComponent(body), "_blank", "noopener");
+};
 
 // ---------------------------------------------------------------- earlier results in the output folder
 function outputState() {
@@ -853,6 +960,7 @@ document.addEventListener("input", (e) => { if (e.target.type === "number" && e.
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button, h2.toggle"); if (!b) return;
   if (b.dataset.cp) { cellposeAction(b); return; }
+  if (b.hasAttribute("data-goprefs")) { show("prefs"); return; }
   if (b.dataset.card) { const c = b.dataset.card; openAdv.has(c) ? openAdv.delete(c) : openAdv.add(c); render(); return; }
   if (b.id === "bFoldAll") {  // all settings sections folded -> unfold them all, else fold them all
     const titles = SCHEMA.layout.map(c => c.title), all = titles.every(t => FOLDED.has(t));
@@ -923,25 +1031,22 @@ $("bQuit").onclick = async () => {
     try { await fetch("/", { cache: "no-store" }); } catch { break; }
     await new Promise(r => setTimeout(r, 330));
   }
-  stopped("FAST-HIPPOS has stopped", "You can close this tab. Start FAST-HIPPOS again to continue.", false);
+  stopped("FAST-HIPPOS has stopped", "You can close this window. Start FAST-HIPPOS again to continue.", false);
 };
 $("advAll").onchange = () => { ADV_ALL = $("advAll").checked; render(); };
-// the Cellpose environments belong to this computer, not to an experiment: kept when settings are loaded or reset
-// (unless the loaded file names its own)
-const CP_ENVS = ["cellpose3_python", "cellpose4_python"];
-function keepCellposeEnvs(next) {
-  const kept = [];
-  for (const k of CP_ENVS) if (S.segmentation[k] && !next.segmentation[k]) { next.segmentation[k] = S.segmentation[k]; kept.push(k); }
-  return kept;
+// the settings of this computer (Preferences: Cellpose environments, graphics card) are kept when analysis settings are
+// loaded or reset: a settings file holds the analysis, not the computer it ran on
+function keepPreferences(next) {
+  for (const key of PREF_KEYS()) { const [a, k] = key.split("."); next[a][k] = S[a][k]; }
 }
 $("bOpen").onclick = async () => {
   const r = (await api("browse", { kind: "file", title: "Open settings", types: "toml", initial: S.input.output || "" })).result; if (!r) return;
   try {
-    const next = (await api("load", { path: r })).settings, kept = keepCellposeEnvs(next), other = next.input.experiment;
-    const had = !!S.input.experiment; if (had) keepImages(next);  // settings only: the experiment stays the one you are in
+    const next = (await api("load", { path: r })).settings, other = next.input.experiment;
+    keepPreferences(next); const had = !!S.input.experiment; if (had) keepImages(next);  // settings only: the experiment stays the one you are in
     setSettings(next); $("from").textContent = "settings from " + r;
     if (!had && other) await openExperiment(String(other));
-    toast("Settings loaded" + (kept.length ? " (your Cellpose environment is kept)" : ""));
+    toast("Analysis settings loaded (the Preferences stay as they are)");
   } catch (e) { toast(e.message, 5000); }
 };
 $("bSave").onclick = async () => {
@@ -949,9 +1054,9 @@ $("bSave").onclick = async () => {
   try { await api("save", { path: r, settings: S }); toast("Saved " + r); } catch (e) { toast(e.message, 5000); }
 };
 $("bReset").onclick = () => {
-  const next = structuredClone(DEFAULTS), kept = keepCellposeEnvs(next); keepImages(next);
+  const next = structuredClone(DEFAULTS); keepPreferences(next); keepImages(next);
   setSettings(next); $("from").textContent = "default settings";
-  toast(`Defaults restored (experiment, images${kept.length ? " and Cellpose environment" : ""} kept)`);
+  toast("Analysis settings back to the defaults (experiment, images and Preferences kept)");
 };
 
 // ---------------------------------------------------------------- running
@@ -979,6 +1084,7 @@ async function start(reapply) {
       + (plan.files.length ? `Files of that run:\n${bulletList(plan.files, 20)}\n\n` : "")
       + `Then it analyzes:\n${bulletList((S.input.files || []).map(fileName))}\n\nNothing else in the folder is touched.` + ownNote + "\n\nContinue?", { ok: "Run the analysis" })) return;
   else if (!reapply && !(plan.folders.length || plan.files.length) && own.length && !await fhConfirm(`Run the analysis?${ownNote}\n\nContinue?`, { ok: "Run the analysis" })) return;
+  askNotify();
   let r; try { r = await api("run", { settings: S, reapply }); } catch (e) { toast(e.message, 6000); return; }
   JOB = { n: 0, state: "running", run_id: r.run_id }; $("log").innerHTML = ""; $("results").innerHTML = "";
 }
@@ -995,6 +1101,7 @@ async function startSamples() {
   const samples = rows.map(r => ({ file: r.file, series: r.series, name: r.name, label: r.label || null, readout_file: (isTiff(r.file) && r.readout) || null }));
   const before = S.input.output; S.input.output = joinP(S.input.experiment, rows[rows.length - 1].name);  // shown afterwards
   OPEN_AFTER = sampleRows(true).length === 1;  // an experiment of one image: its dashboard when it is done
+  askNotify();
   let r; try { r = await api("run", { settings: S, samples }); } catch (e) { OPEN_AFTER = false; S.input.output = before; toast(e.message, 6000); return; }
   for (const row of rows) { const im = IMGS.find(i => imgKey(i) === row.key); if (im) delete im.use; }  // with results: unticked by default
   saveImages();
@@ -1029,7 +1136,7 @@ const normP = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
 const joinP = (a, b) => { const sp = String(a).includes("\\") ? "\\" : "/"; return String(a).replace(/[\\/]+$/, "") + sp + b; };
 const baseName = (p) => normP(p).split("/").pop();
 const pageURL = (path) => "/files/" + normP(path).split("/").map(encodeURIComponent).join("/");
-const VIEWS = ["overview", "image"];
+const VIEWS = ["overview", "image", "prefs"];
 // IMGS: the images of the experiment (kept in its folder, experiment.IMAGES_FILE): {file, series, series_name, name, label,
 // use}. Without `use` an image is ticked unless it has results. Analyzed images that are not in IMGS (an experiment of an
 // earlier version) get a row too, from their run.
@@ -1185,7 +1292,7 @@ async function addImages(paths, opts = {}) {
 function imagesHTML() {
   const rows = sampleRows(true), off = !S.input.experiment, cur = inExperiment(S.input.output) ? baseName(S.input.output) : "", x = XLAST[S.input.experiment] || {};
   const nNew = rows.filter(r => !r.has).length;
-  const tools = `<div class="itools"><button data-browse="input.files" data-kind="files" title="Add .tif, OME-TIFF, .lif or .czi files to the experiment (several at once is possible); every series or scene becomes a row">Add images…</button>`
+  const tools = `<div class="itools"><button data-browse="input.files" data-kind="files" title="Add .tif, OME-TIFF, .lif or .czi files (several at once); every series or scene becomes a row">Add images…</button>`
     + `<button data-browse="input.files" data-kind="tiles" title="A folder with one TIFF per tile, exported from LAS X: stitched by the stage positions of the tiles">Add tile folder…</button><span class="sp"></span>`
     + (off ? `<span class="muted">add images to start, or choose an experiment above</span>` : !rows.length ? `<span class="muted">no images yet</span>`
       : (nNew ? `<button class="link" data-tick="new" title="Tick all images that have no results yet">tick all new</button>` : "") + `<button class="link" data-tick="none" title="Untick all images">untick all</button>`) + `</div>`;
@@ -1206,7 +1313,7 @@ function imagesHTML() {
     // fitted TIFFs: a second fitted TIFF of the same image (e.g. calcium next to cAMP) as its second readout
     const link = !isTiff(r.file) || S.input.modality !== "tcspc" ? ""
       : r.readout ? `<span class="linkro" title="Second readout: ${esc(r.readout)}">＋ readout: ${esc(baseName(r.readout))} <button class="link" data-rounlink="${esc(r.key)}" title="Remove the link: the image becomes a single readout again">✕</button></span>`
-      : `<span class="linkro"><button class="link" data-rolink="${esc(r.key)}" title="Link a second fitted TIFF of this image (e.g. the calcium fit next to the cAMP fit): analyzed as a second readout on the same cells, see FLIM readouts">＋ readout</button></span>`;
+      : `<span class="linkro"><button class="link" data-rolink="${esc(r.key)}" title="Link a second fitted TIFF of this image (e.g. the calcium fit): a second readout on the same cells">＋ readout</button></span>`;
     return `<div class="irow${r.use ? "" : " skip"}${r.has ? " done" : ""}${isCur ? " current" : ""}" ${r.has ? `data-pick="${esc(r.name)}"` : ""}>`
       + `<input type="checkbox" data-rkey="${esc(r.key)}" data-field="use" ${r.use ? "checked" : ""} ${r.file ? "" : "disabled"} title="${r.has ? "Tick to analyze this image again (its results are replaced)" : "Analyze this image (untick to leave it out)"}">`
       + `<span class="nm">${name}<span class="src" title="${esc(r.file || "")}">${esc(where)}${meta}</span>${link}</span>`
@@ -1364,7 +1471,7 @@ function renderNav() {
   const html = opts.join(""); if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
   sel.value = opts.some(op => op.includes(`value="${esc(value)}"`)) ? value : "";
   if (VIEW.want && t[VIEW.want.view]) { const w = VIEW.want; VIEW.want = null; show(w.view, w); }
-  else if (VIEW.cur !== "setup" && !t[VIEW.cur] && o !== null && x !== null) show("setup");
+  else if (!["setup", "prefs"].includes(VIEW.cur) && !t[VIEW.cur] && o !== null && x !== null) show("setup");
 }
 // the dashboards of the last images viewed stay open (switching back is instant); the overview has a frame of its own
 const POOL = 2;
@@ -1392,11 +1499,13 @@ function pauseFrame(fr) {  // a dashboard that is hidden stops playing
 }
 function show(view, opts = {}) {
   if (view === "image" && opts.image) VIEW.image = opts.image;
-  const target = view === "setup" ? null : viewTargets()[view];
-  if (view !== "setup" && !target) return;
+  const plain = view === "setup" || view === "prefs", target = plain ? null : viewTargets()[view];
+  if (!plain && !target) return;
   VIEW.cur = view;
   document.querySelectorAll("#views [data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === view));
-  document.body.classList.toggle("pages", view !== "setup");
+  document.body.classList.toggle("pages", !plain);
+  document.body.classList.toggle("prefs", view === "prefs");
+  if (view === "prefs") { loadProgram(); renderPrefs(); scrollTo(0, 0); }
   document.documentElement.style.setProperty("--hdr", document.querySelector("header").offsetHeight + "px");
   const page = target ? pageURL(target) : null, fr = page ? frameFor(view, page) : null;
   for (const f of allFrames()) if (f !== fr && f.classList.contains("on")) { f.classList.remove("on"); pauseFrame(f); }
@@ -1408,9 +1517,9 @@ function show(view, opts = {}) {
       fr.dataset.page = page; fr.dataset.url = url; delete fr.dataset.stale;
     } else if (opts.hash) fr.contentWindow.location.hash = opts.hash.slice(1) + "&" + Date.now();  // a cell of the page shown
   }
-  $("popOut").hidden = view === "setup";
+  $("popOut").hidden = plain;
   const cur = inExperiment(S.input.output) ? baseName(S.input.output) : "";
-  document.title = view === "setup" ? "FAST-HIPPOS" : `${view === "image" ? cur : baseName(S.input.experiment)} · FAST-HIPPOS`;
+  document.title = view === "setup" ? "FAST-HIPPOS" : view === "prefs" ? "Preferences · FAST-HIPPOS" : `${view === "image" ? cur : baseName(S.input.experiment)} · FAST-HIPPOS`;
   const hash = "#" + view + (view === "image" ? "/" + encodeURIComponent(cur) + "/" + encodeURIComponent(VIEW.image) : "");
   if (!opts.fromHistory && location.hash !== hash) history.pushState({ view, image: VIEW.image, sample: cur }, "", hash);
 }
@@ -1475,10 +1584,10 @@ function frameHelp() {
   try { const w = shownFrame().contentWindow; w.FH_HELP.open(w.document.body.dataset.helpHome); return true; } catch { return false; }
 }
 document.addEventListener("click", (e) => {
-  if (VIEW.cur !== "setup" && e.target.closest && e.target.closest("#helpBtn") && frameHelp()) { e.preventDefault(); e.stopPropagation(); }
+  if (!["setup", "prefs"].includes(VIEW.cur) && e.target.closest && e.target.closest("#helpBtn") && frameHelp()) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 addEventListener("keydown", (e) => {
-  if (VIEW.cur !== "setup" && (e.key === "F1" || (e.key === "?" && !e.target.closest("input, select, textarea"))) && frameHelp()) {
+  if (!["setup", "prefs"].includes(VIEW.cur) && (e.key === "F1" || (e.key === "?" && !e.target.closest("input, select, textarea"))) && frameHelp()) {
     e.preventDefault(); e.stopImmediatePropagation();
   }
 }, true);
@@ -1491,8 +1600,8 @@ if ("BroadcastChannel" in window) {
     if (e.data !== "new" || REPLACED) return;
     REPLACED = true;
     if (rememberTimer) { clearTimeout(rememberTimer); api("remember", { settings: S }).catch(() => {}); }  // the last change
-    $("stopTitle").textContent = "FAST-HIPPOS is open in another tab";
-    $("stopText").textContent = "It continues there; you can close this tab.";
+    $("stopTitle").textContent = "FAST-HIPPOS is open in another window";
+    $("stopText").textContent = "It continues there; you can close this one.";
     $("stopped").classList.remove("busy"); $("stopped").classList.add("on");
     window.close();
   };
@@ -1528,6 +1637,9 @@ async function poll() {
   $("stateInfo").textContent = st.state !== "running" ? "" : smp ? `image ${smp[1]} of ${smp[2]}` : `image ${Math.min(nImg, total)} of ${total}`;
   $("bar").style.width = (st.state === "done" ? 100 : st.state === "running" ? Math.min(95, (Math.max(nImg, 1) - 0.5) / total * 100) : 0) + "%";
   $("bStop").disabled = st.state !== "running";
+  $("sbState").textContent = label + ($("stateInfo").textContent ? ": " + $("stateInfo").textContent : "") ;
+  $("sbState").className = st.state; $("sbBar").style.width = $("bar").style.width; $("sbStop").hidden = st.state !== "running";
+  if (changedState && NOTIFY && ["done", "failed", "stopped"].includes(st.state)) notifyDone(st.state);
   if (changedState) { delete OUT[S.input.output || ""]; for (const k in EXPS) delete EXPS[k]; renderChecks(); renderResults(); }  // re-check for results
   if (changedState && st.state !== "running") {  // new results: the pages in the window are loaded again (the one shown at once)
     if (OPEN_AFTER && st.state === "done") VIEW.want = { view: "image", image: "." };
@@ -1536,6 +1648,28 @@ async function poll() {
     if (VIEW.cur !== "setup") setTimeout(() => show(VIEW.cur, { fromHistory: true }), 800);
   }
   setTimeout(poll, st.state === "running" ? 700 : 2000);
+}
+$("sbStop").onclick = () => $("bStop").click();
+// a long run ends while the window is not in front: a notice of the system and a short tone (permission asked when a
+// run is started from this window, not before)
+let NOTIFY = false;
+function askNotify() {
+  NOTIFY = true;
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+}
+function notifyDone(state) {
+  NOTIFY = false;
+  if (!document.hidden && document.hasFocus()) return;
+  const text = { done: "The analysis is done.", failed: "The analysis failed: see the log.", stopped: "The analysis was stopped." }[state];
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      const n = new Notification("FAST-HIPPOS", { body: text, icon: document.querySelector("link[rel=icon]").href });
+      n.onclick = () => { window.focus(); n.close(); };
+    }
+    const a = new AudioContext(), o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = state === "done" ? 880 : 440; g.gain.setValueAtTime(0.12, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.5);
+    o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.5);
+  } catch { /* no notices or sound here */ }
 }
 $("results").addEventListener("click", (e) => {
   const g = e.target.closest("[data-go]"); if (g) { show(g.dataset.go, { image: g.dataset.image }); return; }
@@ -1579,18 +1713,37 @@ function setSettings(s) {
   for (const sec of SCHEMA.sections) for (const f of sec.fields) { const [a, k] = f.key.split("."); if (!(k in S[a])) S[a][k] = structuredClone(f.default); }
   inspect(S.input.files || []); render();
 }
+// Opened as a window of its own (?window, from the program): the program opens it at this size and place
+// (program.window_place: as high as the screen, wide enough for the Setup page with the Run panel beside it, in the
+// middle). Only a window that opened elsewhere (a size the browser remembered) is corrected, after the page loaded.
+const OWN_WINDOW = new URLSearchParams(location.search).has("window");  // (read now: the start removes it from the address)
+async function fitWindow() {
+  if (!OWN_WINDOW) return;
+  const sw = screen.availWidth, sh = screen.availHeight, left = screen.availLeft || 0, top = screen.availTop || 0;
+  const w = Math.min(sw, Math.max(1720, Math.round(sw * 0.9))), settle = () => new Promise(ok => setTimeout(ok, 300));
+  try {
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(outerWidth - w) < 40 && Math.abs(outerHeight - sh) < 40) break;  // (normally: opened like this)
+      resizeTo(w, sh); moveTo(left + Math.round((sw - w) / 2), top); await settle();
+    }
+  } catch { /* a browser tab cannot be resized: it stays as it is */ }
+}
+if (document.readyState === "complete") fitWindow(); else addEventListener("load", () => setTimeout(fitWindow, 100));
+// closing the window: the program stops a minute later, unless a page comes back (a reload) or an analysis runs
+addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?token=" + encodeURIComponent(TOKEN)));
 (async () => {
   SCHEMA = await api("schema");
   for (const sec of SCHEMA.sections) for (const f of sec.fields) FIELD[f.key] = f;
   DEFAULTS = (await api("defaults")).settings;
   const init = await api("initial");
-  $("ver").textContent = "version " + SCHEMA.version;
+  $("sbVer").textContent = "FAST-HIPPOS " + SCHEMA.version;
   $("from").textContent = init.from ? "last used settings" : "default settings";
   setSettings(init.settings);
   if (S.input.experiment) await openExperiment(String(S.input.experiment), { startup: true });
   const h = location.hash.slice(1).split("/").map(decodeURIComponent);  // the view in the address (#overview, #image/<name>/<folder>)
   history.replaceState({ view: "setup" }, "", location.pathname);
-  if (VIEWS.includes(h[0])) { if (h[0] === "image" && h[1] && S.input.experiment) await chooseImage(h[1]); VIEW.want = { view: h[0], image: h[2] || "" }; }
+  if (h[0] === "prefs") show("prefs");
+  else if (VIEWS.includes(h[0])) { if (h[0] === "image" && h[1] && S.input.experiment) await chooseImage(h[1]); VIEW.want = { view: h[0], image: h[2] || "" }; }
   const st = await api("status"); JOB = { n: 0, state: st.state, run_id: st.run_id };
   poll();
   loadCellpose(true);  // the quick search; what it finds is only offered

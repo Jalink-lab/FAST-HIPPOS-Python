@@ -48,6 +48,8 @@ def gui_shots(page: Page, url: str, want) -> Path:
     page.evaluate("window.scrollTo(0, 0)")
     if want("gui"):
         save(page, "gui")
+    # the status bar stays at the bottom of the window (it is fixed): in the shot of a card it would cover the card
+    page.add_style_tag(content="#statusbar { display: none; }")
     for name, title in (("gui_images", "Images"), ("gui_segmentation", "Cell segmentation"),
                         ("gui_stimulation", "Stimulation and calibration"), ("gui_screening", "Screening"),
                         ("gui_display", "Display and output"), ("gui_run", "Run")):
@@ -72,6 +74,12 @@ def gui_shots(page: Page, url: str, want) -> Path:
         }""")
         save(page, "gui_rgn", clip=box)
         c.locator("text=Advanced settings").first.click()
+    if want("gui_preferences"):  # the Preferences page (without the folders of this screenshot instance)
+        page.click("#views [data-view=prefs]")
+        page.add_style_tag(content="#about { display: none; }")
+        page.wait_for_timeout(2500)  # the Cellpose environments are asked for their versions
+        save(page.locator("#prefsPage"), "gui_preferences")
+        page.click("#views [data-view=setup]")
     return Path(page.evaluate("document.querySelector('#results [data-open]').dataset.open"))  # the output folder
 
 
@@ -144,6 +152,8 @@ def experiment_shots(page: Page, url: str, example: Path, want) -> None:
     page.wait_for_selector("#bRun")
     page.wait_for_function("!document.getElementById('bReapplyAll').hidden", timeout=30_000)
     page.wait_for_timeout(2500)
+    # the status bar stays at the bottom of the window (it is fixed): in the shot of a card it would cover the card
+    page.add_style_tag(content="#statusbar { display: none; }")
     page.evaluate("window.scrollTo(0, 0)")
     if want("gui_experiment"):
         save(card(page, "Images"), "gui_experiment")

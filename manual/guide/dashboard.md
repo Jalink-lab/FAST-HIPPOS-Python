@@ -22,6 +22,12 @@ to select (box or lasso). *Files ▾* lists the files of the image and its run: 
 files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
 overview of the experiment, ◐ switches between light and dark.
 
+An image with two [FLIM readouts](formats.md#flim-readouts) has *Readout* in the top bar, and a button with the name
+of the other readout, e.g. **⇄ Calcium** (++r++): it switches to the dashboard of that readout with the same frame,
+zoom and selected cells. A second channel in the image stays: what was the second channel (the other readout) is then
+the first, each with its own colours, range and brightness, so that the image shows the same. The names are those of
+the FLIM readouts table in the window.
+
 The time-lapse is played with the **T** slider under the image (see [Image](#image)).
 
 ## Everything is linked
@@ -194,6 +200,7 @@ The keys work wherever you clicked last, except while typing in a text or number
 |---|---|
 | ++space++ | play / pause the time-lapse (waits for each frame to load) |
 | ++arrow-left++ ++arrow-right++ | previous / next frame |
+| ++ctrl++ + scroll | previous / next frame, over the traces, the distribution, the trace in the cell panel and the time slider (over the image and the kymograph it zooms) |
 | ++home++ ++end++ | first / last frame |
 | ++f++ | fit the image |
 | ++1++ | show the image at 100 % |
@@ -201,6 +208,7 @@ The keys work wherever you clicked last, except while typing in a text or number
 | ++o++ | show or hide the cell outlines |
 | ++a++ | image: lifetime, second channel, overlay or side by side |
 | ++shift+f++ | image full screen |
+| ++r++ | switch to the other FLIM readout (same frame, zoom and selection) |
 | ++l++ ++b++ ++d++ | traces: lines, bands, density |
 | ++c++ | traces: colour per cell or hits |
 | ++s++ | traces: raw or smoothed (with time smoothing on) |

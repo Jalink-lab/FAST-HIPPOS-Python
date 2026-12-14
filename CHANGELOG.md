@@ -2,6 +2,30 @@
 
 The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers that version as an update.
 
+## 0.1.0b8
+
+Two channels in the image, two fitted TIFFs as two readouts, and a window that behaves like a program.
+
+- **Two channels in the image** of the dashboard: the lifetime with the additional channel or with the lifetime of
+  the other FLIM readout, alone, added (overlay) or side by side with the same view and a crosshair at the mouse in
+  the other half. *Colour 2*, *Range 2* and *Brightness 2* for the second channel, each channel its own colour bar.
+- **Single colours** (red, green, blue, cyan, magenta, yellow) next to the colour scales, for overlays.
+- **⇄ Readout** (key **R**) in the dashboard of an image with two FLIM readouts switches to the other readout with
+  the same frame, zoom, selection and channels.
+- **Two fitted TIFFs of one image**: *＋ readout* in the image list links a second fitted TIFF (e.g. the calcium fit
+  next to the cAMP fit), analyzed as a second readout on the same cells, with its own τ₁ and τ₂.
+- **Ctrl+scroll** over the traces, the distribution, the cell trace and the time slider steps through the frames
+  (over the image and the kymograph it still zooms).
+- **A window of its own**: FAST-HIPPOS opens in a window without tabs or address bar, at its size from the start, and
+  stops about a minute after you close it (never during an analysis).
+- **Preferences** in the top bar: which Cellpose is used and the graphics card (no longer among the analysis
+  settings or in settings files), the window, updates, and a **problem report** to send when something goes wrong.
+- **A calmer top bar**: the pages as tabs, and *Analysis settings: Open… Save… Defaults* on the Setup page. A
+  **status bar** shows on every page whether an analysis runs; when it ends while the window is behind others, a
+  notice of the system and a short tone say so.
+- **The ? explains a setting** (a click opens its explanation); pointing at a button says in one line what it does.
+- The update check also works when GitHub's limit for anonymous requests is used up (as on an institute's network).
+
 ## 0.1.0b7
 
 Keyboard shortcuts that always work, and time smoothing that respects steps of several frames.

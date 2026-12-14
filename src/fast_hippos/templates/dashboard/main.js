@@ -5,7 +5,7 @@ function updateChips() {
     `<span class="chip" title="Number of cells found in this image"><b>${N}</b> cells</span>`,
     `<span class="chip"><b>${T}</b> frames × ${FI.toFixed(3).replace(/\.?0+$/, "")} s</span>`,
     ev.baseline_only ? `<span class="chip">baseline only</span>` :
-      `<span class="chip" title="First frames of the stimulation and the calibration in the analysis run; (auto) = detected automatically, (set) = set in the settings of all images, (this image) = set for this image only">stim <b>${ev.stimulation ?? "–"}</b> · cal <b>${ev.calibration ?? "–"}</b>${ev.detected ? " (auto)" : D.own_settings && D.own_settings.events && ("stimulation_frame" in D.own_settings.events || "calibration_frame" in D.own_settings.events) ? " (this image)" : " (set)"}</span>`,
+      `<span class="chip" title="Stimulation and calibration frames: (auto) detected, (set) set for all images, (this image) set for this image only">stim <b>${ev.stimulation ?? "–"}</b> · cal <b>${ev.calibration ?? "–"}</b>${ev.detected ? " (auto)" : D.own_settings && D.own_settings.events && ("stimulation_frame" in D.own_settings.events || "calibration_frame" in D.own_settings.events) ? " (this image)" : " (set)"}</span>`,
   ];
   if (SCR.on) ch.push(`<span class="chip hit" title="${SCR.mode === "selection" ? "hits chosen by hand" : p.criteria.map(c => `${c.logic} ${critText(c)}`).join("\n")}"><b>${nh}</b> hits${SCR.mode === "selection" ? " (manual)" : ""}</span>`);
   if (S.sel.size) ch.push(`<span class="chip"><b>${S.sel.size}</b> selected</span>`);
@@ -108,7 +108,8 @@ function initKeys() {
     `<div class="krow"><span class="kk">${k.show.map(s => `<kbd>${esc(s)}</kbd>`).join(k.show.length > 1 && k.show[0] === "Shift" ? "+" : " ")}</span><span>${esc(k.what)}</span></div>`).join("")).join("")
     + '<div class="grp">Mouse</div><div class="krow"><span class="kk"><kbd>Ctrl</kbd>+click</span><span>add / remove a cell</span></div>'
     + '<div class="krow"><span class="kk"><kbd>Shift</kbd>+drag</span><span>select a box or lasso (image, scatter) or a range (kymograph, distribution)</span></div>'
-    + '<div class="krow"><span class="kk"><kbd>Ctrl</kbd>+scroll</span><span>zoom (image, kymograph)</span></div>';
+    + '<div class="krow"><span class="kk"><kbd>Ctrl</kbd>+scroll</span><span>zoom (image, kymograph)</span></div>'
+    + '<div class="krow"><span class="kk"><kbd>Ctrl</kbd>+scroll</span><span>previous / next frame (traces, distribution, cell trace, time slider)</span></div>';
 }
 function initControls() {
   $("title").textContent = D.name; document.title = `${D.name} · FAST-HIPPOS`; $("ver").textContent = `fast-hippos ${D.version}`;
@@ -153,7 +154,22 @@ function initControls() {
   updateTimeLabel();
 }
 
-initControls(); initScreening(); initViewer(); initTraces(); initKymo(); initScatter(); initTable();
+// Ctrl+scroll over a graph with a time (the traces, the distribution of the current frame, the trace of the cell panel)
+// and over the time slider: one frame per notch, down = later. The image and the kymograph keep Ctrl+scroll for zooming.
+function initTimeWheel() {
+  let acc = 0;  // (a touchpad sends many small steps: a frame per 100, as one notch of a wheel)
+  const onWheel = (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();  // (also the zoom of the browser page)
+    acc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    const n = Math.trunc(acc / 100);
+    if (n) { acc -= n * 100; setFrame(S.frame + n); }
+  };
+  for (const el of [document.querySelector(".panel.traces"), document.querySelector(".panel.dist"), $("cctr"), $("frame")])
+    if (el) el.addEventListener("wheel", onWheel, { passive: false });
+}
+
+initControls(); initScreening(); initViewer(); initTraces(); initKymo(); initScatter(); initTable(); initTimeWheel();
 recompute(); routeFromRun(); restoreSession(); drawColorbar(); updateChips();
 restoreCarried();  // (arrived from the other readout of the image: its frame, zoom and selection)
 new ResizeObserver(() => invalidate("traces", "tracesSel", "tracesHov", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "scatterHov", "cell")).observe(document.querySelector("main"));

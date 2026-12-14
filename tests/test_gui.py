@@ -30,7 +30,8 @@ def test_layout_has_every_setting_once():
     placed = [k for card in gui.LAYOUT for k in card["basic"] + [k for a in card["advanced"] for k in a[1] if k != "|"]]
     keys = {f"{s}.{k}" for s, v in Settings().to_dict().items() for k in v}
     assert len(placed) == len(set(placed)), "a setting appears twice"
-    assert set(placed) | set(gui.PER_SAMPLE) == keys and not set(placed) & set(gui.PER_SAMPLE)
+    other = set(gui.PER_SAMPLE) | set(gui.PREFERENCES)  # set per image, or on the Preferences page
+    assert set(placed) | other == keys and not set(placed) & other
 
 
 def test_toml_round_trip(tmp_path):
@@ -262,7 +263,106 @@ def test_window_shows_the_pages_in_one_tab():
     from fast_hippos.dashboard import _dashboard_template
 
     page = gui._page("t").decode("utf-8")
-    for view in ("setup", "overview", "image"):
+    for view in ("setup", "overview", "image", "prefs"):
         assert f'data-view="{view}"' in page
     assert 'id="fr-overview"' in page and "window.FH_SHELL" in page and 'id="selImage"' in page
     assert "window.parent.FH_SHELL" in _dashboard_template()
+
+
+def _serve(token="secret", ctx=None):
+    server = gui.LocalServer(("127.0.0.1", 0), gui.make_handler(token, gui.Job(), ctx))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}"
+
+
+def test_only_pages_of_this_computer_are_answered():
+    """Another site's name that points at 127.0.0.1 (DNS rebinding) gets nothing."""
+    server, url = _serve()
+    try:
+        assert urllib.request.urlopen(url + "/").status == 200
+        req = urllib.request.Request(url + "/", headers={"Host": "evil.example:80"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req)
+        assert e.value.code == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_closed_window_says_goodbye():
+    """sendBeacon cannot send headers: the token is in the URL; a wrong token is ignored."""
+    ctx = {"last": 0.0}
+    server, url = _serve(ctx=ctx)
+    try:
+        urllib.request.urlopen(urllib.request.Request(url + "/api/bye?token=wrong", data=b"", method="POST"))
+        assert "bye" not in ctx
+        urllib.request.urlopen(urllib.request.Request(url + "/api/bye?token=secret", data=b"", method="POST"))
+        assert ctx["bye"] == ctx["seq"]  # the last word was a goodbye
+        urllib.request.urlopen(url + "/")  # a reload, at once
+        assert ctx["seq"] > ctx["bye"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_settings_files_hold_the_analysis_not_the_computer(tmp_path):
+    s = Settings().to_dict()
+    s["segmentation"]["cellpose3_python"] = "C:/envs/cp3/python.exe"
+    s["segmentation"]["use_gpu"] = False
+    out = gui.without_preferences(s)
+    assert "cellpose3_python" not in out["segmentation"] and "use_gpu" not in out["segmentation"]
+    assert out["segmentation"]["method"] == s["segmentation"]["method"] and s["segmentation"]["use_gpu"] is False
+    assert gui.schema()["preferences"] == gui.PREFERENCES
+
+
+def test_problem_report_leaves_out_names(tmp_path, monkeypatch):
+    from fast_hippos import program
+
+    home = Path.home()
+    monkeypatch.setenv("USERNAME", "hippo")
+    monkeypatch.setenv("USER", "hippo")
+    (tmp_path / "gui.log").write_text(f"error in {home / 'data' / 'x.tif'}\nhippo was here\n", encoding="utf-8")
+    s = Settings().to_dict()
+    s["input"]["files"] = [str(home / "secret_plate.lif"), "D:/b.tif"]
+    s["input"]["readouts"] = [{"name": "MyCalcium", "channel": 2}]
+    text = program.problem_report(s, tmp_path, tmp_path / "none.json", "test")
+    assert "FAST-HIPPOS problem report" in text and "1 × .lif" in text and "1 × .tif" in text
+    assert "secret_plate" not in text and "MyCalcium" not in text and str(home) not in text
+    assert "~" in text and "<user> was here" in text
+
+
+def test_window_place_fits_the_screen():
+    from fast_hippos import program
+
+    place = program.window_place()
+    if place is not None:  # (Windows)
+        x, _, w, h = place
+        assert w >= 600 and h >= 400 and x >= 0
+
+
+def test_the_program_stops_after_its_window_closed(tmp_path):
+    """The whole program: a goodbye of its window, no word after it, and it stops (CLOSED_STOP shortened)."""
+    import os
+    import re
+    import subprocess
+    import sys
+    import time
+
+    env = {**os.environ, "USERPROFILE": str(tmp_path), "HOME": str(tmp_path), "FAST_HIPPOS_CLOSED_STOP": "1.5"}
+    proc = subprocess.Popen([sys.executable, "-c", "from fast_hippos import gui; gui.serve(0, open_browser=False)"], env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        instance = tmp_path / ".fast_hippos" / "gui_instance.json"
+        for _ in range(100):
+            if instance.exists():
+                break
+            time.sleep(0.1)
+        url = f"http://127.0.0.1:{json.loads(instance.read_text())['port']}"
+        token = re.search(r'const TOKEN = "([^"]+)"', urllib.request.urlopen(url + "/").read().decode())[1]
+        time.sleep(2.5)
+        assert proc.poll() is None  # no goodbye: it keeps running
+        urllib.request.urlopen(urllib.request.Request(f"{url}/api/bye?token={token}", data=b"", method="POST"))
+        proc.wait(timeout=15)
+    finally:
+        if proc.poll() is None:
+            proc.kill()

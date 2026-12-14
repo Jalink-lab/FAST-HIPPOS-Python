@@ -27,7 +27,19 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
   `<experiment>/fast_hippos_experiment.json`) has one row per image of the experiment, analyzed or not, with tick,
   name (= folder), label, status, hits, Open. `S.input.files` = the files of the ticked rows. Add images without an
   experiment proposes `<image folder>/FAST-HIPPOS`.
-- One browser tab: the window (templates/gui.html) has a top bar Setup | Overview | Image (the current image =
+- The window (since 2026-12-15, after the skills local-browser-app and python-app-installer): a window of its own
+  (`program.py`: Edge/Chrome `--app`, opened at its final size and place from `window_place()`; the page only corrects
+  a window that opened elsewhere; preference "window" in gui_prefs.json). It stops ~60 s after the last page said
+  goodbye (`/api/bye?token=` by sendBeacon on pagehide; a request counter, not the clock, decides; CLOSED_STOP /
+  UNUSED_STOP 12 h; never while a run runs). Host header must be 127.0.0.1/localhost; tokens compared with
+  compare_digest; `LocalServer` without SO_REUSEADDR on Windows; a 403 reloads the window once a minute at most.
+  **Preferences** page (view "prefs"): `gui.PREFERENCES` (Cellpose environments, use_gpu) are settings of the computer:
+  kept on Open/Defaults, left out of saved settings files (`without_preferences`), still in last_settings.toml and
+  settings_used.json; the window option, updates, and a problem report (`program.problem_report`, user name and
+  file names left out). Status bar at the bottom (run state, Stop, version); a system notice + tone when a run ends
+  while the window is not in front. Explanations of settings are behind a ? (popover `#tipPop`, from TIPS); hover texts
+  are one line (`tests/test_page_text.py`, also no alert/confirm/prompt).
+- One window: the window (templates/gui.html) has a top bar Setup | Overview | Image | Preferences (the current image =
   `S.input.output`, marked in the table, shown and re-applied) and shows the overview and
   the last three dashboards in frames, served by the GUI server; the pages stay stand-alone files
   (templates/common/base.js: `SHELL` hands links to the window). Purple theme (tokens in common/base.css and

@@ -118,9 +118,15 @@ jobs:
           m = re.search(r"^## " + re.escape(sys.argv[1]) + r"\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
           print(m.group(1).strip() if m else "See CHANGELOG.md.")
           EOF
+      # The sources that an update from within the program downloads. GitHub counts the downloads of files attached
+      # to a release (not of its own source archives), so the release's numbers show the updates next to the setups.
+      - name: Source archive for in-app updates
+        run: git archive --format=zip --prefix="FAST-HIPPOS-Python-${GITHUB_REF_NAME#v}/" -o "FAST-HIPPOS-${GITHUB_REF_NAME#v}-source.zip" HEAD
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
           make_latest: "true"
           body_path: notes.md
-          files: FAST-HIPPOS-Setup-*.exe
+          files: |
+            FAST-HIPPOS-Setup-*.exe
+            FAST-HIPPOS-*-source.zip

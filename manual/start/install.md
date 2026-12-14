@@ -43,7 +43,7 @@ FAST-HIPPOS to Applications (macOS) or the applications menu (Linux). It install
 
 FAST-HIPPOS uses [Cellpose](https://www.cellpose.org/) to find the cells. Cellpose 3 (models such as `cyto3`) and
 Cellpose 4 (Cellpose-SAM, model `cpsam`) are different programs that cannot be installed together, so each has its own
-environment. You set them up in the window, under **Cell segmentation → Cellpose on this computer**.
+environment. You set them up in the window, under **Preferences → Cellpose on this computer**.
 
 FAST-HIPPOS looks for Cellpose in the usual places (conda, mamba, uv and venv folders). **Search all drives** looks
 through all local hard drives, which can take several minutes. Searching only reads folder and file names. An
@@ -66,9 +66,9 @@ The row then shows where Cellpose comes from, its version and whether the GPU is
 FAST-HIPPOS asks GitHub once a day whether there is a newer version; nothing else is sent. When there is one, a bar at
 the top of the window offers it, with **What's new / update**, **Later** (for a week) and **Skip this version**.
 
-**Check for updates**, next to the version at the top of the window, checks at any time and installs the update. There
-you can also switch the daily check off. During an update FAST-HIPPOS closes, updates itself and comes back in the same
-browser tab. Your settings, results and Cellpose stay as they are. An update waits until a running analysis has
+**Check for updates now**, under **Preferences → Updates**, checks at any time and installs the update. There you
+can also switch the daily check off. During an update FAST-HIPPOS closes, updates itself and comes back in the same
+window. Your settings, results and Cellpose stay as they are. An update waits until a running analysis has
 finished.
 
 ## Removing

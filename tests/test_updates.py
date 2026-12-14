@@ -1,5 +1,6 @@
 """The update check and the search for Cellpose installations (no network, no real environments)."""
 
+import io
 import json
 
 from fast_hippos import __version__, cellpose_envs, updates
@@ -110,3 +111,45 @@ def test_pytorch_for_intel_macs():
     spec.loader.exec_module(install)
     assert install.torch_for("darwin", "x86_64") == ["torch==2.2.2", "torchvision==0.17.2", "numpy<2"]
     assert install.torch_for("darwin", "arm64") == install.torch_for("win32", "AMD64") == install.TORCH
+
+
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<entry><updated>2026-12-20T10:00:00Z</updated>
+<link rel="alternate" type="text/html" href="https://github.com/Jalink-lab/FAST-HIPPOS-Python/releases/tag/v9.0.0"/>
+<content type="html">&lt;p&gt;Big news.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;New&lt;/strong&gt; thing&lt;/li&gt;&lt;li&gt;Other&lt;/li&gt;&lt;/ul&gt;</content></entry>
+<entry><updated>2026-01-01T10:00:00Z</updated>
+<link rel="alternate" type="text/html" href="https://github.com/Jalink-lab/FAST-HIPPOS-Python/releases/tag/example-data"/>
+<content type="html">data</content></entry>
+</feed>"""
+
+
+def test_the_feed_when_the_api_limit_is_used_up(tmp_path, monkeypatch):
+    """403 from the API (rate limit): the releases feed of github.com, and the newest release whose setup exists."""
+    import urllib.error
+
+    feed = tmp_path / "releases.atom"
+    feed.write_text(FEED, encoding="utf-8")
+    monkeypatch.setenv("FAST_HIPPOS_FEED_URL", feed.as_uri())
+    monkeypatch.setattr(updates, "_exists", lambda url, timeout: url.endswith("Setup-9.0.0.exe"))
+
+    def limited(*a, **k):
+        raise urllib.error.HTTPError("https://api.github.com", 403, "rate limit exceeded", {}, None)
+
+    monkeypatch.delenv("FAST_HIPPOS_UPDATE_URL", raising=False)
+    def urlopen(req, timeout=15):
+        if "api.github.com" in getattr(req, "full_url", str(req)):
+            limited()
+        return io.BytesIO(feed.read_bytes())
+
+    monkeypatch.setattr(updates.urllib.request, "urlopen", urlopen)
+    info = updates.latest()
+    assert info["version"] == "9.0.0" and info["notes"] == "Big news.\n- **New** thing\n- Other"
+    assert info["source"].endswith("/v9.0.0/FAST-HIPPOS-9.0.0-source.zip")
+
+
+def test_the_attached_sources_are_downloaded():
+    found = [release("v1.0.0", assets=[{"name": "FAST-HIPPOS-Setup-1.0.0.exe", "browser_download_url": "s"},
+                                       {"name": "FAST-HIPPOS-1.0.0-source.zip", "browser_download_url": "src"}])]
+    assert updates.pick_latest(found)["source"] == "src"
+    assert updates.pick_latest([release("v0.9.0")])["source"] == updates.source_url("v0.9.0")  # (not the API's zipball)

@@ -1,8 +1,9 @@
 # The FAST-HIPPOS window
 
-FAST-HIPPOS opens in your web browser, but it runs on your own computer: nothing leaves it. Start it with the desktop
-shortcut. If it is already running, the shortcut opens the running window again, in a new tab in front; the old tab
-closes itself, so that there is always one.
+FAST-HIPPOS runs on your own computer: nothing leaves it. Start it with the desktop shortcut. It opens in a window of
+its own (Edge or Chrome without tabs or address bar), as high as the screen; without Edge or Chrome, or when you
+prefer it (see [Preferences](preferences.md#the-window)), in a tab of your web browser. If it is already running, the
+shortcut opens the running window again; the old one closes itself, so that there is always one.
 
 <figure markdown>
 ![The FAST-HIPPOS window](../images/gui.png){ .shot }
@@ -14,7 +15,7 @@ settings, starts the analysis, shows its progress and opens the results.
 
 ## Finding your way
 
-**Everything in one tab.** The bar at the top switches between the pages of FAST-HIPPOS, all in this browser tab:
+**Everything in one window.** The bar at the top switches between the pages of FAST-HIPPOS:
 
 - **Setup**: the settings and the Run card (this page);
 - **Overview**: the [overview of the experiment](overview.md), which compares all analyzed images
@@ -22,16 +23,23 @@ settings, starts the analysis, shows its progress and opens the results.
 - **Image**: the [dashboard](dashboard.md) of the **current image**, the one marked in the Images table. While a
   dashboard is shown, a menu next to it switches to another analyzed image. The dashboards of the last two images stay
   open, so that you can switch back at once;
-- **Settings ▾**: *Open settings…*, *Save settings…* and *Defaults* (see [Settings files](#settings-files)).
+- **Preferences**: the settings of this computer rather than of an analysis: which Cellpose is used and the graphics
+  card, the window, updates, and a problem report (see [Preferences](preferences.md)).
+
+On the right are *? Help*, ◐ (light or dark) and *Quit*. The **status bar** at the bottom says on every page whether
+an analysis runs, with its progress and *■ Stop*, and shows the version of FAST-HIPPOS. When an analysis ends while
+the window is not in front, FAST-HIPPOS gives a notice of the system and a short tone (the first time, the browser asks
+whether FAST-HIPPOS may show notices).
 
 Below it, on the Setup page, is **the experiment** you work in; see [The experiment](#the-experiment).
 
-Links in the overviews (an image, a cell) open the page in the window, and the browser's back button goes
+Links in the overviews (an image, a cell) open the page in the window, and ++alt+left++ (the browser's back) goes
 back. ↗ opens the page shown in a tab of its own, for instance to see two pages side by side; ++ctrl++ + click on a
 link does the same. The pages themselves stay single files in the experiment folder, which open in any browser.
 
-**Hover over anything.** Every setting has a hover text that explains what it does and when to change it. The same
-texts are collected in [All settings](../reference/settings.md).
+**The ? explains it.** The **?** next to a setting explains what it does and when to change it, and names it as it is
+written in settings files; *More in the manual* opens the part of this manual about it. The same texts are collected
+in [All settings](../reference/settings.md). Pointing at a button says in a few words what it does.
 
 **The manual in the window.** *? Help* opens this manual in a panel on the right. The **?** behind the title of a
 card opens the part about that card; ++question++ or ++f1++ opens the part about the card under the mouse. The
@@ -47,7 +55,7 @@ window counts all changed settings that are hidden. *Show all advanced settings*
 <figcaption>The advanced settings of Cell segmentation, opened.</figcaption>
 </figure>
 
-**Greyed-out settings** have no effect with the current choices; the hover text says why. For instance the
+**Greyed-out settings** have no effect with the current choices; pointing at one says why. For instance the
 stimulation frames when *Baseline only* is ticked, or the screening settings when *Screen for hits* is off.
 
 **Folding.** Click the title of a card to fold it; *Fold all* folds all cards. FAST-HIPPOS remembers which cards are
@@ -111,9 +119,9 @@ How the cells are found, in a projection of the time-lapse:
 *Cell diameter* 0 lets Cellpose estimate it. Small objects can be removed with *Minimum cell size*; the advanced
 settings also filter on circularity and intensity, and choose which frames are projected.
 
-With Cellpose selected, **Cellpose on this computer** shows Cellpose 3 and 4: where each comes from, or the choice to
-use an installation that was found, install it with FAST-HIPPOS, or choose your own `python.exe`. See
-[Installation → Cellpose](../start/install.md#cellpose).
+Which Cellpose installation is used, and whether it runs on the graphics card, is a setting of the computer: see
+[Preferences → Cellpose on this computer](preferences.md#cellpose-on-this-computer). The link under the model goes
+there.
 
 ### Stimulation and calibration
 
@@ -180,19 +188,20 @@ window (as the top bar does) or in the file explorer.
 
 FAST-HIPPOS remembers the settings of the window (after every change, and the settings applied from a
 dashboard), and starts with them next time. Every run also saves its settings in the
-folder of the image (`fast_hippos_settings.toml`). The **Settings ▾** menu has three items. **Open settings…** loads such a file, **Save settings…** saves the current
-settings, and **Defaults** goes back to the default settings (the images and the experiment folder stay). Both keep
-the Cellpose environments you set, since they belong to the computer rather than to an experiment (unless the loaded
-file names its own). Settings files
-can also be used on the [command line](../reference/command-line.md).
+folder of the image (`fast_hippos_settings.toml`). The line **Analysis settings** at the top of the Setup page has
+three buttons: **Open…** loads such a file, **Save…** saves the current settings, and **Defaults** goes back to the
+default settings (the images and the experiment folder stay). Next to them it says where the settings came from. The
+[Preferences](preferences.md) are not part of a settings file: they stay as they are when you open a file or go back
+to the defaults. Settings files can also be used on the [command line](../reference/command-line.md).
 
 ## Updates
 
-**Check for updates**, next to the version at the top of the window, shows whether a newer version is available, what
-is new in it, and installs it. FAST-HIPPOS also checks once a day by itself and then shows a bar at the top. See
-[Installation → Updates](../start/install.md#updates).
+**Check for updates now**, on the [Preferences](preferences.md#updates) page, shows whether a newer version is
+available, what is new in it, and installs it. FAST-HIPPOS also checks once a day by itself and then shows a bar at
+the top. See [Installation → Updates](../start/install.md#updates).
 
 ## Quitting
 
-**Quit** stops FAST-HIPPOS, and a running analysis, after asking. When you just close the browser tab, FAST-HIPPOS
-stops by itself after 15 minutes.
+**Quit** stops FAST-HIPPOS, and a running analysis, after asking. Closing the window also stops FAST-HIPPOS, about a
+minute later (a reload of the window, ++f5++, comes back in time). A running analysis is never stopped that way: it
+finishes and writes its results first.

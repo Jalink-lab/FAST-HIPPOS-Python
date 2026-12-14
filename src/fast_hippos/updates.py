@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -31,6 +32,7 @@ from . import __version__
 
 REPOSITORY = "Jalink-lab/FAST-HIPPOS-Python"
 ASSET = re.compile(r"FAST-HIPPOS-Setup-.+\.exe$")
+SOURCE = re.compile(r"FAST-HIPPOS-.+-source\.zip$")
 DAY = 24 * 3600
 CHECK_EVERY = DAY  # the background check; the button checks at any time
 MARKER = "in-progress"  # in <installation>/update while an update runs: holds the port that shows its progress
@@ -54,6 +56,18 @@ def is_newer(version: str, current: str = __version__) -> bool:
     return version_key(version) > version_key(current)
 
 
+def source_url(tag: str) -> str:
+    """The source archive of a release, from github.com itself (the API's zipball counts against its rate limit).
+    Releases up to 0.1.0b7 have only this one."""
+    return f"https://github.com/{REPOSITORY}/archive/refs/tags/{tag}.zip"
+
+
+def source_asset_url(tag: str) -> str:
+    """The same sources, attached to the release by the build: GitHub counts the downloads of attached files, so the
+    updates show in the numbers of a release, next to the setups."""
+    return f"https://github.com/{REPOSITORY}/releases/download/{tag}/FAST-HIPPOS-{tag.lstrip('v')}-source.zip"
+
+
 def pick_latest(found: object) -> dict | None:
     """The newest published release with the setup attached, from the JSON of the GitHub API."""
     best = None
@@ -63,8 +77,10 @@ def pick_latest(found: object) -> dict | None:
         setup = next((a.get("browser_download_url") for a in rel.get("assets", []) if ASSET.search(a.get("name", ""))), None)
         if not setup:
             continue  # for instance the example data
-        info = {"version": str(rel.get("tag_name", "")).lstrip("v"), "notes": rel.get("body") or "",
-                "page": rel.get("html_url", ""), "setup": setup, "source": rel.get("zipball_url", ""),
+        tag = str(rel.get("tag_name", ""))
+        attached = next((a.get("browser_download_url") for a in rel.get("assets", []) if SOURCE.search(a.get("name", ""))), None)
+        info = {"version": tag.lstrip("v"), "notes": rel.get("body") or "",
+                "page": rel.get("html_url", ""), "setup": setup, "source": attached or (source_url(tag) if tag else ""),
                 "date": (rel.get("published_at") or "")[:10]}
         if best is None or version_key(info["version"]) > version_key(best["version"]):
             best = info
@@ -72,10 +88,74 @@ def pick_latest(found: object) -> dict | None:
 
 
 def latest(timeout: float = 15) -> dict | None:
+    """The newest release with the setup attached, or None.
+
+    The GitHub API allows 60 requests an hour per address without logging in, shared by everyone behind the same
+    address (an institute's network); when that is used up (403/429), the releases feed of github.com itself is read
+    instead."""
     req = urllib.request.Request(releases_url(), headers={"Accept": "application/vnd.github+json",
                                                           "User-Agent": "FAST-HIPPOS-update-check"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return pick_latest(json.loads(r.read().decode("utf-8")))
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429) or os.environ.get("FAST_HIPPOS_UPDATE_URL"):
+            raise
+    return latest_from_feed(timeout)
+
+
+def feed_url() -> str:
+    return os.environ.get("FAST_HIPPOS_FEED_URL") or f"https://github.com/{REPOSITORY}/releases.atom"
+
+
+def _exists(url: str, timeout: float) -> bool:
+    if not url.startswith("http"):
+        return Path(urllib.request.url2pathname(url.removeprefix("file:"))).is_file()
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "FAST-HIPPOS-update-check"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status < 400
+    except urllib.error.HTTPError:
+        return False
+
+
+def notes_text(html_text: str) -> str:
+    """The release notes in the feed (HTML) back as the Markdown of the release: one '- ' line per item."""
+    import html
+
+    t = re.sub(r"<li>", "\0", html_text)
+    t = re.sub(r"<(strong|b)>(.*?)</\1>", r"**\2**", t, flags=re.DOTALL)
+    t = re.sub(r"<(em|i)>(.*?)</\1>", r"*\2*", t, flags=re.DOTALL)
+    t = re.sub(r"<code>(.*?)</code>", r"`\1`", t, flags=re.DOTALL)
+    t = re.sub(r"<[^>]+>", "", t)
+    head, *items = (" ".join(part.split()) for part in html.unescape(t).split("\0"))
+    return "\n".join([head] * bool(head) + [f"- {item}" for item in items if item])
+
+
+def latest_from_feed(timeout: float = 15) -> dict | None:
+    """As `latest`, from github.com/.../releases.atom (no rate limit; drafts are not in it). The feed does not say
+    which files a release has: the newest release whose setup is there counts (not the example data)."""
+    import xml.etree.ElementTree as ET
+
+    req = urllib.request.Request(feed_url(), headers={"User-Agent": "FAST-HIPPOS-update-check"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return pick_latest(json.loads(r.read().decode("utf-8")))
+        root = ET.fromstring(r.read())
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    found = []
+    for entry in root.findall("a:entry", ns):
+        link = entry.find("a:link", ns)
+        m = re.search(r"/releases/tag/([^/?#]+)$", link.get("href", "") if link is not None else "")
+        if not m or version_key(m[1]) == (0,):
+            continue
+        tag = urllib.request.unquote(m[1])
+        found.append({"version": tag.lstrip("v"), "notes": notes_text(entry.findtext("a:content", "", ns)),
+                      "page": link.get("href", ""), "source": source_asset_url(tag),  # (else the archive: see start_install)
+                      "setup": f"https://github.com/{REPOSITORY}/releases/download/{tag}/FAST-HIPPOS-Setup-{tag.lstrip('v')}.exe",
+                      "date": (entry.findtext("a:updated", "", ns) or "")[:10]})
+    for info in sorted(found, key=lambda i: version_key(i["version"]), reverse=True)[:5]:
+        if _exists(info["setup"], timeout):
+            return info
+    return None
 
 
 # ---- the installation
@@ -131,7 +211,17 @@ def start_install(info: dict, port: int, progress) -> None:
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     archive = work / "source.zip"
-    _download(info["source"], archive, progress)
+    # the sources attached to the release; else (older releases, which the feed cannot tell) GitHub's archive of the tag
+    urls = [info["source"]]
+    if info.get("version") and source_url(f"v{info['version']}") not in urls:
+        urls.append(source_url(f"v{info['version']}"))
+    for k, url in enumerate(urls):
+        try:
+            _download(url, archive, progress)
+            break
+        except urllib.error.HTTPError:
+            if k == len(urls) - 1:
+                raise
     with zipfile.ZipFile(archive) as z:
         z.extractall(work / "source")
     script = next((work / "source").glob("*/installer/install.py"), None)

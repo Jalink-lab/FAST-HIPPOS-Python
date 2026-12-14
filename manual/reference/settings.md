@@ -74,16 +74,9 @@ Every setting of the FAST-HIPPOS window, in the order of the window: first the s
 
 <h3 class="fh-group">Advanced: Cellpose</h3>
 <table class="fh-settings"><thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead><tbody>
-<tr data-search="use gpu segmentation.use_gpu run cellpose on the graphics card, which is much faster. switch it off only when the gpu causes problems."><td><b>Use GPU</b><br><code class="fh-key">segmentation.use_gpu</code></td><td>Run Cellpose on the graphics card, which is much faster. Switch it off only when the GPU causes problems.</td><td>on</td></tr>
 <tr data-search="cellpose version segmentation.cellpose_version force cellpose 3 or 4. empty = 4 for the cpsam model, 3 for the others."><td><b>Cellpose version</b><br><code class="fh-key">segmentation.cellpose_version</code></td><td>Force Cellpose 3 or 4. Empty = 4 for the cpsam model, 3 for the others.</td><td>empty</td></tr>
 <tr data-search="flow threshold segmentation.flow_threshold cellpose quality check of the cell shapes. lower = stricter: fewer, cleaner cells. higher = more cells, including less regular ones. cellpose&#x27;s own default is 0.4; here 1.0 (lenient)."><td><b>Flow threshold</b><br><code class="fh-key">segmentation.flow_threshold</code></td><td>Cellpose quality check of the cell shapes. Lower = stricter: fewer, cleaner cells. Higher = more cells, including less regular ones. Cellpose&#x27;s own default is 0.4; here 1.0 (lenient).</td><td>1.0</td></tr>
 <tr data-search="cell probability threshold segmentation.cellprob_threshold how certain cellpose must be that a pixel belongs to a cell. lower (e.g. -2) = larger cells and more dim cells; higher = smaller cells and fewer dim ones. default 0."><td><b>Cell probability threshold</b><br><code class="fh-key">segmentation.cellprob_threshold</code></td><td>How certain Cellpose must be that a pixel belongs to a cell. Lower (e.g. -2) = larger cells and more dim cells; higher = smaller cells and fewer dim ones. Default 0.</td><td>0.0</td></tr>
-</tbody></table>
-
-<h3 class="fh-group">Advanced: Cellpose environments</h3>
-<table class="fh-settings"><thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead><tbody>
-<tr data-search="cellpose 3 environment (python.exe) segmentation.cellpose3_python python of a separate environment with cellpose 3, used when cellpose 3 is not installed alongside fast-hippos. the status line shows whether it works."><td><b>Cellpose 3 environment (python.exe)</b><br><code class="fh-key">segmentation.cellpose3_python</code></td><td>Python of a separate environment with Cellpose 3, used when Cellpose 3 is not installed alongside FAST-HIPPOS. The status line shows whether it works.</td><td>empty</td></tr>
-<tr data-search="cellpose 4 environment (python.exe) segmentation.cellpose4_python python of a separate environment with cellpose 4, used when cellpose 4 is not installed alongside fast-hippos. the status line shows whether it works."><td><b>Cellpose 4 environment (python.exe)</b><br><code class="fh-key">segmentation.cellpose4_python</code></td><td>Python of a separate environment with Cellpose 4, used when Cellpose 4 is not installed alongside FAST-HIPPOS. The status line shows whether it works.</td><td>empty</td></tr>
 </tbody></table>
 
 <h3 class="fh-group">Advanced: Image used for segmentation</h3>

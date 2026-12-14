@@ -66,7 +66,7 @@ function drawGates(ctx) {
 function gateState() {  // the Gate button: only for two per-cell metrics
   const ok = gateMetric(S.sx) && gateMetric(S.sy);
   $("sgate").disabled = !ok && !GATE_DRAW;
-  $("sgate").title = ok ? "Draw a gate: a region of this plot that becomes a hit criterion (cells inside it pass). Works for any image when the screening is applied."
+  $("sgate").title = ok ? "Draw a gate: a region of this plot that becomes a hit criterion (cells inside it pass)"
     : `A gate needs two values that criteria can use on the axes (not a value at a frame, nor a position): ${CRIT_KEYS.map(nameOf).join(", ")}`;
   $("sgate").classList.toggle("drawing", GATE_DRAW); $("sgate").textContent = GATE_DRAW ? "Cancel gate" : "✎ Gate";
   $("gatehint").textContent = GATE_DRAW ? `drag a ${S.tool === "lasso" ? "lasso" : "box"} around the cells (L: box/lasso, Esc: cancel)` : "";

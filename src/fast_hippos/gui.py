@@ -34,7 +34,7 @@ from importlib import resources
 from pathlib import Path
 from typing import get_args, get_origin, get_type_hints
 
-from . import __version__, cellpose_envs, updates
+from . import __version__, cellpose_envs, program, updates
 from .config import (
     CELL_MEASURES,
     METRICS,
@@ -52,7 +52,11 @@ STATE_DIR = Path.home() / ".fast_hippos"
 LAST_SETTINGS = STATE_DIR / "last_settings.toml"
 INSTANCE = STATE_DIR / "gui_instance.json"  # port of a running GUI, so that a second start reuses it
 PREFS = STATE_DIR / "gui_prefs.json"  # interface preferences (light / dark); not in the browser: the port changes
-IDLE_TIMEOUT = 15 * 60  # s without any request from a browser (and no run) after which the GUI stops
+# The program stops this long after the last page said goodbye on closing (a reload comes back in time), and this
+# long after the last word of any page when none said goodbye (a crashed browser). Not shorter: a browser freezes a
+# window that is long in the background, and then it asks nothing either. Never while an analysis runs.
+CLOSED_STOP = float(os.environ.get("FAST_HIPPOS_CLOSED_STOP") or 60)
+UNUSED_STOP = float(os.environ.get("FAST_HIPPOS_UNUSED_STOP") or 12 * 3600)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -133,11 +137,11 @@ FIELDS: dict[str, dict] = {
     "segmentation.labelmap": {"label": "Label image", "widget": "file",
         "show": {"segmentation.method": ["labelmap"]}},
     "segmentation.min_cell_size": {"label": "Minimum cell size (px)"},
-    "segmentation.use_gpu": {"label": "Use GPU", "show": CELLPOSE},
-    "segmentation.cellpose3_python": {"label": "Cellpose 3 environment (python.exe)", "widget": "python", "show": CELLPOSE,
-        "help": "Only needed when Cellpose 3 is not installed in this environment"},
-    "segmentation.cellpose4_python": {"label": "Cellpose 4 environment (python.exe)", "widget": "python", "show": CELLPOSE,
-        "help": "Only needed when Cellpose 4 is not installed in this environment"},
+    "segmentation.use_gpu": {"label": "Use the graphics card (GPU) for Cellpose"},
+    "segmentation.cellpose3_python": {"label": "Cellpose 3 environment (python.exe)", "widget": "python",
+        "help": "Empty: the one installed with FAST-HIPPOS"},
+    "segmentation.cellpose4_python": {"label": "Cellpose 4 environment (python.exe)", "widget": "python",
+        "help": "Empty: the one installed with FAST-HIPPOS"},
     "segmentation.cellpose_version": {"label": "Cellpose version", "show": CELLPOSE,
         "help": "Empty = 4 for cpsam, else 3"},
     "segmentation.flow_threshold": {"label": "Flow threshold", "show": CELLPOSE},
@@ -455,6 +459,9 @@ FD = {"input.modality": ["fd_flim"]}
 # Every setting appears exactly once (checked by the tests).
 # "|" in a group starts a new row, so that only related settings are next to each other
 # set per sample by the rows of the Images table (each image a sample), not as fields of their own
+# settings of this computer, not of an analysis: on the Preferences page, kept when settings are loaded or reset,
+# and not written into a saved settings file (the window remembers them; a run records them in settings_used.json)
+PREFERENCES = ["segmentation.cellpose3_python", "segmentation.cellpose4_python", "segmentation.use_gpu"]
 PER_SAMPLE = ["input.output", "input.sample_label", "input.readout_files"]  # (readout_files: from the image list)
 LAYOUT = [
     {"title": "Images", "basic": ["input.experiment", "input.files", "input.readouts", "input.modality", "input.tau1", "input.tau2",
@@ -471,9 +478,8 @@ LAYOUT = [
     {"title": "Cell segmentation", "basic": ["segmentation.method", "segmentation.cellpose_model", "segmentation.diameter",
                                              "segmentation.labelmap", "segmentation.min_cell_size"],
      "advanced": [
-         ("Cellpose", ["segmentation.use_gpu", "segmentation.cellpose_version", "|", "segmentation.flow_threshold",
+         ("Cellpose", ["segmentation.cellpose_version", "|", "segmentation.flow_threshold",
                        "segmentation.cellprob_threshold"], CELLPOSE),
-         ("Cellpose environments", ["segmentation.cellpose3_python", "segmentation.cellpose4_python"], CELLPOSE),
          ("Image used for segmentation", ["segmentation.channel", "segmentation.gamma", "|", "segmentation.start_frame",
                                           "segmentation.end_frame"]),
          ("Cell filters", ["segmentation.max_circularity", "segmentation.min_cell_intensity"]),
@@ -637,7 +643,7 @@ def schema() -> dict:
                "advanced": [{"title": a[0], "keys": a[1], "show": a[2] if len(a) > 2 else None,
                              "column": len(a) > 3 and a[3] == "column"} for a in c["advanced"]]}
               for c in LAYOUT]
-    return {"version": __version__, "sections": sections, "layout": layout, "metrics": METRICS, "measures": CELL_MEASURES, "names": page_names(),
+    return {"version": __version__, "sections": sections, "layout": layout, "preferences": PREFERENCES, "metrics": METRICS, "measures": CELL_MEASURES, "names": page_names(),
             "reasons": REASONS}
 
 
@@ -927,6 +933,7 @@ FILETYPES = {
     "positions": [["Stage positions: .lif file or text file", "*.lif *.txt *.tsv *.csv"], ["All files", "*.*"]],
     "python": [["Python", "python.exe python"], ["All files", "*.*"]],
     "toml": [["Settings", "*.toml"], ["All files", "*.*"]],
+    "txt": [["Text", "*.txt"], ["All files", "*.*"]],
 }
 
 
@@ -1131,12 +1138,15 @@ def load_prefs() -> dict:
 
 
 def save_prefs(changes: dict) -> dict:
-    """Store the known interface preferences: theme ("", "light", "dark"), folded sections (titles), recent experiments."""
+    """Store the known interface preferences: theme ("", "light", "dark"), folded sections (titles), recent experiments,
+    a window of its own (bool)."""
     ok = {}
     if changes.get("theme") in ("", "light", "dark"):
         ok["theme"] = changes["theme"]
     if isinstance(changes.get("folded"), list):
         ok["folded"] = [str(t)[:100] for t in changes["folded"] if isinstance(t, str)][:50]
+    if isinstance(changes.get("window"), bool):  # a browser window of its own (else a tab), from the next start
+        ok["window"] = changes["window"]
     if isinstance(changes.get("recent_experiments"), list):
         ok["recent_experiments"] = [str(p)[:1000] for p in changes["recent_experiments"] if isinstance(p, str)][:12]
     prefs = load_prefs() | ok
@@ -1199,6 +1209,8 @@ window.FH_GUI = { token: "__TOKEN__", output: "__OUTPUT__", run: __RUN__ };
     setTimeout(watch, 2500);
   }
   setTimeout(watch, 2500);
+  // closing this page: the program stops a minute after its last page is gone (a reload comes back in time)
+  addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?token=" + encodeURIComponent(window.FH_GUI.token)));
 })();
 </script></head>"""
 
@@ -1258,7 +1270,7 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
         "experiment_images": lambda q: (save_image_list(q["path"], q["images"]), {"ok": True})[1],
         "experiment_label": lambda q: (set_image_label(job, q["path"], q["name"], q.get("label") or ""), {"ok": True})[1],
         "load": lambda q: {"settings": load_toml(Path(q["path"]))},
-        "save": lambda q: (Path(q["path"]).write_text(to_toml(q["settings"]), encoding="utf-8"), {"ok": True})[1],
+        "save": lambda q: (Path(q["path"]).write_text(to_toml(without_preferences(q["settings"])), encoding="utf-8"), {"ok": True})[1],
         "validate": lambda q: (settings_from_plain(q["settings"]), {"ok": True})[1],
         "check": lambda q: {"problems": _check(q["settings"], bool(q.get("samples")), q.get("only"))},
         "run": lambda q: {"run_id": start_reapply_experiment(job, q["settings"]) if q.get("experiment")
@@ -1277,6 +1289,10 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
         "open": lambda q: (open_path(q["path"]), {"ok": True})[1],
         "quit": lambda q: (quit_server(), {"ok": True})[1],
         "prefs": lambda q: save_prefs(q),
+        "alive": lambda q: {"ok": True},  # (every request counts: the page says it every minute)
+        "program": lambda q: program_info(),
+        "report": lambda q: {"text": report_text(q.get("settings"))},
+        "report_save": lambda q: (Path(q["path"]).write_text(report_text(q.get("settings")), encoding="utf-8"), {"ok": True})[1],
         # updates (updates.py): the daily check runs when the page asks and one is due; the button checks at any time
         "update": lambda q: updater.check_if_due(),
         "update_check": lambda q: updater.check(),
@@ -1303,8 +1319,17 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
             self.end_headers()
             self.wfile.write(body)
 
+        def _local(self) -> bool:  # (DNS rebinding: another site's name that points at 127.0.0.1)
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+            if host in ("127.0.0.1", "localhost"):
+                return True
+            self._send(403, b'{"error": "forbidden"}')
+            return False
+
         def do_GET(self):
-            ctx["last"] = time.monotonic()
+            if not self._local():
+                return
+            ctx["last"], ctx["seq"] = time.monotonic(), ctx.get("seq", 0) + 1  # (seq: the clock can tick too slowly)
             if self.path == "/ping":  # lets a second start find this instance
                 self._send(200, b'"fast-hippos"')
                 return
@@ -1312,7 +1337,7 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
                 self._send(200, _page(token), "text/html; charset=utf-8", cookie=True)
                 return
             cookies = dict(c.strip().split("=", 1) for c in (self.headers.get("Cookie") or "").split(";") if "=" in c)
-            allowed = cookies.get("fh_token") == token
+            allowed = secrets.compare_digest(cookies.get("fh_token", ""), token)
             p = _served(job, self.path) if allowed and self.path.startswith("/files/") else None
             if p is None:
                 self._send(404, b"{}")
@@ -1330,9 +1355,17 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
             self._send(200, body, ctype)
 
         def do_POST(self):
-            ctx["last"] = time.monotonic()
-            name = self.path.strip("/").removeprefix("api/")
-            if self.headers.get("X-FH-Token") != token or name not in api:
+            if not self._local():
+                return
+            ctx["last"], ctx["seq"] = time.monotonic(), ctx.get("seq", 0) + 1
+            path, _, query = self.path.partition("?")
+            if path == "/api/bye":  # a page closes (sendBeacon cannot send headers: the token is in the URL)
+                if secrets.compare_digest(urllib.parse.parse_qs(query).get("token", [""])[0], token):
+                    ctx["bye"] = ctx["seq"]  # the number of this request: a later one (a reload) has another
+                self._send(204, b"")
+                return
+            name = path.strip("/").removeprefix("api/")
+            if not secrets.compare_digest(self.headers.get("X-FH-Token") or "", token) or name not in api:
                 self._send(403, b'{"error": "forbidden"}')
                 return
             n = int(self.headers.get("Content-Length") or 0)
@@ -1358,6 +1391,36 @@ def _open(path: str) -> None:
         subprocess.run(["xdg-open", str(p)], check=False)
 
 
+class LocalServer(ThreadingHTTPServer):
+    # Windows: SO_REUSEADDR would let a second program bind a port in use, and both would answer at random
+    allow_reuse_address = sys.platform != "win32"
+    daemon_threads = True
+
+
+def without_preferences(settings: dict) -> dict:
+    """A settings file holds the analysis, not the computer it ran on (PREFERENCES)."""
+    out = json.loads(json.dumps(settings, default=str))
+    for key in PREFERENCES:
+        section, name = key.split(".")
+        out.get(section, {}).pop(name, None)
+    return out
+
+
+def _installation() -> str:
+    where = updates.layout()
+    return f"installed in {where['target']}" if where else f"developer's copy, {Path(__file__).resolve().parent}"
+
+
+def program_info() -> dict:
+    """For the Preferences page: version, where the program and its state are."""
+    return {"version": __version__, "installation": _installation(), "home": str(STATE_DIR),
+            "python": sys.executable, "window": load_prefs().get("window", True), "browser": program.app_browser()}
+
+
+def report_text(settings: dict | None) -> str:
+    return program.problem_report(settings, STATE_DIR, CELLPOSE_CACHE, _installation())
+
+
 def _running_instance() -> str | None:
     """URL of a GUI that is already running, if any."""
     try:
@@ -1379,23 +1442,27 @@ def serve(port: int = 0, open_browser: bool = True) -> None:
     if port == 0 and (url := _running_instance() or updates.running_update()):
         _say(f"FAST-HIPPOS is already running at {url}")
         if open_browser:
-            webbrowser.open(url)
+            program.open_window(url, load_prefs().get("window", True))
         return
     token = secrets.token_urlsafe(16)
     job = Job()
     ctx: dict = {"last": time.monotonic()}
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(token, job, ctx))
+    server = LocalServer(("127.0.0.1", port), make_handler(token, job, ctx))
     ctx["server"] = server
     ctx["base"] = f"http://127.0.0.1:{server.server_address[1]}"
     url = ctx["base"] + "/"
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     INSTANCE.write_text(json.dumps({"port": server.server_address[1], "pid": os.getpid()}))
 
-    def watchdog():  # stop when no browser has talked to us for a while (e.g. all tabs closed)
+    def watchdog():  # stop when the window was closed (see CLOSED_STOP), never while an analysis runs
         while True:
-            time.sleep(30)
-            if job.state != "running" and time.monotonic() - ctx["last"] > IDLE_TIMEOUT:
-                _say("No browser activity: stopping")
+            time.sleep(min(10.0, CLOSED_STOP / 3))
+            if job.state == "running":
+                continue
+            quiet = time.monotonic() - ctx["last"]
+            closed = ctx.get("bye", -1) == ctx.get("seq")  # the last word was a goodbye: no page reloaded or talked since
+            if (closed and quiet > CLOSED_STOP) or quiet > UNUSED_STOP:
+                _say("The window was closed: stopping" if closed else "No window for a long time: stopping")
                 server.shutdown()
                 return
 
@@ -1403,7 +1470,7 @@ def serve(port: int = 0, open_browser: bool = True) -> None:
     _say(f"FAST-HIPPOS {__version__}: the interface runs in your browser at {url}")
     _say("Close it with 'Quit' in the interface" + (" or Ctrl+C here." if sys.stdout else "."))
     if open_browser:
-        webbrowser.open(url)
+        program.open_window(url, load_prefs().get("window", True))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

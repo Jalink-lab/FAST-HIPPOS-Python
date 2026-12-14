@@ -8,13 +8,13 @@
     `.fast_hippos` in your user folder: it shows what goes wrong.
 
 ??? question "The window says Cellpose is not available"
-    Under *Cell segmentation → Cellpose on this computer*, use an installation that was found, install Cellpose with
+    Under *Preferences → Cellpose on this computer*, use an installation that was found, install Cellpose with
     FAST-HIPPOS, or choose the `python.exe` of your own environment. The model decides the version: Cellpose 3 for
     `cyto3` and `nuclei`, Cellpose 4 for `cpsam`. See [Installation](../start/install.md#cellpose).
 
 ??? question "Cellpose runs on the CPU, not on the GPU"
-    The Cellpose environment needs PyTorch with CUDA support. *Use GPU* must also be on (*Cell segmentation →
-    Advanced settings*). The label under the Cellpose model shows what was found.
+    The Cellpose environment needs PyTorch with CUDA support. *Use the graphics card (GPU) for Cellpose* must also be on
+    (*Preferences*). The label under the Cellpose model shows what was found.
 
 ## The analysis
 

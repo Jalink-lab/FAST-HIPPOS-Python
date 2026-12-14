@@ -42,7 +42,8 @@ Give each readout a name, and untick one to leave it out. Fitted TIFFs can be tw
 - **Timing.** Each readout has its own stimulation and calibration, detected in its own trace. To set a frame by hand,
   fill it in for that readout; empty means *as under Stimulation and calibration*. In the dashboard of a readout, *Apply as
   own settings* keeps a timing for that readout of that one image.
-- **Dashboards.** *Readout* in the top bar of a dashboard switches to the other readout, at the same frame. The cell panel
+- **Dashboards.** *Readout* in the top bar of a dashboard, or **⇄** with the name of the other readout (++r++), switches
+  to the other readout, with the same frame, zoom and selection. The cell panel
   shows the trace of the other readout as a dashed line on its own scale, and the scatter plot can use its values
   (`Calcium.peak_response`, or *Calcium @ frame*).
 - **Hits.** Hit criteria belong to the first readout and can use the metrics of the other one, for instance

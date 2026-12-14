@@ -38,7 +38,7 @@ text files:
 |---|---|
 | `example_screen_1.tif` … `example_screen_3.tif` | three fields of a pooled screen, 1000 × 700 pixels, 30 frames of 62 s |
 | `stage_positions.txt` | the stage position of each image (normally this is stored in the images themselves) |
-| `example_settings.toml` | all settings of this walk-through: *Open settings…* in the window loads them at once |
+| `example_settings.toml` | all settings of this walk-through: *Open…* next to *Analysis settings* in the window loads them at once |
 
 Each image has three channels: the two amplitude images of a two-component lifetime fit (lifetimes 0.6 and 3.4 ns,
 as exported from LAS X), and the PA-JF646 marker of the knock-out cells. Isoproterenol was added in frame 5: the
