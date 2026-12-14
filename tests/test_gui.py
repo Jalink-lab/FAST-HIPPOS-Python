@@ -350,13 +350,14 @@ def test_the_program_stops_after_its_window_closed(tmp_path):
 
     env = {**os.environ, "USERPROFILE": str(tmp_path), "HOME": str(tmp_path), "FAST_HIPPOS_CLOSED_STOP": "1.5"}
     proc = subprocess.Popen([sys.executable, "-c", "from fast_hippos import gui; gui.serve(0, open_browser=False)"], env=env,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     try:
         instance = tmp_path / ".fast_hippos" / "gui_instance.json"
-        for _ in range(100):
-            if instance.exists():
-                break
-            time.sleep(0.1)
+        end = time.monotonic() + 60  # the first start on a fresh test machine can take long (macOS: >10 s)
+        while not instance.exists() and time.monotonic() < end:
+            assert proc.poll() is None, proc.stderr.read()
+            time.sleep(0.2)
+        time.sleep(0.2)  # (the file is written in one go, but give it a moment)
         url = f"http://127.0.0.1:{json.loads(instance.read_text())['port']}"
         token = re.search(r'const TOKEN = "([^"]+)"', urllib.request.urlopen(url + "/").read().decode())[1]
         time.sleep(2.5)
