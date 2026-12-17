@@ -137,6 +137,16 @@ def test_dashboard_payload_reproduces_python_hits(js, tmp_path):
     assert 0 < sum(out["hit"]) < len(out["hit"])
 
 
+def test_a_hit_is_valid_in_every_readout(js):
+    """With several FLIM readouts the table also has the values of the others, with their own gates in '<readout>.valid'."""
+    cols = {"baseline": [1.0] * 4, "baseline_offset_from_population": [0.0, 0.0, 0.0, 9.0], "calibration_response": [1.0] * 4,
+            "Calcium.valid": [1, 0, True, 1], "Calcium.peak_response": [0.5, 0.5, 0.1, 0.5]}
+    p = {"baseline_calibration_diff": None, "max_baseline_deviation": 0.2, "logic": "AND",
+         "criteria": [{"metric": "Calcium.peak_response", "op": ">", "value": 0.2}]}
+    out = json.loads(js.eval(f"plain(FHScreen.hits({json.dumps(cols)}, 4, {json.dumps(p)}, true))"))
+    assert (out["valid"], out["all"], out["hit"]) == ([1, 1, 1, 0], [1, 0, 1, 0], [1, 0, 0, 0])
+
+
 def test_route_matches_python(js):
     """The dashboard's 'Compute route' gives the same route as the .rgn files of a run."""
     import logging

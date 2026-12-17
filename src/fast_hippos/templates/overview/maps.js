@@ -10,12 +10,12 @@ function extentOf(im) {
   const pad = Math.max(x1 - x0, y1 - y0, 1e-5) * 0.04; return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
 }
 function drawMaps() {
-  const box = $("maps"), ks = selected().filter(k => IM[k].hits.length || IM[k].n_tiles);
+  const box = $("maps"), ks = onePerImage(selected()).filter(k => IM[k].hits.length || IM[k].n_tiles);
   if (!hasPositions) { $("mapsPanel").style.display = "none"; return; }
   $("mapsPanel").style.display = "";
   if (!ks.length) { box.innerHTML = `<div class="mapsmsg">${selected().length ? "The selected images have no hits" : "Select images in the table"}</div>`; return; }
   box.innerHTML = ks.map(k => { const im = IM[k];
-    return `<div class="mapcard" data-k="${k}"><div class="mh"><span class="sw" style="background:${imgColor(k)}"></span><span class="n" title="${esc(im.name)}">${esc(im.name)}</span><span class="muted">${im.screened === false ? "not screened" : `${im.n_hits} hit${im.n_hits === 1 ? "" : "s"}`}</span>` +
+    return `<div class="mapcard" data-k="${k}"><div class="mh"><span class="sw" style="background:${imgColor(k)}"></span><span class="n" title="${esc(im.of)}">${esc(im.of)}</span><span class="muted">${im.screened === false ? "not screened" : `${im.n_hits} hit${im.n_hits === 1 ? "" : "s"}`}</span>` +
       (im.href ? `<a href="${esc(encPath(im.href))}" target="_blank" title="Open the dashboard of this image">↗</a>` : "") + "</div>" +
       (im.has_positions ? `<canvas data-k="${k}"></canvas>` : `<div class="empty">No stage positions for this image: its hits cannot be visited</div>`) + "</div>"; }).join("");
   const ext = new Map(ks.map(k => [k, extentOf(IM[k])]));
@@ -68,7 +68,7 @@ function initMaps() {
     const p = mapPick(e); const card = e.target.closest(".mapcard"); setHover(card ? +card.dataset.k : -1);
     if (!p || !p.hit) { showTip(null); return; }
     const h = p.hit, im = IM[p.k];
-    showTip(`<b>${esc(im.name)} · cell ${h.cell}</b><br>rank ${h.rank ?? "–"} in the run` + (h.chunk ? ` · .rgn file ${h.chunk}, stop ${h.visit}` : "") +
+    showTip(`<b>${esc(im.of)} · cell ${h.cell}</b><br>rank ${h.rank ?? "–"} in the run` + (h.chunk ? ` · .rgn file ${h.chunk}, stop ${h.visit}` : "") +
       `<br>x ${fmt(h.x * 1e3, 3)} mm · y ${fmt(h.y * 1e3, 3)} mm${im.href ? '<br><span class="muted">click to open in the dashboard</span>' : ""}`, e);
   });
   box.addEventListener("mouseleave", () => { showTip(null); setHover(-1); });
@@ -80,14 +80,14 @@ function initMaps() {
 const HIT_SORT = { col: "rank", dir: 1 };
 function hitRows() {
   const rows = [];
-  for (const k of selected()) { const im = IM[k]; for (const h of im.hits) { const i = im.rowOfCell.get(h.cell); rows.push({ k, im, h, i }); } }
-  const v = (r) => (HIT_SORT.col === "image" ? r.im.name : HIT_SORT.col === "sample" ? r.im.sample : HIT_SORT.col in r.h ? r.h[HIT_SORT.col] : r.i !== undefined && r.im.C[HIT_SORT.col] ? r.im.C[HIT_SORT.col][r.i] : NaN);
+  for (const k of onePerImage(selected())) { const im = IM[k]; for (const h of im.hits) { const i = im.rowOfCell.get(h.cell); rows.push({ k, im, h, i }); } }
+  const v = (r) => (HIT_SORT.col === "image" ? r.im.of : HIT_SORT.col === "sample" ? r.im.sample : HIT_SORT.col in r.h ? r.h[HIT_SORT.col] : r.i !== undefined && column(r.im, HIT_SORT.col) ? column(r.im, HIT_SORT.col)[r.i] : NaN);
   return rows.sort((a, b) => { const va = v(a), vb = v(b), na = va === null || Number.isNaN(va), nb = vb === null || Number.isNaN(vb);
     if (na || nb) return na - nb; return (va < vb ? -1 : va > vb ? 1 : 0) * HIT_SORT.dir; });
 }
 function drawHits() {
   if (!SCREEN) { $("hitsPanel").style.display = "none"; return; }
-  const rows = hitRows(), metrics = [...new Set(D.criteria.map(c => c.metric).filter(m => METRIC_KEYS.includes(m)))];
+  const rows = hitRows(), metrics = [...new Set(D.criteria.map(c => c.metric).filter(m => METRIC_KEYS.includes(m.slice(m.lastIndexOf(".") + 1))))];
   $("hitsinfo").textContent = `${rows.length} hit${rows.length === 1 ? "" : "s"} in the selected images`;
   $("hitsToggle").textContent = S.hitsOpen ? "▾" : "▸"; $("hitstbl").classList.toggle("closed", !S.hitsOpen);
   if (!S.hitsOpen) return;
@@ -96,8 +96,8 @@ function drawHits() {
     ["visit", "Stop", "Place in the visiting order of that .rgn file"], ["cell", "Cell", "Cell number in its image"], ["x", "x (mm)", "Stage x"], ["y", "y (mm)", "Stage y"],
     ...metrics.map(m => [m, nameOf(m), metricTip(m)])];
   const head = "<tr>" + cols.map(([k, l, t]) => `<th class="${k === "image" || k === "sample" ? "l" : ""}" data-k="${k}" title="${esc(t)}">${esc(l)}${HIT_SORT.col === k ? (HIT_SORT.dir > 0 ? " ▴" : " ▾") : ""}</th>`).join("") + "</tr>";
-  const body = rows.slice(0, 5000).map(r => `<tr data-k="${r.k}" data-c="${r.h.cell}">${EXP ? `<td class="l">${esc(r.im.sample)}</td>` : ""}<td class="l"><span class="sw" style="background:${imgColor(r.k)}"></span> ${esc(r.im.name)}</td><td>${r.h.rank ?? "–"}</td><td>${r.h.chunk ?? "–"}</td><td>${r.h.visit ?? "–"}</td><td>${r.h.cell}</td>` +
-    `<td>${r.h.x === null ? "–" : fmt(r.h.x * 1e3, 3)}</td><td>${r.h.y === null ? "–" : fmt(r.h.y * 1e3, 3)}</td>` + metrics.map(m => `<td>${r.i !== undefined && r.im.C[m] ? fmt(r.im.C[m][r.i]) : "–"}</td>`).join("") + "</tr>").join("");
+  const body = rows.slice(0, 5000).map(r => `<tr data-k="${r.k}" data-c="${r.h.cell}">${EXP ? `<td class="l">${esc(r.im.sample)}</td>` : ""}<td class="l"><span class="sw" style="background:${imgColor(r.k)}"></span> ${esc(r.im.of)}</td><td>${r.h.rank ?? "–"}</td><td>${r.h.chunk ?? "–"}</td><td>${r.h.visit ?? "–"}</td><td>${r.h.cell}</td>` +
+    `<td>${r.h.x === null ? "–" : fmt(r.h.x * 1e3, 3)}</td><td>${r.h.y === null ? "–" : fmt(r.h.y * 1e3, 3)}</td>` + metrics.map(m => `<td>${r.i !== undefined && column(r.im, m) ? fmt(column(r.im, m)[r.i]) : "–"}</td>`).join("") + "</tr>").join("");
   $("hitstbl").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 function initHits() {

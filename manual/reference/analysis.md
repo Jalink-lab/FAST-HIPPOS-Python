@@ -18,6 +18,9 @@ The cells are found once, in a projection over time of the intensity, optionally
 of a separate channel. The result is a label image: every cell a number. Cells can then be removed by size,
 circularity and intensity. The cells do not move with time: the same outlines are used in every frame.
 
+With several FLIM readouts, the projections of their photons are added, each scaled to its own 99.5th percentile, so that a
+dim readout counts as much as a bright one.
+
 ## 3. Traces
 
 For every cell and every frame, FAST-HIPPOS computes one value from all pixels in the cell:
@@ -40,6 +43,10 @@ looked for. A peak counts when it stands out from the noise of
 the trace by the *detection threshold* (5 × the noise σ by default; lower is more sensitive). The noise is estimated
 robustly, so that a large calibration step does not hide a smaller stimulation.
 
+Several FLIM readouts of an image share the frames. The steps are found in the trace of each readout and expressed in
+the noise of that trace; steps of different readouts within 3 frames of each other are taken as the same
+event, at the frame of the readout in which it stands out most.
+
 The frames then divide every trace into the **baseline** (before the stimulation), the **response** (between the
 stimulation and the calibration) and the **calibration**, leaving out a *margin* of one frame before each transition.
 
@@ -55,6 +62,9 @@ and its calibration response. See [Cell values](metrics.md).
    *valid* cells.
 2. **Classification** (optional) splits the cells on the intensity of the additional channel (on a log scale), by
    Otsu's method or a threshold you set.
+   With several FLIM readouts, a valid cell passes the gates of every readout. The calibration gate is skipped for a
+   readout whose median calibration response is below the gate, when that of another readout is not: the calibration is then
+   not one for that sensor.
 3. **Hit criteria**: a valid cell is a hit when it passes all AND criteria, and at least one of the OR criteria (if
    there are any). Alternatively the hits are picked by hand.
 

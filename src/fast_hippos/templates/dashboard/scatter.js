@@ -2,7 +2,7 @@
 const SP = new Plot([$("scb"), $("scs"), $("sch")], { l: 56, r: 12, t: 10, b: 32 });
 // not useful as an axis; class_additional is shown as an outline instead
 const SKIP = ["image", "cell", "tile", "hit", "valid", "response_rank", "bbox_x0", "bbox_y0", "bbox_x1", "bbox_y1", "class_additional"];
-const NUMERIC = Object.keys(C).filter(k => !SKIP.includes(k) && C[k].some(v => typeof v === "number"));
+const NUMERIC = Object.keys(C).filter(k => !SKIP.includes(k) && !k.endsWith(".valid") && C[k].some(v => typeof v === "number"));
 const VALUE_LABEL = D.is_lifetime ? "lifetime @ frame" : "value @ frame";
 function scatterValues(key) {
   const o = new Float64Array(N);

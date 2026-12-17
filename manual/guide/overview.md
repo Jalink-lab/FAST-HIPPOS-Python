@@ -52,6 +52,16 @@ These are warnings only: nothing is left out because of them.
 **Selecting.** The panels below show the *selected* images, each in its own colour. Click a row to select only that
 image, ++ctrl++ + click to add or remove one, ++shift++ + click for a range; *all* and *none* at the top right.
 
+### Several FLIM readouts { #several-flim-readouts }
+
+An image with several [FLIM readouts](formats.md#flim-readouts) has a row for each of them, with the name of the readout in
+the *Readout* column. The rows of an image have the same number, cells and hits; the valid cells, the baseline,
+the responses and the curves are those of the readout. *Hit %* counts the cells that are valid in every readout.
+
+*Readout* in the top bar shows one readout, or *all* of them next to each other. The same images stay selected. What
+belongs to the image counts once: the totals in the top bar, the maps and the list of the hits, and the exports of the
+hits. The other exports have a column with the readout.
+
 ## Response over time
 
 <figure markdown>

@@ -24,9 +24,9 @@ overview of the experiment, ◐ switches between light and dark.
 
 An image with two [FLIM readouts](formats.md#flim-readouts) has *Readout* in the top bar, and a button with the name
 of the other readout, e.g. **⇄ Calcium** (++r++): it switches to the dashboard of that readout with the same frame,
-zoom and selected cells. A second channel in the image stays: what was the second channel (the other readout) is then
+zoom and selected cells, and with the changes in the [Screening pane](choosing-hits.md) that you did not apply yet. A second channel in the image stays: what was the second channel (the other readout) is then
 the first, each with its own colours, range and brightness, so that the image shows the same. The names are those of
-the FLIM readouts table in the window.
+the FLIM readouts table in the window. Both dashboards show the same cells and hits.
 
 The time-lapse is played with the **T** slider under the image (see [Image](#image)).
 
@@ -88,7 +88,7 @@ any outlines.
       *Range 2* the lifetime range of the other readout, and *Brightness 2* its brightness.
     - In a single colour, a lifetime goes from black (the minimum) to the full colour (the maximum), times the
       intensity, as with the other lookup tables.
-    - The lifetime of the other readout is there for images analyzed or re-applied with this version of FAST-HIPPOS.
+    - The lifetime of the other readout is there for images analyzed or re-applied with version 0.1.0b8 or later.
 - *route* shows the visiting order of the hits in the `.rgn` files.
 - ⤢ (++shift+f++) shows the image full-screen.
 

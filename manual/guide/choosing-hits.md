@@ -37,7 +37,9 @@ The plot shows the average trace of all cells, with the baseline (blue), the res
 
 - **Stimulation and calibration.** Drag the *S* and *C* markers, or type the frames. Frames count from 0 and mark the
   *first* frame with the stimulus. *reset* goes back to the frames found by the analysis. *baseline only* is for
-  movies without stimulation. An empty *cal* means: no calibration (for experiments without one).
+  movies without stimulation. An empty *cal* means: no calibration (for experiments without one). The
+  [FLIM readouts](formats.md#flim-readouts) of an image share the frames; tick *only for …* to change them for the readout
+  of this dashboard only.
 - **margin**: frames left out before each transition, so that a stimulus halfway through a frame doesn't count as
   baseline.
 - **response window**: the frames whose average is the *Mean response* and *Mean during
@@ -73,6 +75,11 @@ you narrow on the histogram. When hardly any cells pass the gates, the log warns
 
 A gate can be switched off with its tick box.
 
+An image with several [FLIM readouts](formats.md#flim-readouts) has gates for each of them, and a hit passes all. They start
+as the gates set in the window, except that the calibration gate is off for a readout that does not respond to the
+calibration while another one does. The gates that you change here only count for the readout of this dashboard; *use
+the shared gates* goes back.
+
 ## Additional channel
 
 With an additional channel (for instance a marker of transfection, or of one cell line in a mixed population), the
@@ -96,7 +103,8 @@ cells, with the passing cells in pink, and *… pass* counts them. Drag the blac
 - **+ criterion** adds a criterion. Hover over a value in the list for its meaning, or see
   [Cell values](../reference/metrics.md) (which also gives the names of the columns in the files). Besides the values
   of the response, the list has the measures of the cell from the segmentation: *Mean intensity*, *Area (µm²)* and
-  *Circularity*.
+  *Circularity*. With several [FLIM readouts](formats.md#flim-readouts), the list has the values of each of them, with
+  the name of the readout: *Calcium · Peak response*.
 - **AND / OR**: click the label of a criterion to switch. **AND** criteria are all required; of the **OR** criteria at
   least one must pass. For example *AND baseline < 2.4*, *OR response < 0.5*, *OR rise time > 5* gives cells with a
   low baseline that either respond weakly or slowly. (The rise time is only meaningful for cells that respond:

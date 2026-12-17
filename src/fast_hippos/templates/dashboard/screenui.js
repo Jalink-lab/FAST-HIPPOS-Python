@@ -13,18 +13,43 @@ function gateSeed() {
 const METRIC_KEYS = Object.keys(D.screen.metrics).filter(k => k !== "additional_channel_intensity" || KA);
 // what hit criteria and gates can use: those metrics, and the measures of the cells from the segmentation
 const CRIT_KEYS = [...METRIC_KEYS, ...Object.keys(D.screen.measures || {}).filter(k => k in C)];
-const critText = (c) => FHScreen.isGate(c) ? `${c.op} the gate on ${nameOf(c.metric2)} vs ${nameOf(c.metric)}`
-  : `${nameOf(c.metric)} ${c.op === "between" ? "between" : c.op} ${c.value}` + (c.op === "between" ? ` and ${c.value2}` : "");
+// (with several readouts a criterion names the readout it is about, also the one of this page)
+const critName = (k) => nameOf(fullKey(k));
+const critText = (c) => FHScreen.isGate(c) ? `${c.op} the gate on ${critName(c.metric2)} vs ${critName(c.metric)}`
+  : `${critName(c.metric)} ${c.op === "between" ? "between" : c.op} ${c.value}` + (c.op === "between" ? ` and ${c.value2}` : "");
 const nameOpt = (k) => { const o = new Option(nameOf(k), k); o.title = tipOf(k); return o; };
+const critOpt = (k) => { const o = new Option(critName(k), k); o.title = tipOf(fullKey(k)); return o; };
 
-const screeningModified = () => JSON.stringify({ events: SCR.events, params: SCR.params, mode: SCR.mode, on: SCR.on }) !== SCR0 || (SCR.mode === "selection" && manualKey() !== MANUAL0);
+const screeningModified = () => screenState() !== SCR0 || (SCR.mode === "selection" && manualKey() !== MANUAL0);
 let setScreenOn = () => {};  // shows the screen-for-hits switch (set in initScreening)
-let eventsTouched = false;
+let eventsTouched = ARRIVED_TOUCHED;  // (changed on the page of the other readout, just before)
 SCR.version = 0;
 
 function hitSignature() { let s = ""; for (let i = 0; i < N; i++) if (HIT[i]) s += i + ","; return s; }
+// ---- several readouts: the timing and the quality gates of a readout, as the run takes them (pipeline._events_of, _measure)
+const sharedEvents = () => (SCR.ownFrames ? SCR.shared : SCR.events);
+const withShared = (e) => ({ ...e, stimulation: e.stimulation ?? sharedEvents().stimulation, calibration: e.calibration ?? sharedEvents().calibration, margin: sharedEvents().margin });
+// the gates for all readouts (Screening) as they hold for one: without the calibration gate when its typical cell does not
+// reach it while that of another readout does (the calibration is not one for this sensor; pipeline._calibration_gates)
+function sharedGates(cols, others) {
+  const g = structuredClone(D.shared.gates), gate = g.baseline_calibration_diff, reaches = (v) => FHScreen.medianOf(v) >= gate[0];
+  if (gate && !reaches(cols.calibration_response) && others.some(reaches)) g.baseline_calibration_diff = null;
+  return g;
+}
+// the values of the other readout, with the settings of this page: they decide about the hits as much as those of this one
+// (own: the values of this readout); gives the calibration responses of all other readouts
+function recomputeOther(p, own) {
+  const o = SCR.other, ev = o.ownFrames ? withShared(o.events) : sharedEvents();
+  const K2 = FHScreen.smooth(KOTHER, T, N, p.smooth_traces, FHScreen.segmentStarts(ev, p.smooth_mode, POPMED2));
+  const m = FHScreen.metrics(K2, T, N, ev, p, null), hasCal = m.windows.calibration[1] > m.windows.calibration[0];
+  const name = D.partner.name, rest = D.readouts.filter(r => !r.current && r.name !== name).map(r => C[`${r.name}.calibration_response`]);
+  if (!o.ownGates) o.gates = sharedGates(m.cols, [own.calibration_response, ...rest]);
+  for (const k of D.readout_metrics) if (k in m.cols) C[`${name}.${k}`] = m.cols[k];
+  C[`${name}.valid`] = Array.from(FHScreen.hits(m.cols, N, { ...o.gates, criteria: [] }, hasCal).valid);
+  return [m.cols.calibration_response, ...rest];
+}
 function recompute() {
-  const p = SCR.params, ev = SCR.events;
+  const p = SCR.params, ev = SCR.ownFrames ? withShared(SCR.events) : SCR.events;
   SCR.version++;
   // the image follows the smoothing (radius, mode, and the stretches it keeps apart)
   SCR.smoothStarts = FHScreen.segmentStarts(ev, p.smooth_mode, POPMED);  // (also for the image: timeNeighbour)
@@ -35,12 +60,15 @@ function recompute() {
   const m = FHScreen.metrics(KS, T, N, ev, p, KA);
   Object.assign(C, m.cols);
   const hasCal = m.windows.calibration[1] > m.windows.calibration[0];
-  const h = FHScreen.hits(C, N, p, hasCal);  // (C: also the metrics of another readout)
-  C.valid = Array.from(h.valid); SCR.pass = h.pass; SCR.hasCal = hasCal;
+  if (SEVERAL) {
+    const others = recomputeOther(p, m.cols);
+    if (!SCR.ownGates) { Object.assign(p, sharedGates(m.cols, others)); fillGates(); }
+  }
+  const h = FHScreen.hits(C, N, p, hasCal);  // (C: also the values of the other readout)
+  C.valid = Array.from(h.valid); SCR.all = h.all; SCR.pass = h.pass; SCR.hasCal = hasCal;
   if (!SCR.on) HIT = new Array(N).fill(false);  // no screening: no hits
-  else if (D.readout && !D.readout.first) HIT = D.cells.hit.map(Boolean);  // the hits of the first readout
   else if (SCR.mode === "selection") HIT = Array.from({ length: N }, (_, i) => SCR.manual.has(i));
-  else if (D.screening.random && JSON.stringify({ events: SCR.events, params: SCR.params, mode: SCR.mode, on: SCR.on }) === SCR0) HIT = D.cells.hit.map(Boolean);
+  else if (D.screening.random && screenState() === SCR0) HIT = D.cells.hit.map(Boolean);
   else HIT = Array.from(h.hit, Boolean);
   C.hit = HIT.map(Number);
   if (KA && p.classify_additional_channel && Number.isFinite(p.classification_threshold))
@@ -144,7 +172,7 @@ function initTimeline() {
     if (ev[tlDrag] === f) return;
     if (tlDrag === "stimulation" && ev.calibration !== null && f >= ev.calibration) return;
     if (tlDrag === "calibration" && ev.stimulation !== null && f <= ev.stimulation) return;
-    ev[tlDrag] = f; ev.detected = false; eventsTouched = true; fillEventInputs(); scheduleRecompute(30);
+    ev[tlDrag] = f; ev.detected = false; touchTiming(); fillEventInputs(); scheduleRecompute(30);
   });
   c.addEventListener("pointerup", () => { tlDrag = null; });
 }
@@ -157,12 +185,18 @@ function seg(el, value, onChange) {  // segmented buttons: <div class="seg"><but
   return set;
 }
 function numOrNull(el) { const v = parseFloat(el.value); return Number.isFinite(v) ? v : null; }
-function fillEventInputs() { const e = SCR.events; $("evs").value = e.stimulation ?? ""; $("evc").value = e.calibration ?? ""; $("evm").value = e.margin; $("evb").checked = e.baseline_only; }
+function touchTiming() { eventsTouched = true; if (!SCR.ownFrames) SCR.sharedTouched = true; }
+function fillEventInputs() { const e = SCR.events; $("evown").checked = SCR.ownFrames; $("evb").disabled = $("evm").disabled = SCR.ownFrames; $("evs").value = e.stimulation ?? ""; $("evc").value = e.calibration ?? ""; $("evm").value = e.margin; $("evb").checked = e.baseline_only; }
 let setWinMode = null, setAnchor = null, setSrc = null;
 function showSmoothing() {
   const v = SCR.params.smooth_traces, t = v ? `± ${v}` : "off";
   for (const [s, l] of [["sm", "smv"], ["sm2", "smv2"]]) { $(s).value = v; $(l).textContent = t; }
   for (const id of ["smm", "smm2"]) { $(id).checked = SCR.params.smooth_mode === "segments"; $(id).disabled = !(v > 0); }
+}
+function fillGates() {
+  const p = SCR.params, seed = gateSeed();
+  $("g1").checked = !!p.baseline_calibration_diff; [$("g1a").value, $("g1b").value] = p.baseline_calibration_diff || seed.g1;
+  $("g2").checked = p.max_baseline_deviation !== null && p.max_baseline_deviation !== undefined; $("g2v").value = p.max_baseline_deviation ?? seed.g2;
 }
 function fillParams() {
   const p = SCR.params;
@@ -174,11 +208,9 @@ function fillParams() {
   showSmoothing();
   $("rf").value = p.rise_time_fraction; $("rfv").textContent = `${Math.round(p.rise_time_fraction * 100)} %`;
   document.querySelectorAll(".gunit").forEach(e => { e.textContent = D.is_lifetime ? "ns" : ""; });
-  const seed = gateSeed();
-  $("g1").checked = !!p.baseline_calibration_diff; [$("g1a").value, $("g1b").value] = p.baseline_calibration_diff || seed.g1;
-  $("g2").checked = p.max_baseline_deviation !== null && p.max_baseline_deviation !== undefined; $("g2v").value = p.max_baseline_deviation ?? seed.g2;
+  fillGates();
   $("am").value = p.additional_channel_metric; $("cls").checked = p.classify_additional_channel; $("clt").value = p.classification_threshold ?? "";
-  const sb = $("sortby"); if (!sb.options.length) { sb.add(new Option("(cell order)", "")); METRIC_KEYS.forEach(k => sb.add(nameOpt(k))); }
+  const sb = $("sortby"); if (!sb.options.length) { sb.add(new Option("(cell order)", "")); METRIC_KEYS.forEach(k => sb.add(critOpt(k))); }
   sb.value = p.sort_by || ""; $("sortdir").value = p.sort_descending ? "1" : "0"; $("chunk").value = p.max_hits_per_rgn; $("optpath").checked = p.optimize_path;
   setSrc(SCR.mode);
   renderCriteria();
@@ -196,9 +228,21 @@ function initScreening() {
   setAnchor = seg($("anchor"), p.response_window_anchor, (v) => { p.response_window_anchor = v; scheduleRecompute(); });
   // hits by hand start from the hits there are (those of the criteria), not from nothing
   setSrc = seg($("hitsrc"), SCR.mode, (v) => { if (v === "selection" && SCR.mode !== "selection" && !SCR.manual.size) SCR.manual = currentHits(); SCR.mode = v; $("manmsg").textContent = ""; renderCriteria(); recompute(); });
-  const readEvents = () => { e.stimulation = numOrNull($("evs")); e.calibration = numOrNull($("evc")); e.margin = numOrNull($("evm")) ?? 1; e.baseline_only = $("evb").checked; e.detected = false; eventsTouched = true; scheduleRecompute(); };
+  const readEvents = () => { e.stimulation = numOrNull($("evs")); e.calibration = numOrNull($("evc")); e.margin = numOrNull($("evm")) ?? 1; e.baseline_only = $("evb").checked; e.detected = false; touchTiming(); scheduleRecompute(); };
   ["evs", "evc", "evm"].forEach(id => $(id).oninput = readEvents); $("evb").onchange = readEvents;
-  $("evauto").onclick = () => { Object.assign(e, structuredClone(D.screen.events)); eventsTouched = false; fillEventInputs(); recompute(); };
+  $("evauto").onclick = () => { resetTiming(); fillEventInputs(); recompute(); };
+  if (SEVERAL) {
+    $("evownL").hidden = false; document.querySelectorAll(".thisreadout").forEach(el => { el.textContent = READOUT; });
+    const start = { events: structuredClone(SCR.shared), touched: SCR.sharedTouched };  // (as this page was opened)
+    // frames of its own: from the shared ones on; without: the frames on this page are those of all readouts
+    $("evown").onchange = () => {
+      SCR.ownFrames = $("evown").checked; eventsTouched = true;
+      if (SCR.ownFrames) { SCR.shared = structuredClone(start.events); SCR.sharedTouched = start.touched; if (e.baseline_only) Object.assign(e, SCR.shared); }
+      else SCR.sharedTouched = true;
+      fillEventInputs(); recompute();
+    };
+    $("gshared").onclick = () => { SCR.ownGates = false; recompute(); };
+  }
   $("rw").oninput = () => { if (p.response_window > 0) { p.response_window = Math.max(1, numOrNull($("rw")) ?? 3); scheduleRecompute(); } };
   $("rm").oninput = () => { p.response_window_margin = Math.max(0, numOrNull($("rm")) ?? 0); scheduleRecompute(); };
   // time smoothing: one setting, two sliders (under the traces, and under Timing because the metrics use it)
@@ -207,20 +251,25 @@ function initScreening() {
   $("rf").oninput = () => { p.rise_time_fraction = +$("rf").value; $("rfv").textContent = `${Math.round(p.rise_time_fraction * 100)} %`; scheduleRecompute(); };
   const readGates = () => {
     const seed = gateSeed();
+    SCR.ownGates = SEVERAL; readClasses();  // (a gate set here is one of this readout)
     p.baseline_calibration_diff = $("g1").checked ? [numOrNull($("g1a")) ?? seed.g1[0], numOrNull($("g1b")) ?? seed.g1[1]] : null;
     p.max_baseline_deviation = $("g2").checked ? Math.abs(numOrNull($("g2v")) ?? seed.g2) : null;
+    scheduleRecompute();
+  };
+  const readClasses = () => {
     p.additional_channel_metric = $("am").value; p.classify_additional_channel = $("cls").checked; p.classification_threshold = numOrNull($("clt"));
     scheduleRecompute();
   };
-  ["g1a", "g1b", "g2v", "clt"].forEach(id => $(id).oninput = readGates); ["g1", "g2", "am", "cls"].forEach(id => $(id).onchange = readGates);
-  $("clotsu").onclick = () => { const t = FHScreen.otsuLog10(C.additional_channel_intensity); if (Number.isFinite(t)) { $("clt").value = +t.toPrecision(4); $("cls").checked = true; readGates(); } };
+  ["g1a", "g1b", "g2v"].forEach(id => $(id).oninput = readGates); ["g1", "g2"].forEach(id => $(id).onchange = readGates);
+  $("clt").oninput = readClasses; ["am", "cls"].forEach(id => $(id).onchange = readClasses);
+  $("clotsu").onclick = () => { const t = FHScreen.otsuLog10(C.additional_channel_intensity); if (Number.isFinite(t)) { $("clt").value = +t.toPrecision(4); $("cls").checked = true; readClasses(); } };
   if (!KA) $("gate3").style.display = "none";
   sliders.push(new HistSlider($("g1h"), { values: () => C.calibration_response, mode: () => "between", get: () => p.baseline_calibration_diff || [+$("g1a").value, +$("g1b").value],
     set: (a, b) => { $("g1a").value = a; $("g1b").value = b; $("g1").checked = true; readGates(); }, passColor: () => css("--ok") }));
   sliders.push(new HistSlider($("g2h"), { values: () => C.baseline_offset_from_population, mode: () => "abs", get: () => [p.max_baseline_deviation ?? +$("g2v").value],
     set: (a) => { $("g2v").value = a; $("g2").checked = true; readGates(); }, passColor: () => css("--ok") }));
   if (KA) sliders.push(new HistSlider($("clh"), { values: () => C.additional_channel_intensity, mode: () => "gt", get log() { return S.cllog; }, get: () => [p.classification_threshold ?? NaN],
-    set: (a) => { $("clt").value = +a.toPrecision(4); $("cls").checked = true; readGates(); }, passColor: () => css("--accent") }));
+    set: (a) => { $("clt").value = +a.toPrecision(4); $("cls").checked = true; readClasses(); }, passColor: () => css("--accent") }));
   $("cllog").checked = S.cllog; $("cllog").onchange = () => { S.cllog = $("cllog").checked; updateScreenUI(); };
   $("addcrit").onclick = () => {
     const metric = METRIC_KEYS.includes("peak_response") ? "peak_response" : METRIC_KEYS[0], s = finiteSorted(metric);
@@ -240,7 +289,7 @@ function initScreening() {
   $("addsel").onclick = () => byHand(() => S.sel.forEach(i => SCR.manual.add(i)));
   $("remsel").onclick = () => byHand(() => S.sel.forEach(i => SCR.manual.delete(i)));
   $("clearmanual").onclick = () => { const n = SCR.manual.size; SCR.manual.clear(); recompute(); $("manmsg").textContent = `hits ${n} → 0`; };
-  $("scrreset").onclick = () => { const o = JSON.parse(SCR0); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); eventsTouched = false; fillParams(); recompute(); };
+  $("scrreset").onclick = () => { const o = JSON.parse(SCR0); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); resetTiming(); Object.assign(SCR, { ownGates: o.ownGates, other: o.other }); fillParams(); recompute(); };
   const readOut = () => { p.sort_by = $("sortby").value || null; p.sort_descending = $("sortdir").value === "1"; p.max_hits_per_rgn = Math.max(1, numOrNull($("chunk")) ?? 1000); p.optimize_path = $("optpath").checked;
     if (SCR.route) { SCR.route.stale = true; clearTimeout(readOut.t); readOut.t = setTimeout(() => computeRoute(false), 500); }  // a new route right away
     updateScreenUI(); invalidate("viewerHov"); };
@@ -248,13 +297,14 @@ function initScreening() {
   $("route").onclick = () => computeRoute(); $("vroute2").checked = S.showRoute;
   $("vroute2").onchange = () => { S.showRoute = $("vroute2").checked; $("vroute").checked = S.showRoute; invalidate("viewerHov"); };
   $("scrtoml").onclick = exportTOML;
-  if (window.FH_GUI) { for (const [id, scope] of (D.readout && !D.readout.first ? [["scrapplyimg", "image"]] : [["scrapply", "all"], ["scrapplyimg", "image"]])) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
-  if (D.readout && !D.readout.first) {  // the hits and criteria belong to the first readout; the timing here is this readout's own
-    for (const h of document.querySelectorAll("#scrbody .card h3")) if (/criteria/i.test(h.dataset.help || h.textContent)) h.closest(".card").hidden = true;
-    $("applymsg").textContent = `The hits come from the first readout (${D.readouts[0].name}). Here you can set the timing of ${D.readout.name}.`;
-  } $("hitstsv").onclick = exportHitsTSV; $("hitsrgn").onclick = exportHitsRGN; $("hitsrgn").disabled = !HAS_ABS || !SCR.on;
+  if (window.FH_GUI) { for (const [id, scope] of [["scrapply", "all"], ["scrapplyimg", "image"]]) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
+  $("hitstsv").onclick = exportHitsTSV; $("hitsrgn").onclick = exportHitsRGN; $("hitsrgn").disabled = !HAS_ABS || !SCR.on;
   initTimeline(); fillParams();
   new ResizeObserver(() => updateScreenUI()).observe(body);
+}
+function resetTiming() {  // the frames of the run
+  Object.assign(SCR.events, structuredClone(D.screen.events)); eventsTouched = false; SCR.sharedTouched = false;
+  if (SEVERAL) { const o = JSON.parse(SCR0); SCR.ownFrames = o.ownFrames; SCR.shared = o.shared; }
 }
 function finiteSorted(metric) { const a = []; for (const v of C[metric] || []) if (v !== null && Number.isFinite(v)) a.push(v); return a.sort((x, y) => x - y); }
 
@@ -271,7 +321,7 @@ function renderCriteria() {
       <div class="seg op"><button data-v="&lt;" title="Hit when the value is lower than the threshold">&lt;</button><button data-v="&gt;" title="Hit when the value is higher than the threshold">&gt;</button><button data-v="between" title="Hit when the value lies between the two values">↔</button></div>
       <span class="vals"><input class="v" type="number" step="any" title="Threshold, in the unit of the metric (e.g. ns); or drag in the histogram"><input class="v2" type="number" step="any" title="Upper limit of the range"></span>
       <canvas class="hs" title="Histogram of this value over all cells; drag to set the threshold"></canvas><span class="n" title="Number of cells that pass this criterion"></span><button class="x" title="Remove this criterion">✕</button>`;
-    const ms = row.querySelector(".m"); CRIT_KEYS.forEach(m => ms.add(nameOpt(m))); ms.value = c.metric; ms.title = tipOf(c.metric);
+    const ms = row.querySelector(".m"); CRIT_KEYS.forEach(m => ms.add(critOpt(m))); ms.value = c.metric; ms.title = tipOf(c.metric);
     const v1 = row.querySelector(".v"), v2 = row.querySelector(".v2");
     const showV2 = () => { v2.style.display = c.op === "between" ? "" : "none"; };
     v1.value = c.value; v2.value = c.value2 ?? ""; showV2();
@@ -291,7 +341,7 @@ function renderCriteria() {
 function gateRow(c, k) {
   const row = document.createElement("div"); row.className = "crit gate";
   row.innerHTML = `<button class="pill ${c.logic.toLowerCase()}" title="Click to switch. AND: every hit must pass this criterion. OR: a hit must pass at least one of the OR criteria">${c.logic}</button>
-    <span class="gname" title="A region drawn in the scatter plot: cells whose two values lie inside (or outside) it pass">gate: ${esc(nameOf(c.metric2))} vs ${esc(nameOf(c.metric))}</span>
+    <span class="gname" title="A region drawn in the scatter plot: cells whose two values lie inside (or outside) it pass">gate: ${esc(critName(c.metric2))} vs ${esc(critName(c.metric))}</span>
     <div class="seg op"><button data-v="inside" title="Hit when the cell lies inside the gate">inside</button><button data-v="outside" title="Hit when the cell lies outside the gate">outside</button></div>
     <span class="muted gpts">${c.polygon.length} points${c.log_x || c.log_y ? ` · drawn on log ${[c.log_x ? "x" : "", c.log_y ? "y" : ""].filter(Boolean).join(" and ")}` : ""}</span>
     <button class="small gshow" title="Show this gate in the scatter plot (sets its axes). To change it, remove it and draw a new one.">show in scatter</button>
@@ -303,7 +353,7 @@ function gateRow(c, k) {
   row._k = k; return row;
 }
 function updateScreenUI() {
-  const nh = nHits(), nv = C.valid.reduce((s, v) => s + v, 0), p = SCR.params;
+  const nh = nHits(), nv = SCR.all.reduce((s, v) => s + v, 0), p = SCR.params;
   // with an optimized route the sort order only decides which hits go into which .rgn file: with one file it changes nothing
   const sortIdle = p.optimize_path && nh <= (p.max_hits_per_rgn || Infinity), sortRow = $("sortby").closest(".row");
   sortRow.classList.toggle("idle", sortIdle);
@@ -312,7 +362,13 @@ function updateScreenUI() {
     "switch off 'optimize path' to visit the hits in this order." : "Which hits come first: they fill the .rgn files in this order";
   // funnel: cells -> pass gates -> hits
   const bar = (n, cls, label) => `<span class="fbar ${cls}" style="width:${Math.max(2, 100 * n / Math.max(1, N))}%"></span><span class="flab">${label}</span>`;
-  $("funnel").title = "All cells → valid cells (pass the quality gates) → hits (valid cells that meet the criteria)";
+  $("funnel").title = `All cells → valid cells (pass the quality gates${SEVERAL ? " of every readout" : ""}) → hits (valid cells that meet the criteria)`;
+  if (SEVERAL) {
+    const n = (k) => C[k].reduce((s, v) => s + (+v > 0 ? 1 : 0), 0);
+    $("gnote").hidden = false; $("gshared").hidden = !SCR.ownGates;
+    $("gnotetext").textContent = `These are the gates of ${READOUT} (${n("valid")} cells pass${SCR.ownGates ? "" : "; set for all readouts"}). ${D.partner.name} has its own, on its page (${n(D.partner.name + ".valid")} pass).`
+      + (!SCR.ownGates && D.shared.gates.baseline_calibration_diff && !p.baseline_calibration_diff ? ` ${READOUT} does not respond to the calibration, so the calibration gate is off for it.` : "");
+  }
   $("funnel").innerHTML = `<span class="frow">${bar(N, "f0", `${N} cells`)}</span><span class="frow">${bar(nv, "f1", `${nv} valid`)}</span><span class="frow">${bar(nh, "f2", `<b>${nh}</b> hits`)}</span>`;
   $("scrmod").textContent = screeningModified() ? "changed — not yet in the run output" : "";
   $("g1n").textContent = p.baseline_calibration_diff && SCR.hasCal ? `${countFail(i => !(C.calibration_response[i] >= p.baseline_calibration_diff[0] && C.calibration_response[i] <= p.baseline_calibration_diff[1]))} fail` : (p.baseline_calibration_diff ? "no calibration" : "off");

@@ -135,10 +135,35 @@ def detect(mean_trace: np.ndarray, sensitivity: float, kymo: np.ndarray | None =
     return top[0], top[1]
 
 
-def determine(mean_trace: np.ndarray, settings: EventSettings, kymo: np.ndarray | None = None) -> Events:
+SAME_EVENT = 3  # frames: transitions of two readouts this close together are one addition to the dish
+
+
+def shared_transitions(traces: list[tuple[np.ndarray, np.ndarray | None]], sensitivity: float) -> list[tuple[int, int]]:
+    """The upward transitions in several readouts of the same cells, strongest first, as (frame, number of the readout
+    that shows it best). traces: (population mean, kymograph) per readout. The strength is in noise sigmas of the
+    readout itself, so that readouts with another range or noise are compared fairly. An addition that several
+    readouts show counts once, at the frame of the readout with the clearest step."""
+    found = []
+    for r, (mean, kymo) in enumerate(traces):
+        d2 = second_derivative(mean)
+        sigma = max(noise_sigma(d2), cell_noise_sigma(kymo) if kymo is not None else 0.0)
+        found += [(float(d2[f - 1]) / sigma if sigma > 0 else np.inf, f, r) for f in transitions(mean, sensitivity, kymo)]
+    out: list[tuple[int, int]] = []
+    for _, f, r in sorted(found, key=lambda x: -x[0]):
+        if not any(r != other and abs(f - g) <= SAME_EVENT for g, other in out):
+            out.append((f, r))
+    return out
+
+
+def determine(mean_trace: np.ndarray, settings: EventSettings, kymo: np.ndarray | None = None,
+              found: list[int] | None = None) -> Events:
     """Events from the settings, or detected in the population-mean trace (kymo: (T, N) cell traces, for the noise
-    floor, see detect)."""
+    floor, see detect). found: transitions to use instead of those in this trace, strongest first (shared_transitions)."""
     n = len(mean_trace)
+
+    def transitions_here() -> list[int]:
+        return transitions(mean_trace, settings.sensitivity, kymo) if found is None else found
+
     if settings.baseline_only or n < 2:
         log.info("Baseline-only mode")
         return Events(n, baseline_only=True, margin=settings.margin)
@@ -150,26 +175,29 @@ def determine(mean_trace: np.ndarray, settings: EventSettings, kymo: np.ndarray 
         log.info("Stimulation frame %s, calibration frame %s (set)", s_set, "none" if no_cal else c_set)
         return ev
     if s_set is not None or c_set is not None:  # one frame set: the other is detected
-        found = transitions(mean_trace, settings.sensitivity, kymo)
+        steps = transitions_here()
         if s_set is not None:
-            c = next((f for f in found if f > s_set + settings.margin), None)
+            c = next((f for f in steps if f > s_set + settings.margin), None)
             log.info("Stimulation frame %d (set); %s", s_set,
                      f"calibration detected at frame {c}" if c is not None else "no calibration detected after it")
             return Events(n, s_set, c, margin=settings.margin)
-        s = next((f for f in found if f < c_set - settings.margin), None)
+        s = next((f for f in steps if f < c_set - settings.margin), None)
         if s is None:
             log.warning("Calibration frame %d (set); no stimulation detected before it", c_set)
         else:
             log.info("Calibration frame %d (set); stimulation detected at frame %d", c_set, s)
         return Events(n, s, c_set, margin=settings.margin)
     if no_cal:  # only the stimulation: the strongest transition
-        found = transitions(mean_trace, settings.sensitivity, kymo)
-        if not found:
+        steps = transitions_here()
+        if not steps:
             log.warning("No stimulation detected; treating the whole trace as baseline")
             return Events(n, baseline_only=True, detected=True, margin=settings.margin)
-        log.info("Detected stimulation at frame %d (no calibration)", found[0])
-        return Events(n, found[0], None, detected=True, margin=settings.margin)
-    s, c = detect(mean_trace, settings.sensitivity, kymo)
+        log.info("Detected stimulation at frame %d (no calibration)", steps[0])
+        return Events(n, steps[0], None, detected=True, margin=settings.margin)
+    if found is None:
+        s, c = detect(mean_trace, settings.sensitivity, kymo)
+    else:
+        s, c = (*sorted(found[:2]), None, None)[:2]
     if s is None:
         log.warning("No stimulation or calibration detected; treating the whole trace as baseline")
         return Events(n, baseline_only=True, detected=True, margin=settings.margin)

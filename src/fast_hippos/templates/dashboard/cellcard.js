@@ -7,7 +7,7 @@ function drawCell() {
   if (i < 0) { box.classList.add("empty"); $("cctitle").textContent = "Cell"; return; }
   box.classList.remove("empty");
   $("cctitle").innerHTML = `Cell ${C.cell[i]}` + (HIT[i] ? ` <span class="badge hit">hit</span>` : "") +
-    (C.valid ? (C.valid[i] ? ` <span class="badge ok">valid</span>` : ` <span class="badge bad">fails gates</span>`) : "") +
+    (SCR.all ? (SCR.all[i] ? ` <span class="badge ok">valid</span>` : ` <span class="badge bad">fails gates</span>`) : "") +
     (C.class_additional ? (C.class_additional[i] ? ` <span class="badge">ch+</span>` : ` <span class="badge muted">ch−</span>`) : "");
   // crop: square around the cell, at the best available resolution
   const cv = $("cccrop"), dpr = window.devicePixelRatio || 1, cw = cv.clientWidth || 200, ch = cv.clientHeight || 200;
@@ -45,8 +45,10 @@ function drawCell() {
   // checklist
   const p = SCR.params, rows = [];
   const mark = (ok) => ok ? `<span class="ok">✓</span>` : `<span class="bad">✗</span>`;
-  if (p.baseline_calibration_diff) { const v = C.calibration_response[i]; rows.push([mark(v >= p.baseline_calibration_diff[0] && v <= p.baseline_calibration_diff[1]), "gate: calibration − baseline", fmt(v)]); }
-  if (p.max_baseline_deviation !== null && p.max_baseline_deviation !== undefined) { const v = C.baseline_offset_from_population[i]; rows.push([mark(Math.abs(v) <= p.max_baseline_deviation), "gate: |baseline − population|", fmt(Math.abs(v))]); }
+  for (const [g, pre, name] of SEVERAL ? [[p, "", `${READOUT} · `], [SCR.other.gates, D.partner.name + ".", `${D.partner.name} · `]] : [[p, "", ""]]) {
+    if (g.baseline_calibration_diff) { const v = C[pre + "calibration_response"][i]; rows.push([mark(v >= g.baseline_calibration_diff[0] && v <= g.baseline_calibration_diff[1]), `gate: ${esc(name)}calibration − baseline`, fmt(v)]); }
+    if (g.max_baseline_deviation !== null && g.max_baseline_deviation !== undefined) { const v = C[pre + "baseline_offset_from_population"][i]; rows.push([mark(Math.abs(v) <= g.max_baseline_deviation), `gate: ${esc(name)}|baseline − population|`, fmt(Math.abs(v))]); }
+  }
   p.criteria.forEach((cr, k) => { const v = C[cr.metric] ? C[cr.metric][i] : NaN, v2 = FHScreen.isGate(cr) && C[cr.metric2] ? C[cr.metric2][i] : null;
     rows.push([SCR.pass[k] ? mark(SCR.pass[k][i]) : "", `<span class="pill ${cr.logic.toLowerCase()}">${cr.logic}</span> ${critText(cr)}`, v2 === null ? fmt(v) : `${fmt(v)}, ${fmt(v2)}`]); });
   for (const m of ["baseline", "peak_response", "rise_time_(frames)", "additional_channel_intensity"]) if (C[m] && !p.criteria.some(cr => cr.metric === m)) rows.push(["", `<span title="${esc(tipOf(m))}">${esc(nameOf(m))}</span>`, fmt(C[m][i])]);

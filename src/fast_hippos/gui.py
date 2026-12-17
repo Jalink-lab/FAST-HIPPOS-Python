@@ -42,6 +42,7 @@ from .config import (
     Modality,
     Settings,
     _from_dict,
+    is_readout_metric,
     metric_label,
     page_names,
 )
@@ -237,16 +238,16 @@ TIPS: dict[str, str] = {
         "exported from LAS X (stitched into one image), or each series or scene of a .lif, .czi or OME-TIFF file (untick "
         "the ones to leave out). All are analyzed with the same settings, each in a run of its own. Screening, with its "
         "hits and .rgn files, is available for Leica data only.",
-    "input.readouts": "The FLIM channels of a .lif with a LAS X fit, or a fitted TIFF and a second fitted TIFF linked to it (＋ readout in the image list; then each with its own τ₁ and τ₂), each with its own name and, if needed, its own "
-        "stimulation and calibration frames. The cells are found once, in the first readout; its hit criteria can use the "
-        "metrics of the other readout.",
+    "input.readouts": "The FLIM channels of a .lif with a LAS X fit, or a fitted TIFF and another fitted TIFF linked to it (＋ readout in the image list; then each with its own τ₁ and τ₂), each with its own name. The readouts are equal: the cells "
+        "are found in all of them together, they share the stimulation and calibration frames and the hits, and a hit "
+        "criterion can use a value of any of them. If needed, a readout can have its own frames and quality gates.",
     "input.output": "The folder of one image (one run): tables, plots, dashboards and .rgn files. The window sets "
         "it per image (<experiment folder>/<name>); a new run replaces the results in it.",
     "input.experiment": "The folder that holds one folder per sample, and the overview of all samples (index.html), "
         "updated after every run and re-apply, with a warning when samples were analyzed with different settings. "
         "Chosen with New or Open at the top of the window.",
-    "input.readout_files": "Fitted TIFFs: a second fitted TIFF of an image (e.g. the calcium fit next to the cAMP fit), "
-        "analyzed as a second readout on the same cells, by image file. Set with ＋ readout in the image list; in a "
+    "input.readout_files": "Fitted TIFFs: another fitted TIFF of the same image (e.g. the calcium fit next to the cAMP fit), "
+        "analyzed as another readout of the same cells, by image file. Set with ＋ readout in the image list; in a "
         "settings file: readout_files = { \"plate1_cAMP.tif\" = \"plate1_Ca.tif\" }.",
     "input.sample_label": "A short description of this sample (e.g. its condition, cell line or library), shown in "
         "the experiment overview. Empty = none.",
@@ -319,7 +320,7 @@ TIPS: dict[str, str] = {
     "segmentation.cellprob_threshold": "How certain Cellpose must be that a pixel belongs to a cell. Lower (e.g. -2) "
         "= larger cells and more dim cells; higher = smaller cells and fewer dim ones. Default 0.",
     "segmentation.channel": "Use another channel to find the cells, e.g. a membrane or nuclear stain. Empty = the "
-        "intensity of the FLIM data.",
+        "intensity of the FLIM data (several FLIM readouts: of all of them together).",
     "segmentation.gamma": "Brighten dim cells before segmentation: values below 1 (e.g. 0.5) lift dark regions. "
         "Only affects finding the cells, not the measurements. Useful for Threshold + watershed, whose automatic "
         "(Otsu) threshold can miss dim cells next to bright ones. Empty = off.",
@@ -377,10 +378,10 @@ TIPS: dict[str, str] = {
     # ---- stimulation and calibration
     "events.stimulation_frame": "First frame in which the stimulus acts (0-based). The frames before it are the "
         "baseline. Empty = found automatically as the first clear jump in the average trace (before the "
-        "calibration frame, if that is set).",
+        "calibration frame, if that is set). Several FLIM readouts share the frame: a jump in any of them counts.",
     "events.calibration_frame": "First frame with the calibration stimulus (e.g. forskolin + IBMX), which gives the "
         "maximal response. Empty = found automatically as the second jump (after the stimulation frame, if that is "
-        "set). For experiments without a calibration, tick 'No calibration'.",
+        "set). Several FLIM readouts share it, also when only one of them shows it. For experiments without a calibration, tick 'No calibration'.",
     "events.no_calibration": "For experiments without a calibration: only the stimulation is looked for (or set), "
         "and the response lasts until the end of the time-lapse. Without this, the end of a transient response "
         "may be taken for a calibration. The calibration gate is then not used.",
@@ -408,7 +409,8 @@ TIPS: dict[str, str] = {
         "baseline) lies in this range can be hits. Removes cells that do not respond to the calibration. In the unit "
         "of the measured value: ns for lifetimes, ratio units for ratio imaging, intensity for intensity data. The "
         "default 0.5–1 ns is for lifetimes; for ratio and intensity data the gate starts off (set it from its "
-        "histogram in the dashboard). Empty = off.",
+        "histogram in the dashboard). Empty = off. A FLIM readout that does not respond to the calibration, while another "
+        "readout of the image does, is checked without this gate.",
     "screening.max_baseline_deviation": "Quality check: only cells whose baseline differs at most this much from "
         "the population baseline can be hits. Removes outliers. In the unit of the measured value; the default "
         "0.2 ns is for lifetimes, for ratio and intensity data the gate starts off. Empty = off.",
@@ -643,7 +645,8 @@ def schema() -> dict:
                "advanced": [{"title": a[0], "keys": a[1], "show": a[2] if len(a) > 2 else None,
                              "column": len(a) > 3 and a[3] == "column"} for a in c["advanced"]]}
               for c in LAYOUT]
-    return {"version": __version__, "sections": sections, "layout": layout, "preferences": PREFERENCES, "metrics": METRICS, "measures": CELL_MEASURES, "names": page_names(),
+    return {"version": __version__, "sections": sections, "layout": layout, "preferences": PREFERENCES, "metrics": METRICS, "measures": CELL_MEASURES,
+            "readout_metrics": [m for m in [*METRICS, *CELL_MEASURES] if is_readout_metric(m)], "names": page_names(),
             "reasons": REASONS}
 
 
@@ -763,7 +766,7 @@ def output_info(path: str, job: Job | None = None, settings: dict | None = None)
     info = run_info(out) if exists else None
     if info and job is not None:
         job.roots.add(out.resolve())
-    result = {"exists": exists, "images": [i["folder"] for i in info["images"]] if info else [], "run": info,
+    result = {"exists": exists, "images": [p for i in info["images"] for p in i["pages"]] if info else [], "run": info,
               "index": bool(exists and (out / "index.html").exists())}
     if info:
         from .pipeline import run_image_settings
@@ -817,7 +820,8 @@ def experiment_info(path: str, settings: dict | None = None, job: Job | None = N
                         "file": files[0] if len(files) == 1 else None, "series": series[0] if len(series) == 1 else None,
                         "readout_file": linked.get(files[0]) if len(files) == 1 else None,
                         "started": overview.get("started"), "images": [im.get("folder") for im in images],
-                        "hits": sum(im.get("n_hits") or 0 for im in images) if overview.get("screening") else None})
+                        # (the readouts of an image have the same hits: counted once)
+                        "hits": sum({im.get("of"): im.get("n_hits") or 0 for im in images}.values()) if overview.get("screening") else None})
         if page is not None:
             theirs = comparable_settings(used)
             keys = [k for k in dict.fromkeys([*page, *theirs])
@@ -1039,6 +1043,8 @@ class Job:
                                       + ", ".join(str(d) for d in kept) + "; move them back to use them again.")
 
     def status(self, since: int) -> dict:
+        from .pipeline import PREVIOUS_RUN
+
         with self.lock:
             out = {"state": self.state, "lines": self.lines[since:], "n": len(self.lines), "output": self.output,
                    "output_key": _key(self.output) if self.output else None,
@@ -1047,18 +1053,22 @@ class Job:
         if self.output and self.state == "done":
             o = Path(self.output)
             out["index"] = str(o / "index.html") if (o / "index.html").exists() else None
-            out["dashboards"] = [str(p) for p in [*o.glob("dashboard.html"), *sorted(o.glob("*/dashboard.html"))]]
+            # (several readouts: a folder per readout in that of the image)
+            found = [*o.glob("dashboard.html"), *sorted(o.glob("*/dashboard.html")), *sorted(o.glob("*/*/dashboard.html"))]
+            out["dashboards"] = [str(p) for p in found if PREVIOUS_RUN not in p.relative_to(o).parts]
         return out
 
 
 def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: str | None = None, image: str | None = None,
-                         scope: str = "all") -> int:
+                         scope: str = "all", readout: str | None = None, timing_changed: bool = False) -> int:
     """The apply buttons of a dashboard (<output>/<image>/dashboard.html); either way all images are re-applied, since
     the hit list and the .rgn files cover all of them.
     scope "all" ('Apply to all images'): the dashboard's screening settings for all images of the output folder; a
     timing changed there is used for all images too, and replaces the own timing of this image (other images keep
     theirs). scope "image" ('Apply to this image only'): only the settings that can differ per image (stimulation
-    settings, response window) become this image's own; everything else stays as it is."""
+    settings, response window) become this image's own; everything else stays as it is.
+    readout: the page is of one of several FLIM readouts of the image ('<image> · <readout>'). What it says is about the
+    image, whichever readout it is; the frames and quality gates of single readouts come in [[input.readouts]]."""
     import tomllib
 
     from .config import IMAGE_SETTINGS, _image_settings
@@ -1069,12 +1079,14 @@ def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: s
     changes = tomllib.loads(toml_text)
     removed = job.removed.get(_key(out), set())  # removed in the page since: they stay removed
     own_all = {name: {sec: dict(v) for sec, v in secs.items()} for name, secs in run_image_settings(out).items()
-               if name not in removed}
+               if not any(name == x or name.startswith(f"{x} · ") for x in removed)}
     if scope == "image":
         if not image:
             raise ValueError("Apply to this image only: the dashboard did not say which image")
-        own = {sec: {k: v for k, v in changes.get(sec, {}).items() if k in keys} for sec, keys in IMAGE_SETTINGS.items()}
-        own_all[image] = {sec: v for sec, v in own.items() if v}
+        parts = changes.get("image") or {image: changes}  # (a page of before 0.1.0b9: the sections of the image itself)
+        for name in dict.fromkeys([image, readout or image]):
+            own = {sec: {k: v for k, v in parts.get(name, {}).get(sec, {}).items() if k in keys} for sec, keys in IMAGE_SETTINGS.items()}
+            own_all[name] = {sec: v for sec, v in own.items() if v}
         removed.discard(image)
         changes = {}
         job.applied = f"Own settings of {image} applied from its dashboard"
@@ -1090,6 +1102,8 @@ def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: s
         if any(k in changes.get("events", {}) for k in timing):  # a timing for all images replaces its own timing as a whole
             for k in timing:
                 mine.get("events", {}).pop(k, None)
+        if readout and timing_changed:  # set on the page of this readout: also instead of the frames it had in this image
+            own_all.pop(readout, None)
         for sec in ("events", "screening"):  # this image's own values of what the dashboard sends
             for k in [k for k in mine.get(sec, {}) if k in changes.get(sec, {})]:
                 if sec == "screening" and changes[sec][k] == mine[sec][k]:
@@ -1107,6 +1121,8 @@ def _remember_applied(out: Path, settings: dict) -> None:
     """Keep what a dashboard applied (stimulation, screening and display settings, own settings of single images) in
     the settings the window starts with, when those are for this output folder: a later Re-apply or Run from a
     reopened window then uses them too."""
+    from .pipeline import READOUT_CHOICES
+
     try:
         last = load_toml(LAST_SETTINGS)
         if _key(last["input"]["output"]) != _key(out):
@@ -1117,6 +1133,13 @@ def _remember_applied(out: Path, settings: dict) -> None:
         # hits picked by hand belong to that image: the next images of the window keep their own (normally none)
         last["screening"] = {**last["screening"], "manual_hits": mine}
         last["image"] = settings.get("image", {})
+        # the frames and quality gates of single readouts (which readouts there are is up to the window)
+        theirs, mine = settings["input"].get("readouts") or [], last["input"].get("readouts") or []
+        for r in theirs:
+            same = next((m for m in mine if m.get("channel") == r.get("channel")), None)
+            if same is not None:
+                same.update({k: r.get(k) for k in READOUT_CHOICES})
+        last["input"]["readouts"] = mine or theirs
         LAST_SETTINGS.write_text(to_toml(last, f"# FAST-HIPPOS {__version__} settings, written by the GUI"), encoding="utf-8")
     except (OSError, ValueError, KeyError):
         pass
@@ -1173,7 +1196,7 @@ def _page(token: str) -> bytes:
 def _run_folder(page: Path) -> Path:
     """The run a page belongs to: the folder of an overview, or of a dashboard in a run of one image; else the parent."""
     page = Path(page)
-    if (page.parent / "readout.json").exists():  # a further FLIM readout, in the folder of its image
+    if (page.parent / "readout.json").exists():  # one of several FLIM readouts, in the folder of its image
         image = page.parent.parent
         return image if (image / "run.json").exists() else image.parent
     return page.parent if page.name == "index.html" or (page.parent / "run.json").exists() else page.parent.parent
@@ -1279,7 +1302,7 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
         # the run that 'Apply to run' in a dashboard would process (<output>/<image>/dashboard.html)
         "runinfo": lambda q: output_info(str(_run_folder(Path(q["dashboard"])))),
         "apply": lambda q: {"run_id": apply_from_dashboard(job, q["dashboard"], q["toml"], q.get("manual_tsv"), q.get("image"),
-                                                           q.get("scope", "all"))},
+                                                           q.get("scope", "all"), q.get("readout"), bool(q.get("timing")))},
         # the own settings of an image were removed in the page: a dashboard apply must not bring them back
         "unown": lambda q: (job.removed.setdefault(_key(q["output"]), set()).add(q["image"]), {"ok": True})[1],
         # the settings of the page, kept for the next start of the window (after every change)

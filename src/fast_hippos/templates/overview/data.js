@@ -11,7 +11,23 @@ const IM = D.images.map((im, k) => {
   if (cols.cell) for (let i = 0; i < nShown; i++) rowOfCell.set(cols.cell[i], i);
   return { ...im, k, C: cols, B: b64f32(im.bands), BH: b64f32(im.bands_hits), rowOfCell };
 });
-const NI = IM.length;
+// several FLIM readouts (channels of the fit) per image: an entry for each, all equal. The page shows one readout or all
+// of them (the switch in the top bar). What belongs to the image (its cells, hits and positions) counts once.
+const READOUTS = [...new Set(IM.map(im => im.readout).filter(Boolean))];
+for (const im of IM) im.of = im.of || im.name;
+const inView = (im) => !S.readout || !im.readout || im.readout === S.readout;
+const viewed = () => IM.filter(inView);
+const onePerImage = (ks) => { const seen = new Set(); return ks.filter(k => !seen.has(IM[k].of) && seen.add(IM[k].of)); };
+// in the plots: the readout before the name of the image (long names are cut off); with one readout shown: the image only
+const plotName = (im) => (im.readout && !S.readout ? `${im.readout} · ${im.of}` : im.of);
+const siblings = (k) => IM.filter(im => im.of === IM[k].of).map(im => im.k);
+const nImages = (ks) => onePerImage(ks).length;
+const NI = nImages(IM.map(im => im.k));
+// the values of a metric for the cells of an entry; '<readout>.<metric>' (hit criteria): those of that readout of the image
+function column(im, m) {
+  const i = String(m).lastIndexOf("."); if (i < 0) return im.C[m];
+  const other = IM.find(x => x.of === im.of && x.readout === m.slice(0, i)); return other && other.C[m.slice(i + 1)];
+}
 const imgColor = (k) => css(`--img-${k % 8}`);
 const UNIT = D.is_lifetime ? "ns" : "";
 const hasStim = IM.some(im => im.events.stimulation !== null), hasCal = IM.some(im => im.events.calibration !== null);
@@ -25,7 +41,8 @@ const FLAG_LABEL = { few_cells: "few cells", low_valid: "low fraction valid", no
   event_offset: "stimulation at another frame", no_cal_response: "no calibration response", no_positions: "no stage positions", no_hits: "no hits" };
 
 const S = {
-  sel: new Set(IM.slice(0, 6).map(im => im.k)), hidden: new Set(), hover: -1, last: -1, sortCol: "index", sortDir: 1,
+  readout: "",  // the readout shown ("": all)
+  sel: new Set(onePerImage(IM.map(im => im.k)).slice(0, 6).flatMap(siblings)), hidden: new Set(), hover: -1, last: -1, sortCol: "index", sortDir: 1,
   metric: METRIC_KEYS.includes(D.response_metric) ? D.response_metric : (METRIC_KEYS[0] || ""), metricY: METRIC_KEYS.includes("baseline") ? "baseline" : (METRIC_KEYS[0] || ""),
   cmode: "dist", fit: "", logx: false, logy: false, align: hasStim, hitsOnly: false, sameScale: false, hitsOpen: false,
 };

@@ -10,14 +10,14 @@ import os
 import re
 import shutil
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from . import __version__, events, kymograph, modalities, plots, preprocess, screening, segmentation, stage
-from .config import GATES, RENAMED_COLUMNS, Modality, Settings
+from .config import GATES, RENAMED_COLUMNS, Modality, Settings, is_readout_metric
 from .io import ImageData, iter_images, safe_name, write_tiff
 from .viewer_data import ViewerData, prepare
 
@@ -52,10 +52,26 @@ class ImageResult:
     classification_threshold: float | None = None
     source: str = ""  # the input file (or tile folder) the image came from
     stage_known: bool = True  # False: no stage position was found and (0, 0) stands in for it
-    # several FLIM readouts of one image: this one, the further ones (first readout) or the first one (a further readout)
-    readout: dict | None = None
-    secondaries: list[ImageResult] = field(default_factory=list)
-    primary: ImageResult | None = None
+    readout: dict | None = None  # the FLIM readout (channel of the fit) that this is
+    # several readouts of one image: all of them, this one included, the same list in each (none comes before the
+    # others). Their names are '<image> · <readout>'; what they share is in the folder of the image.
+    group: list[ImageResult] = field(default_factory=list, repr=False, compare=False)
+    image: str = ""  # the name of the image
+    image_dir: Path | None = None  # its folder (that of the result itself when there is one readout)
+    image_cells: pd.DataFrame | None = None  # the cells with the values of all readouts ('<readout>.<metric>')
+    skip_calibration_gate: bool = False  # the calibration is not one for this readout, but it is for another one
+    shared_events: events.Events | None = None  # the timing that the readouts of the image share
+    own_frames: dict = field(default_factory=dict)  # the frames in which this readout differs from that, from the settings
+
+    def __post_init__(self):
+        self.group = self.group or [self]
+        self.image = self.image or self.name
+        self.image_dir = self.image_dir or self.out_dir
+
+    @property
+    def several(self) -> bool:
+        """Whether the image has other readouts than this one."""
+        return len(self.group) > 1
 
     @property
     def n_cells(self) -> int:
@@ -116,15 +132,15 @@ def run(settings: Settings, reapply: bool = False, experiment_overview: bool = T
         log.info("Re-applying stimulation detection, screening and dashboards to the %d image(s) of the run of %s "
                  "in this folder (segmentation and traces are kept): %s", len(info["images"]), info.get("started", "?"),
                  ", ".join(i["name"] for i in info["images"]))
-        folders = _result_folders(out)
-        for n, (folder, meta) in enumerate(folders, start=1):
-            log.info("--- %s (%d of %d)", meta["name"], n, len(folders))
-            result = load_result(folder)
-            analyze(result, settings)
-            save_tables(result, settings)
-            for further in result.secondaries:
-                save_tables(further, _further_settings(settings))
-            results.append(result)
+        folders = _image_folders(out)
+        for n, (folder, readouts) in enumerate(folders, start=1):
+            group = load_image(_equal_layout(folder, readouts))
+            log.info("--- %s (%d of %d)", group[0].image, n, len(folders))
+            analyze(group[0], settings)
+            for result in group:
+                save_tables(result, settings)
+            save_image_cells(group)
+            results += group
         results.sort(key=lambda r: r.index)
     else:
         positions_all = None
@@ -150,9 +166,7 @@ def run(settings: Settings, reapply: bool = False, experiment_overview: bool = T
                     image.extra["stitched_file"] = _save_stitched(image, out)
                 if "stitched_file" in image.extra:
                     _record_file(out, image.extra["stitched_file"])
-                result = process_image(image, index, settings, positions_all, override, flat)
-                if result is not None:
-                    results.append(result)
+                results += process_image(image, index, settings, positions_all, override, flat)
                 index += 1
     if not results:
         log.warning("No images with cells were analyzed%s", "" if reapply else
@@ -166,12 +180,8 @@ def run(settings: Settings, reapply: bool = False, experiment_overview: bool = T
     thumbs = {}
     for result in results:
         viewer = ViewerData.load(result.out_dir / "viewer.npz")
-        _write_dashboard(result, viewer, _for_readout(settings, result).for_image(result.name), routes.get(result.name))
+        _write_dashboard(result, viewer, settings, routes.get(result.image))
         thumbs[result.name] = thumbnail(viewer.projection8)
-        for further in result.secondaries:
-            shown = copy.deepcopy(_for_readout(settings, further).for_image(further.name))
-            shown.screening.criteria = []  # its hits are those of the first readout
-            _write_dashboard(further, ViewerData.load(further.out_dir / "viewer.npz"), shown)
     started = info["started"] if reapply else _read_run_file(out).get("started")
     write_overview(results, settings, out, hits, thumbs, {"started": started,
                                                           "reapplied": time.strftime("%Y-%m-%d %H:%M") if reapply else None})
@@ -322,6 +332,7 @@ def reapply_experiment(experiment: Path, changes: dict) -> list[str]:
 RUN_FILE = "run.json"  # the images of the run in an output folder, its input files and the files it wrote next to them
 PREVIOUS_RUN = "_previous_run"  # where the last complete run waits while a new run is running (removed when it is done)
 REAPPLY_SECTIONS = ("events", "screening", "display")  # what a re-apply may change
+READOUT_CHOICES = ("stimulation_frame", "calibration_frame", "gates")  # and per readout (input.readouts)
 # settings in the units of the values (ns, a ratio, an intensity): not taken over from settings of another image type
 UNIT_SETTINGS = {"screening": (*GATES, "criteria"), "display": ("min_lifetime", "max_lifetime")}
 # settings in those sections that only take effect in a full run (overlay, dashboard image, stage positions): a re-apply
@@ -338,7 +349,8 @@ _IMAGE_OUTPUTS = re.compile(r"(labels\.tif|intensity_projection\.tif|weighted_li
                             r"kymograph(_smoothed|_additional|_sorted)?\.tif|traces\.npz|traces\.png|meta\.json|cells_base\.tsv|"
                             r"cells\.tsv|events\.json|lifetime_traces\.tsv|additional_traces\.tsv|viewer\.npz|dashboard\.html)")
 _IMAGE_FOLDERS = ("frames", "tiles")
-READOUT_FILE = "readout.json"  # marks the folder of a further FLIM readout, inside the folder of its image
+SHARED_FILES = ("labels.tif", "intensity_projection.tif")  # of the image: also there when its readouts have their own folders
+READOUT_FILE = "readout.json"  # marks the folder of one of several FLIM readouts, inside the folder of their image
 
 
 def _image_meta(folder: Path) -> dict | None:
@@ -350,29 +362,67 @@ def _image_meta(folder: Path) -> dict | None:
     return meta if isinstance(meta, dict) and "name" in meta and "version" in meta and (folder / "traces.npz").exists() else None
 
 
-def _result_folders(out: Path) -> list[tuple[Path, dict]]:
-    """The image results in an output folder, with their meta.json: the folder itself (a flat run of one image), or the
-    folders of its images. Only what FAST-HIPPOS wrote: anything else in the folder is never touched, and neither are
-    the previous run or the runs in subfolders (of an experiment folder)."""
+def _image_folders(out: Path) -> list[tuple[Path, list[tuple[Path, dict]]]]:
+    """The images in an output folder, each with its results [(folder, meta.json)]: one, in the folder of the image
+    itself, or one per FLIM readout, in folders inside it (before 0.1.0b9 the first readout was in the folder of the
+    image and only the others inside it). The output folder is itself the folder of the image for a flat run of one
+    image. Only what FAST-HIPPOS wrote: anything else in the folder is never touched, and neither are the previous run
+    or the runs in subfolders (of an experiment folder)."""
+    def results(folder: Path) -> list[tuple[Path, dict]]:
+        found = [(d, meta) for d in [folder, *_readout_folders(folder)] if (meta := _image_meta(d))]
+        return sorted(found, key=lambda f: (f[1].get("readout") or {}).get("position", 0 if f[0] == folder else 1))
+
     out = Path(out)
-    if own := _image_meta(out):
+    if not out.is_dir():
+        return []
+    if own := results(out):
         return [(out, own)]
-    found = []
-    for meta_path in sorted(out.glob("*/meta.json")):
-        folder = meta_path.parent
-        if folder.name != PREVIOUS_RUN and not (folder / RUN_FILE).exists() and (meta := _image_meta(folder)):
-            found.append((folder, meta))
-    return found
+    folders = sorted(d for d in out.iterdir() if d.is_dir() and d.name != PREVIOUS_RUN and not (d / RUN_FILE).exists())
+    return [(d, found) for d in folders if (found := results(d))]
 
 
 def _readout_folders(folder: Path) -> list[Path]:
-    """The folders of the further FLIM readouts of an image."""
+    """The folders of the FLIM readouts of an image that has several."""
     return sorted(d for d in Path(folder).iterdir() if d.is_dir() and (d / READOUT_FILE).is_file())
 
 
 def is_flat(out: Path) -> bool:
     """Whether the run in this folder has its one image directly in it."""
-    return bool(_read_run_file(out).get("flat")) or _image_meta(Path(out)) is not None
+    return bool(_read_run_file(out).get("flat")) or any(d == Path(out) for d, _ in _image_folders(out))
+
+
+def _equal_layout(folder: Path, readouts: list[tuple[Path, dict]]) -> list[Path]:
+    """The folders of the results of an image. An image with several readouts from before 0.1.0b9, whose first readout is
+    in the folder of the image itself, gets the layout of now: that readout moves to a folder of its own too."""
+    if len(readouts) < 2 or all(d != folder for d, _ in readouts):
+        return [d for d, _ in readouts]
+    meta = next(m for d, m in readouts if d == folder)
+    target = folder / readout_folder(meta["readout"]["name"])
+    if target.exists():
+        raise ValueError(f"{target} already exists: move it, so that the readout {meta['readout']['name']} can get its folder")
+    target.mkdir()
+    moved = []
+    try:
+        for p in [p for p in folder.iterdir() if (p.is_file() and _IMAGE_OUTPUTS.fullmatch(p.name)) or (p.is_dir() and p.name in _IMAGE_FOLDERS)]:
+            shutil.move(str(p), str(target / p.name))
+            moved.append(p)
+        for name in SHARED_FILES:
+            shutil.copy2(target / name, folder / name)
+        order = [(target, meta), *((d, m) for d, m in readouts if d != folder)]
+        for k, (d, m) in enumerate(order):  # as a new analysis writes them
+            readout = m["readout"] | {"position": k}
+            names = {"name": f"{meta['name']} · {readout['name']}", "image": meta["name"]}
+            (d / "meta.json").write_text(json.dumps(m | names | {"readout": readout}, indent=2))
+            (d / READOUT_FILE).write_text(json.dumps(readout | {"image": meta["name"]}, indent=2), encoding="utf-8")
+    except OSError:  # e.g. a file that is open in another program: back as it was
+        for p in moved:
+            if p.is_file():  # (the copy of a shared file)
+                p.unlink()
+            shutil.move(str(target / p.name), str(p))
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    log.info("The readout %s now has a folder of its own, as the other readouts: %s", meta["readout"]["name"], target)
+    return [target, *(d for d, _ in readouts if d != folder)]
 
 
 def _read_run_file(out: Path) -> dict:
@@ -383,19 +433,28 @@ def _read_run_file(out: Path) -> dict:
         return {}
 
 
+def _relative(folder: Path, out: Path) -> str:
+    """A result folder relative to its output folder ('.', 'cAMP', 'image 1/cAMP')."""
+    return Path(folder).relative_to(out).as_posix()
+
+
 def run_info(out: Path) -> dict | None:
     """The run in an output folder: {"started", "reapplied", "version", "complete", "inputs", "files", "images":
-    [{"name", "folder", "source", "cells", "index"}], "previous_run"}; None if the folder holds no results. The images
-    are read from the image folders themselves."""
+    [{"name", "folder", "source", "cells", "index", "pages"}], "previous_run"}; None if the folder holds no results.
+    pages: the folders with a dashboard, one per readout. The images are read from the image folders themselves."""
     out = Path(out)
-    folders = _result_folders(out)
+    folders = _image_folders(out)
     if not folders:
         return None
-    images = sorted(({"name": m["name"], "folder": "." if d == out else d.name, "source": m.get("source", ""), "cells": m.get("n_cells"),
-                      "index": m.get("index", 0)} for d, m in folders), key=lambda i: i["index"])
+    images = []
+    for d, found in folders:
+        m = found[0][1]
+        images.append({"name": m.get("image") or m["name"], "folder": _relative(d, out), "source": m.get("source", ""),
+                       "cells": m.get("n_cells"), "index": m.get("index", 0), "pages": [_relative(f, out) for f, _ in found]})
+    images.sort(key=lambda i: i["index"])
     info = _read_run_file(out)
     if "started" not in info:  # results of an earlier version: when the first image result was written
-        first = min((d / "meta.json").stat().st_mtime for d, _ in folders)
+        first = min((f / "meta.json").stat().st_mtime for _, found in folders for f, _ in found)
         info["started"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(first))
     return info | {"images": images, "previous_run": (out / PREVIOUS_RUN).is_dir()}
 
@@ -414,7 +473,7 @@ def clear_plan(out: Path, keep: list[Path] = (), flat: bool = False) -> dict:
     `keep` (the inputs of the new run) are never moved. flat: the new run writes its one image directly in this folder."""
     out = Path(out).resolve()
     keep = [Path(k).resolve() for k in keep]
-    folders = [d for d, _ in _result_folders(out) if d != out]
+    folders = [d for d, _ in _image_folders(out) if d != out]
     blocked = [f"{k} is inside {d.name}{os.sep}, a result of the previous run that a new run moves away: move it out of "
                "the output folder first, or choose another output folder" for d in folders for k in keep if k.is_relative_to(d)]
     files = {out / n for n in _read_run_file(out).get("files", []) if (out / n).is_file() and (out / n).parent == out}
@@ -481,8 +540,8 @@ def _write_run_file(out: Path, results: list[ImageResult], reapply: bool, starte
     now = time.strftime("%Y-%m-%d %H:%M")
     info = _read_run_file(out)
     info |= {"version": __version__, "started": started or info.get("started", now), "complete": True,
-             "images": [{"name": r.name, "folder": "." if r.out_dir == Path(out) else r.out_dir.name, "source": r.source, "cells": r.n_cells,
-                         "index": r.index} for r in results]}
+             "images": [{"name": r.image, "folder": _relative(r.image_dir, out), "source": r.source, "cells": r.n_cells,
+                         "index": r.index} for r in one_per_image(results)]}
     if reapply:
         info["reapplied"] = now
     (Path(out) / RUN_FILE).write_text(json.dumps(info, indent=2), encoding="utf-8")
@@ -533,11 +592,15 @@ def reapply_settings(out: Path, changes: dict) -> dict:
             base[section] = base.get(section, {}) | changes[section] | kept
     if isinstance(changes.get("image"), dict):
         base["image"] = changes["image"]
-    # the timing per readout can change (which readouts there are, and their names, only with a new run)
-    frames = {r.get("channel"): r for r in (changes.get("input") or {}).get("readouts") or []}
+    # the own timing and gates of a readout can change (which readouts there are, and their names, only with a new run)
+    theirs = {r.get("channel"): r for r in (changes.get("input") or {}).get("readouts") or []}
+    names = {r["channel"]: r["name"] for _, found in _image_folders(out) for _, m in found if (r := m.get("readout"))}
+    if not base["input"].get("readouts") and any(r.get(k) is not None for r in theirs.values() for k in READOUT_CHOICES):
+        base["input"]["readouts"] = [{"name": n, "channel": c} for c, n in names.items()]  # (it was empty: every channel)
+    _follow_names(base["screening"], {r.get("name") or f"ch{c}": names[c] for c, r in theirs.items() if c in names})
     for r in base["input"].get("readouts") or []:
-        if r.get("channel") in frames:
-            r |= {k: frames[r["channel"]].get(k) for k in ("stimulation_frame", "calibration_frame")}
+        if r.get("channel") in theirs:
+            r |= {k: theirs[r["channel"]].get(k) for k in READOUT_CHOICES}
     for key in ("experiment", "sample_label"):  # labels, not analysis settings: a re-apply may set them (an empty
         if (changes.get("input") or {}).get(key):  # one, e.g. from a settings file without them, keeps the run's)
             base["input"][key] = changes["input"][key]
@@ -553,6 +616,19 @@ def reapply_settings(out: Path, changes: dict) -> dict:
         base["input"]["experiment"] = str(out.parent)
     base["input"]["output"] = str(out)
     return base
+
+
+def _follow_names(screening: dict, names: dict[str, str]) -> None:
+    """Hit criteria (and the sort order) for results in which the readouts have other names: {name in the criteria: name
+    in the results}. A readout keeps the name that it was analyzed with."""
+    def follow(metric):
+        name, dot, base = str(metric or "").partition(".")
+        return f"{names[name]}.{base}" if dot and name in names else metric
+
+    if screening.get("criteria"):
+        screening["criteria"] = [c | {k: follow(c[k]) for k in ("metric", "metric2") if c.get(k)} for c in screening["criteria"]]
+    if screening.get("sort_by"):
+        screening["sort_by"] = follow(screening["sort_by"])
 
 
 def set_sample_label(folder: Path, label: str | None) -> None:
@@ -623,7 +699,8 @@ def _setup_logging(path: Path) -> None:
 def process_image(
     image: ImageData, index: int, settings: Settings, positions_all: np.ndarray | None = None, override: bool = True,
     flat: bool = False,
-) -> ImageResult | None:
+) -> list[ImageResult]:
+    """Analyze one image: its result, or one per FLIM readout (none without cells)."""
     s_in, s_seg, s_disp = settings.input, settings.segmentation, settings.display
     if s_in.remove_last_frame and image.n_frames > 1:
         image.data = image.data[:-1]
@@ -641,10 +718,10 @@ def process_image(
     if readouts:
         log.info("%s: readout%s %s", "Linked fitted TIFFs" if s_in.readout_files else "LAS X fit", "s" if len(readouts) > 1 else "",
                  ", ".join(_describe_readout(r) for r in readouts))
-        intensity, lifetime = modalities.lif_fit(image.channel(readouts[0]["photons"]), image.channel(readouts[0]["weighted"]))
+        values = [modalities.lif_fit(image.channel(r["photons"]), image.channel(r["weighted"])) for r in readouts]
     else:
-        intensity, lifetime = modalities.compute(image, s_in, settings.fdflim)
-    n_frames, height, width = intensity.shape
+        values = [modalities.compute(image, s_in, settings.fdflim)]
+    n_frames, height, width = values[0][0].shape
     pixel_size = s_in.pixel_size or image.pixel_size
     if not pixel_size:
         log.warning("Pixel size unknown; using 1 µm (set input.pixel_size)")
@@ -653,24 +730,23 @@ def process_image(
     if not image.frame_interval:
         log.warning("Frame interval not found; using %.3g s", frame_interval)
 
-    # segmentation
-    proj = segmentation.projection(intensity, s_seg.start_frame, s_seg.end_frame)
+    # segmentation: in all readouts together, so that a cell that is dim in one of them is found too
+    projections = [segmentation.projection(inten, s_seg.start_frame, s_seg.end_frame) for inten, _ in values]
+    proj = segmentation.combine(projections)
     seg_img = proj if s_seg.channel is None else segmentation.projection(image.channel(s_seg.channel), s_seg.start_frame, s_seg.end_frame)
+    if len(values) > 1 and s_seg.channel is None and s_seg.method != "labelmap":
+        log.info("Cells are found in the readouts together: %s", " + ".join(r["name"] for r in readouts))
     labels = segmentation.segment(seg_img, s_seg)
     # cell intensities as a mean per frame (in the units of the image), not the sum over the projected frames
-    n_proj = len(range(intensity.shape[0])[slice(s_seg.start_frame or 0, None if s_seg.end_frame is None else s_seg.end_frame + 1)])
-    mean_proj = proj / max(1, n_proj)
-    labels = segmentation.filter_labels(labels, mean_proj, s_seg.min_cell_size, s_seg.max_circularity, s_seg.min_cell_intensity)
+    n_proj = len(range(n_frames)[slice(s_seg.start_frame or 0, None if s_seg.end_frame is None else s_seg.end_frame + 1)])
+    mean_projs = [p / max(1, n_proj) for p in projections]
+    labels = segmentation.filter_labels(labels, sum(mean_projs), s_seg.min_cell_size, s_seg.max_circularity, s_seg.min_cell_intensity)
     n = int(labels.max())
     log.info("%d cells", n)
     if n == 0:
         log.warning("No cells found in %s - skipped", image.name)
-        return None
-    stats = segmentation.cell_statistics(labels, mean_proj)
-
-    # traces
-    kymo = kymograph.cell_values(intensity, lifetime, labels, s_in.modality)
-    kymo_s = kymograph.smooth_time(kymo, s_disp.smooth_traces)
+        return []
+    stats = segmentation.cell_statistics(labels, mean_projs[0])
     additional = None
     if s_in.additional_channel:
         additional = kymograph.mean_intensity(image.channel(s_in.additional_channel), labels)
@@ -684,75 +760,71 @@ def process_image(
         prob = predict_probability(proj, Path(s_seg.classifier), s_seg.classifier_class)
         positions = stage.refined_positions(labels, prob, centroids, s_seg.position_erosion)
 
-    out_dir = Path(s_in.output) if flat else Path(s_in.output) / _safe(image.name)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    result = ImageResult(
-        name=image.name, out_dir=out_dir, index=index, pixel_size=pixel_size, frame_interval=frame_interval,
-        shape=(n_frames, height, width), unit=modalities.UNITS[s_in.modality], kymo=kymo, kymo_smoothed=kymo_s,
-        additional=additional, base=pd.DataFrame(),
-        source=str(image.source) + (f" (series {image.extra['series']})" if "series" in image.extra else ""),
-    )
-    _stage_geometry(result, image, positions_all, settings, override)
-    base = pd.DataFrame({
-        "image": image.name, "tile": index, "cell": stats["label"].to_numpy(),
-        "area_(px)": stats["area_(px)"].to_numpy(), "mean_intensity": stats["mean_intensity"].to_numpy(),
-        "circularity": stats["circularity"].to_numpy(),
-        "centroid_x_(px)": centroids[:, 0], "centroid_y_(px)": centroids[:, 1],
-        "position_x_(px)": positions[:, 0], "position_y_(px)": positions[:, 1],
-        **{c: stats[c].to_numpy() for c in ("bbox_x0", "bbox_y0", "bbox_x1", "bbox_y1")},
-    })
-    base = with_area_um2(base, pixel_size)
-    base["stage_x_(m)"] = base["stage_y_(m)"] = np.nan  # filled in by analyze (stage_to_rgn)
-    result.base = base
-    further = []  # (result, its images): the further readouts, on the same cells
-    if readouts:
-        result.readout = _readout_entry(readouts[0])
-        for r in readouts[1:]:
-            i2, l2 = modalities.lif_fit(image.channel(r["photons"]), image.channel(r["weighted"]))
-            folder = out_dir / readout_folder(r["name"])
-            folder.mkdir(parents=True, exist_ok=True)
-            kymo2 = kymograph.cell_values(i2, l2, labels, s_in.modality)
-            other = ImageResult(
-                name=f"{image.name} · {r['name']}", out_dir=folder, index=index, pixel_size=pixel_size, frame_interval=frame_interval,
-                shape=result.shape, unit=result.unit, kymo=kymo2, kymo_smoothed=kymograph.smooth_time(kymo2, s_disp.smooth_traces),
-                additional=additional, base=base.copy(), source=result.source, stage_xy=result.stage_xy,
-                tile_size=result.tile_size, tiles=result.tiles, stage_info_block=result.stage_info_block,
-                stage_known=result.stage_known, readout=_readout_entry(r), primary=result)
-            other.base["image"] = other.name
-            result.secondaries.append(other)
-            further.append((other, i2, l2))
+    image_dir = Path(s_in.output) if flat else Path(s_in.output) / _safe(image.name)
+    image_dir.mkdir(parents=True, exist_ok=True)
+    several = len(readouts) > 1  # then each readout has a folder of its own, inside that of the image
+    group = []
+    for k, (inten, life) in enumerate(values):
+        r = readouts[k] if readouts else None
+        kymo = kymograph.cell_values(inten, life, labels, s_in.modality)
+        out_dir = image_dir / readout_folder(r["name"]) if several else image_dir
+        out_dir.mkdir(parents=True, exist_ok=True)
+        base = pd.DataFrame({
+            "image": image.name, "tile": index, "cell": stats["label"].to_numpy(),
+            "area_(px)": stats["area_(px)"].to_numpy(),
+            "mean_intensity": segmentation.cell_statistics(labels, mean_projs[k])["mean_intensity"].to_numpy(),
+            "circularity": stats["circularity"].to_numpy(),
+            "centroid_x_(px)": centroids[:, 0], "centroid_y_(px)": centroids[:, 1],
+            "position_x_(px)": positions[:, 0], "position_y_(px)": positions[:, 1],
+            **{c: stats[c].to_numpy() for c in ("bbox_x0", "bbox_y0", "bbox_x1", "bbox_y1")},
+        })
+        base = with_area_um2(base, pixel_size)
+        base["stage_x_(m)"] = base["stage_y_(m)"] = np.nan  # filled in by analyze (stage_to_rgn)
+        group.append(ImageResult(
+            name=f"{image.name} · {r['name']}" if several else image.name, out_dir=out_dir, index=index, pixel_size=pixel_size,
+            frame_interval=frame_interval, shape=(n_frames, height, width), unit=modalities.UNITS[s_in.modality], kymo=kymo,
+            kymo_smoothed=kymo, additional=additional, base=base,
+            source=str(image.source) + (f" (series {image.extra['series']})" if "series" in image.extra else ""),
+            readout=_readout_entry(r) | {"position": k} if r else None, image=image.name, image_dir=image_dir,
+        ))
+    _stage_geometry(group[0], image, positions_all, settings, override)
+    for result in group:
+        result.group = group
+        for name in ("stage_xy", "tile_size", "tiles", "stage_info_block", "stage_known"):
+            setattr(result, name, getattr(group[0], name))
 
-    analyze(result, settings)
-    save_image_outputs(result, labels, proj, lifetime, settings)
+    analyze(group[0], settings)
     from .dashboard import display_range
 
     addition = image.data[:, s_in.additional_channel - 1] if s_in.additional_channel else None
-    for res, inten, life in [(result, intensity, lifetime), *further]:
-        projection = proj
-        if res is not result:
-            projection = segmentation.projection(inten, s_seg.start_frame, s_seg.end_frame)
-            save_image_outputs(res, labels, projection, life, _further_settings(settings))
-            (res.out_dir / READOUT_FILE).write_text(json.dumps(res.readout | {"image": result.name}, indent=2), encoding="utf-8")
-        tiles_dir = res.out_dir / "tiles"
+    for result, (inten, life), projection in zip(group, values, projections, strict=True):
+        save_image_outputs(result, labels, projection, life, settings)
+        if several:
+            (result.out_dir / READOUT_FILE).write_text(json.dumps(result.readout | {"image": image.name}, indent=2), encoding="utf-8")
+        tiles_dir = result.out_dir / "tiles"
         if tiles_dir.exists():
             shutil.rmtree(tiles_dir)
         big = max(height, width) > s_disp.dashboard_max_size
         viewer = prepare(
-            inten, life, projection, labels, display_range(res, settings),
+            inten, life, projection, labels, display_range(result, settings),
             s_disp.dashboard_max_size, s_disp.dashboard_max_megapixels,
             tiles_dir if (big and s_disp.dashboard and s_disp.dashboard_tiles) else None,
             # the additional channel without a copy (the viewer takes only the frames it shows)
             additional=addition,
         )
-        viewer.save(res.out_dir / "viewer.npz")  # the dashboard is written at the end of the run
-    return result
+        viewer.save(result.out_dir / "viewer.npz")  # the dashboard is written at the end of the run
+    if several:  # what the readouts share: the cells, and the image they were found in
+        _write_labels(image_dir, labels, group[0])
+        write_tiff(image_dir / "intensity_projection.tif", proj, "YX", pixel_size)
+    save_image_cells(group)
+    return group
 
 
 # ---------------------------------------------------------------- several FLIM readouts of one image
 
 
 def chosen_readouts(settings: Settings, image: ImageData) -> list[dict]:
-    """The FLIM channels of the LAS X fit to analyze, the first one being the first readout (its cells and hits)."""
+    """The FLIM channels of the LAS X fit to analyze, in the order of the settings."""
     fits = image.extra.get("flim_fit") or []
     if not fits:
         return []
@@ -831,38 +903,60 @@ def _describe_readout(r: dict) -> str:
     return f"{r['name']} (ch{r['channel']}, {taus})"
 
 
-def _for_readout(settings: Settings, result: ImageResult) -> Settings:
-    """The settings of a result, with the stimulation and calibration frames of its readout where it has its own."""
-    if not result.readout:
-        return settings
-    own = next((r for r in settings.input.readouts if r.channel == result.readout["channel"]), None)
-    if own is None or (own.stimulation_frame is None and own.calibration_frame is None):
-        return settings
+def one_per_image(results: list[ImageResult]) -> list[ImageResult]:
+    """One result of every image, for what its readouts share (cells, positions, hits)."""
+    return [r for r in results if r is r.group[0]]
+
+
+def own_settings(settings: Settings, result: ImageResult) -> dict:
+    """The own settings of an image (Settings.image): those of the image, and of this readout of it where it has some
+    ('<image> · <readout>')."""
+    out: dict[str, dict] = {}
+    for name in dict.fromkeys([result.image, result.name]):
+        for section, values in (settings.image.get(name) or {}).items():
+            out[section] = out.get(section, {}) | values
+    return out
+
+
+def settings_of(result: ImageResult, settings: Settings) -> Settings:
+    """The settings as they hold for one result: with the own timing and quality gates of its readout, the own settings of
+    its image, and hit criteria that name a readout where the image has several."""
     s = copy.deepcopy(settings)
-    if own.stimulation_frame is not None:
-        s.events.stimulation_frame = own.stimulation_frame
-    if own.calibration_frame is not None:
-        s.events.calibration_frame = own.calibration_frame
+    sc = s.screening
+    own = next((r for r in s.input.readouts if result.readout and r.channel == result.readout["channel"]), None)
+    if own is not None:
+        if own.stimulation_frame is not None:
+            s.events.stimulation_frame = own.stimulation_frame
+        if own.calibration_frame is not None:
+            s.events.calibration_frame = own.calibration_frame
+        if own.gates is not None:
+            sc.baseline_calibration_diff, sc.max_baseline_deviation = own.gates.baseline_calibration_diff, own.gates.max_baseline_deviation
+    if result.skip_calibration_gate and (own is None or own.gates is None):
+        sc.baseline_calibration_diff = None
+    for name in dict.fromkeys([result.image, result.name]):
+        s = s.for_image(name)
+    sc = s.screening
+    sc.criteria = [replace(c, metric=_named_metric(c.metric, result), metric2=_named_metric(c.metric2, result)) for c in sc.criteria]
+    sc.sort_by = _named_metric(sc.sort_by, result)
     return s
 
 
-def _further_settings(settings: Settings) -> Settings:
-    """For measuring a further readout: its hits are those of the first readout, so no screening of its own."""
-    s = copy.deepcopy(settings)
-    s.screening.enabled = False
-    s.screening.criteria = []
-    s.screening.manual_hits = None
-    s.screening.random_hits = None
-    return s
+def _named_metric(name: str | None, result: ImageResult) -> str | None:
+    """A cell value in a hit criterion as the table of this image has it. With several readouts a value of a readout is
+    '<readout>.<metric>'; without a name (settings from before 0.1.0b9, or of an image with one readout) it is taken from
+    the first one in the list, as it was then. With one readout it has no prefix."""
+    if not name:
+        return name
+    if result.several:
+        return f"{result.group[0].readout['name']}.{name}" if is_readout_metric(name) else name
+    prefix = f"{result.readout['name']}." if result.readout else None
+    return name.removeprefix(prefix) if prefix else name
 
 
-READOUT_METRICS = ("baseline", "mean_during_response", "mean_response", "peak_during_response", "peak_response",
-                   "mean_peak_response_ratio", "rise_time_(frames)", "late_early_response_ratio", "mean_during_calibration", "calibration_response")
-
-
-def _metrics_of(result: ImageResult) -> pd.DataFrame:
-    """The metrics of a readout as columns for the other readouts: '<readout>.<metric>'."""
-    cols = [m for m in READOUT_METRICS if m in result.cells]
+def _readout_columns(result: ImageResult) -> pd.DataFrame:
+    """What a readout says about the cells, for the tables of the image and of the other readouts: '<readout>.<metric>',
+    and '<readout>.valid' (whether the cell passes its quality gates)."""
+    cols = [m for m in result.cells if is_readout_metric(m) or m == "valid"]
     return result.cells[cols].reset_index(drop=True).rename(columns={m: f"{result.readout['name']}.{m}" for m in cols})
 
 
@@ -922,64 +1016,149 @@ def stage_to_rgn(result: ImageResult, sc) -> None:
 
 
 def analyze(result: ImageResult, settings: Settings) -> None:
-    """Events, sorting, metrics, classification and hits (cheap; re-run by `reapply`), with the image's own settings
-    where it has them (Settings.image). With several readouts each has its own timing and metrics, and the hit criteria
-    of the first readout can use the metrics of the others; every readout shows the same hits."""
-    linked = None
-    if result.secondaries:
-        measured = _further_settings(settings)
-        for further in result.secondaries:
-            _analyze_one(further, measured)
-        linked = pd.concat([_metrics_of(f) for f in result.secondaries], axis=1)
-    _analyze_one(result, settings, linked)
-    for further in result.secondaries:
-        further.cells["hit"] = result.cells["hit"].to_numpy()
-        others = [_metrics_of(result)] + [_metrics_of(f) for f in result.secondaries if f is not further]
-        further.cells = pd.concat([further.cells.reset_index(drop=True), *others], axis=1)
+    """Events, sorting, metrics, classification and hits (cheap; re-run by `reapply`) of an image, with its own settings
+    where it has them (Settings.image). Several readouts are treated alike: they share the timing, each has its own
+    metrics and quality gates, and the hits belong to the cell: valid in every readout, with criteria on any of them."""
+    group = result.group
+    if own := settings.image.get(result.image):
+        log.info("Own settings of this image: %s", _describe_own(own))
+    shared = _shared_events(group, settings)
+    for r in group:
+        _measure(r, settings, _events_of(r, shared, settings))
+    _calibration_gates(group, settings)
+    for r in group:
+        _validate(r, settings)
+    _find_hits(group, settings)
 
 
-def _analyze_one(result: ImageResult, settings: Settings, linked: pd.DataFrame | None = None) -> None:
-    settings = _for_readout(settings, result)
-    if settings.image.get(result.name):
-        log.info("Own settings of this image: %s", _describe_own(settings.image[result.name]))
-    settings = settings.for_image(result.name)
-    sc = settings.screening
+def _shared_events(group: list[ImageResult], settings: Settings) -> events.Events:
+    """The timing of an image: from the settings, or detected in the population means of all its readouts together (an
+    addition to the dish is at the same frame for all of them, but not every sensor shows it)."""
+    s = settings.for_image(group[0].image).events
+    traces = [(kymograph.population_mean(r.kymo), r.kymo) for r in group]  # (from the raw traces)
+    if len(group) == 1:
+        return events.determine(traces[0][0], settings_of(group[0], settings).events, traces[0][1])
+    steps = events.shared_transitions(traces, s.sensitivity)
+    ev = events.determine(traces[0][0], s, traces[0][1], found=[f for f, _ in steps])
+    seen = [f"{what} at frame {f} ({group[k].readout['name']})" for what, frame, given in (
+        ("stimulation", ev.stimulation, s.stimulation_frame), ("calibration", ev.calibration, s.calibration_frame))
+        if frame is not None and given is None for f, k in steps if f == frame]
+    if seen:
+        log.info("Used for all readouts: %s", ", ".join(seen))
+    return ev
+
+
+def _events_of(result: ImageResult, shared: events.Events, settings: Settings) -> events.Events:
+    """The timing of one readout: the shared one, unless this readout has frames of its own in the settings."""
+    result.shared_events, result.own_frames = shared, {}
+    if not result.several:
+        return shared
+    s, e = settings.for_image(result.image).events, settings_of(result, settings).events
+    result.own_frames = {k: getattr(e, k) for k in ("stimulation_frame", "calibration_frame") if getattr(e, k) != getattr(s, k)}
+    if e == s:
+        return copy.copy(shared)
+    if e.baseline_only:
+        return events.Events(shared.n_frames, baseline_only=True, margin=e.margin)
+    stimulation = shared.stimulation if e.stimulation_frame is None else e.stimulation_frame
+    calibration = None if e.no_calibration else shared.calibration if e.calibration_frame is None else e.calibration_frame
+    log.info("%s has its own timing: stimulation frame %s, calibration frame %s", result.readout["name"], stimulation, calibration)
+    return events.Events(shared.n_frames, stimulation, calibration, baseline_only=stimulation is None and calibration is None,
+                         margin=e.margin)
+
+
+def _measure(result: ImageResult, settings: Settings, ev: events.Events) -> None:
+    """The metrics of one result, with this timing."""
+    s = settings_of(result, settings)
+    sc = s.screening
     stage_to_rgn(result, sc)
-    ev = events.determine(kymograph.population_mean(result.kymo), settings.events, result.kymo)  # (from the raw traces)
-    result.kymo_smoothed = kymograph.smooth_time(result.kymo, settings.display.smooth_traces,
-                                                 kymograph.segment_starts(ev, settings.display.smooth_mode,
+    result.kymo_smoothed = kymograph.smooth_time(result.kymo, s.display.smooth_traces,
+                                                 kymograph.segment_starts(ev, s.display.smooth_mode,
                                                                           kymograph.population_median(result.kymo)))
     result.events = ev
     result.order = events.response_order(result.kymo, ev)
     metrics = screening.compute_metrics(result.hit_kymo, ev, sc, result.additional)
     cells = pd.concat([result.base.reset_index(drop=True), metrics.drop(columns="cell")], axis=1)
-    if linked is not None:
-        cells = pd.concat([cells, linked], axis=1)
     if result.additional is not None and sc.classify_additional_channel:
         cells["class_additional"], result.classification_threshold = screening.classify_additional(
             cells["additional_channel_intensity"], sc.classification_threshold
         )
-    has_cal = ev.calibration_window.stop > ev.calibration_window.start
-    if sc.enabled and sc.manual_hits:
-        cells["valid"] = screening.validity(cells, sc, has_cal)
-        cells["hit"] = screening.manual_hits(Path(sc.manual_hits), result.name, cells["cell"])
-    elif sc.enabled:
-        cells = screening.find_hits(cells, sc, has_cal)
-    else:
-        cells["valid"] = screening.validity(cells, sc, has_cal)
-        cells["hit"] = False
     rank = np.empty(result.n_cells, dtype=int)
     rank[result.order] = np.arange(result.n_cells)
     cells["response_rank"] = rank
     result.cells = cells
 
 
+def _calibration_gates(group: list[ImageResult], settings: Settings) -> None:
+    """The calibration is shared, but it need not be one for every sensor (ionomycin raises calcium, not cAMP): a gate on
+    its response would reject every cell. A readout of which the typical cell does not reach the gate for all readouts,
+    while that of another readout does, is checked without it. (When no readout reaches it, the gate stays: then the
+    calibration itself did not work.)"""
+    gate = settings.screening.baseline_calibration_diff
+    reaches = [gate is not None and bool(r.cells["calibration_response"].median() >= gate[0]) for r in group]
+    for r, ok in zip(group, reaches, strict=True):
+        r.skip_calibration_gate = gate is not None and not ok and any(reaches)
+        if r.skip_calibration_gate and settings_of(r, settings).screening.baseline_calibration_diff is None:
+            log.warning("%s does not respond to the calibration: the calibration gate is not used for it (it can have its own "
+                        "quality gates: set them in its dashboard)", r.readout["name"])
+
+
+def _validate(result: ImageResult, settings: Settings) -> None:
+    """Which cells pass the quality gates of this result."""
+    cells, window = result.cells, result.events.calibration_window
+    cells.insert(cells.columns.get_loc("response_rank"), "valid",
+                 screening.validity(cells, settings_of(result, settings).screening, window.stop > window.start))
+    if result.several:
+        log.info("%s: %d of %d cells pass its quality gates", result.readout["name"], cells["valid"].sum(), len(cells))
+
+
+def _find_hits(group: list[ImageResult], settings: Settings) -> None:
+    """The hits of an image: one list for all its readouts. A hit passes the quality gates of every readout, and the
+    criteria, which can use the values of any of them."""
+    first = group[0]
+    sc = settings_of(first, settings).screening
+    cells = first.cells
+    if first.several:  # the cells of the image, with the values of all readouts side by side
+        own = [c for c in cells if is_readout_metric(c) or c in ("valid", "response_rank")]
+        cells = pd.concat([cells.drop(columns=own).reset_index(drop=True), *(_readout_columns(r) for r in group)], axis=1)
+        cells["valid"] = np.logical_and.reduce([r.cells["valid"].to_numpy(dtype=bool) for r in group])
+    rank = cells.pop("response_rank") if "response_rank" in cells else None
+    if sc.enabled and sc.manual_hits:
+        cells["hit"] = screening.manual_hits(Path(sc.manual_hits), first.image, cells["cell"])
+    elif sc.enabled:
+        cells = screening.find_hits(cells, sc, True, valid=cells["valid"])
+    else:
+        cells["hit"] = False
+    if rank is not None:
+        cells["response_rank"] = rank
+    for r in group:
+        r.image_cells = cells
+        if first.several:
+            r.cells["hit"] = cells["hit"].to_numpy()
+    if first.several:  # each readout also has the values of the others (the dashboards, the tables)
+        columns = {id(r): _readout_columns(r) for r in group}
+        for r in group:
+            r.cells = pd.concat([r.cells.reset_index(drop=True), *(columns[id(o)] for o in group if o is not r)], axis=1)
+    else:
+        first.cells = cells
+
+
 # ---------------------------------------------------------------- saving / loading
+
+
+def _write_labels(folder: Path, labels: np.ndarray, result: ImageResult) -> None:
+    write_tiff(folder / "labels.tif", labels.astype(np.uint16 if labels.max() < 65536 else np.float32), "YX", result.pixel_size,
+               info=result.stage_info_block)
+
+
+def save_image_cells(group: list[ImageResult]) -> None:
+    """The table of the cells of an image with several readouts, with the values of all of them (cells.tsv in its folder)."""
+    if group[0].several:
+        group[0].image_cells.to_csv(group[0].image_dir / "cells.tsv", sep="\t", index=False, float_format="%.6g")
 
 
 def save_image_outputs(result: ImageResult, labels, projection, lifetime, settings: Settings) -> None:
     d, px, fi = result.out_dir, result.pixel_size, result.frame_interval
-    write_tiff(d / "labels.tif", labels.astype(np.uint16 if labels.max() < 65536 else np.float32), "YX", px, info=result.stage_info_block)
+    _write_labels(d, labels, result)
     write_tiff(d / "intensity_projection.tif", projection, "YX", px)
     write_tiff(d / "weighted_lifetime.tif", np.nan_to_num(lifetime), "TYX", px, fi)
     write_tiff(d / "kymograph.tif", result.kymo, "YX")
@@ -989,7 +1168,7 @@ def save_image_outputs(result: ImageResult, labels, projection, lifetime, settin
     arrays = {"kymo": result.kymo} | ({"additional": result.additional} if result.additional is not None else {})
     np.savez_compressed(d / "traces.npz", **arrays)
     meta = {
-        "name": result.name, "index": result.index, "pixel_size_um": px, "frame_interval_s": fi,
+        "name": result.name, "image": result.image, "index": result.index, "pixel_size_um": px, "frame_interval_s": fi,
         "shape": list(result.shape), "n_cells": result.n_cells, "unit": result.unit,
         "stage_xy_m": result.stage_xy, "tile_size_m": result.tile_size, "tiles": result.tiles,
         "stage_info_block": result.stage_info_block, "version": __version__, "source": result.source,
@@ -1045,12 +1224,21 @@ def load_result(d: Path) -> ImageResult:
         tile_size=tuple(meta["tile_size_m"]) if meta["tile_size_m"] else None,
         tiles=[tuple(t) for t in meta["tiles"]], stage_info_block=meta["stage_info_block"],
         source=meta.get("source", ""), stage_known=meta.get("stage_known", True), readout=meta.get("readout"),
+        image=meta.get("image") or meta["name"],
     )
-    if result.readout and not (d / READOUT_FILE).exists():  # the first readout: with the further ones
-        result.secondaries = [load_result(f) for f in _readout_folders(d)]
-        for further in result.secondaries:
-            further.primary = result
     return result
+
+
+def load_image(folders: list[Path]) -> list[ImageResult]:
+    """The results of one image, one per readout (the folders of _image_folders)."""
+    group = [load_result(d) for d in folders]
+    for result in group:
+        result.group = group
+        if len(group) > 1:  # (results of before 0.1.0b9 only knew their image from readout.json)
+            result.image = json.loads((result.out_dir / READOUT_FILE).read_text(encoding="utf-8"))["image"]
+            result.name, result.image_dir = f"{result.image} · {result.readout['name']}", result.out_dir.parent
+            result.base["image"] = result.image
+    return group
 
 
 def _write_dashboard(result: ImageResult, viewer: ViewerData, settings: Settings, route=None) -> None:
@@ -1069,8 +1257,8 @@ def _routes(results: list[ImageResult], out: Path) -> dict[str, list[list[int]]]
     routes = {}
     for r in results:
         index = {int(c): i for i, c in enumerate(r.cells["cell"])}
-        routes[r.name] = [[index[int(c)] for im, c in zip(ch["image"], ch["cell"], strict=True)
-                           if str(im) == r.name and int(c) in index] for ch in chunks]
+        routes[r.image] = [[index[int(c)] for im, c in zip(ch["image"], ch["cell"], strict=True)
+                            if str(im) == r.image and int(c) in index] for ch in chunks]
     return routes
 
 
@@ -1078,13 +1266,15 @@ def _routes(results: list[ImageResult], out: Path) -> dict[str, list[list[int]]]
 
 
 def write_screening_outputs(results: list[ImageResult], settings: Settings, out: Path) -> pd.DataFrame:
-    sc = settings.screening
+    names = {n for r in results for n in (r.name, r.image)}
+    results = one_per_image(results)
+    sc = settings_of(results[0], settings).screening  # (the sort order names a readout where the images have several)
     # remove hit files of an earlier run/reapply, so that no stale chunks remain next to the new ones
     stale = re.compile(r"(hits_\d+-\d+\.tsv|HITS_.*\.rgn|hit_positions\.png)")
     for p in out.iterdir():
         if p.is_file() and stale.fullmatch(p.name):
             p.unlink()
-    all_cells = pd.concat([r.cells for r in results], ignore_index=True)
+    all_cells = pd.concat([r.image_cells for r in results], ignore_index=True)
     coord_cols = [c for c in BASE_COLUMNS if c in all_cells.columns] + (
         ["additional_channel_intensity"] if "additional_channel_intensity" in all_cells else []
     ) + (["class_additional"] if "class_additional" in all_cells else [])
@@ -1094,9 +1284,9 @@ def write_screening_outputs(results: list[ImageResult], settings: Settings, out:
     hits.insert(0, "rank", np.arange(1, len(hits) + 1))
     hits.to_csv(out / "hits.tsv", sep="\t", index=False, float_format="%.10g")
     all_hits = hits
-    run_name = _safe(results[0].name if len(results) == 1 else out.name)
+    run_name = _safe(results[0].image if len(results) == 1 else out.name)
     # only hits at real stage positions go to the microscope: (0, 0) stands in for a missing position
-    unknown = [r.name for r in results if not r.stage_known]
+    unknown = [r.image for r in results if not r.stage_known]
     if unknown and len(hits):
         left_out = hits["image"].astype(str).isin(unknown)
         for name in unknown:
@@ -1135,7 +1325,6 @@ def write_screening_outputs(results: list[ImageResult], settings: Settings, out:
     elif len(hits):
         log.warning("Hits found but no stage positions: no .rgn files written")
     log.info("Screening total: %d hits in %d cells", len(all_hits), len(all_cells))
-    names = {r.name for r in results} | {f.name for r in results for f in r.secondaries}
     for name in settings.image:
         if name not in names:
             log.warning("Own settings for image '%s' match no image of this run (images: %s)", name, ", ".join(sorted(names)))

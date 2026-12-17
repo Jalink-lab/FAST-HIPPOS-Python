@@ -24,6 +24,19 @@ def projection(stack: np.ndarray, start: int | None = None, end: int | None = No
     return np.nansum(stack[sl], axis=0).astype(np.float32)
 
 
+def combine(projections: list[np.ndarray]) -> np.ndarray:
+    """One image to find the cells in, from the projections of several readouts of them: their sum, each scaled to the
+    same brightness (its 99.5th percentile), so that the readout with the most photons does not decide alone."""
+    if len(projections) == 1:
+        return projections[0]
+    scales = [float(np.percentile(np.nan_to_num(p), 99.5)) or float(np.nanmax(p)) for p in projections]
+    used = [(p, s) for p, s in zip(projections, scales, strict=True) if s > 0]
+    if not used:
+        return projections[0]
+    mean = sum(s for _, s in used) / len(used)
+    return sum(np.nan_to_num(p) * (mean / s) for p, s in used).astype(np.float32)
+
+
 def prepare_for_cellpose(img: np.ndarray, gamma: float | None = None, saturated: float = 0.35) -> np.ndarray:
     """NaN -> mean of the darkest 5 %, optional gamma, contrast stretch with `saturated` % clipping, to uint16."""
     img = img.astype(np.float64).copy()

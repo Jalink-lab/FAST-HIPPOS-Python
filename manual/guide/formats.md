@@ -38,29 +38,49 @@ When the fit has several FLIM channels, for instance cAMP and calcium, the *Imag
 Give each readout a name, and untick one to leave it out. Fitted TIFFs can be two readouts as well: see
 [Two fitted TIFFs of one image](#linked-tiffs).
 
-- The **first ticked readout** finds the cells. All readouts are measured in exactly the same cells.
-- **Timing.** Each readout has its own stimulation and calibration, detected in its own trace. To set a frame by hand,
-  fill it in for that readout; empty means *as under Stimulation and calibration*. In the dashboard of a readout, *Apply as
-  own settings* keeps a timing for that readout of that one image.
-- **Dashboards.** *Readout* in the top bar of a dashboard, or **⇄** with the name of the other readout (++r++), switches
-  to the other readout, with the same frame, zoom and selection. The cell panel
-  shows the trace of the other readout as a dashed line on its own scale, and the scatter plot can use its values
-  (`Calcium.peak_response`, or *Calcium @ frame*).
-- **Hits.** Hit criteria belong to the first readout and can use the metrics of the other one, for instance
-  `peak_response > 0.3` AND `Calcium.peak_response < 0.1`. There is one hit list and one set of `.rgn` files, and
-  every readout shows the same hits.
-- **Files.** The first readout is directly in the folder of the image, a further readout in a subfolder with its name
-  (`plate 1\Calcium\`). `cells.tsv` and `hits.tsv` of the first readout also hold the metrics of the other readout.
-- The overview of the experiment shows the first readout.
+The readouts are equal: none of them comes before the others, and their order in the table does not matter.
+
+- **Cells.** The cells are found in the intensity of all ticked readouts together, so that a cell that is bright in only
+  one of them is found too. All readouts are measured in exactly the same cells. *Minimum cell intensity* is compared
+  with the photons of all readouts together.
+- **Timing.** The readouts share the stimulation and calibration frames, also when only one of them shows the change
+  (a calibration with ionomycin, for instance, is seen in calcium and not in cAMP). The automatic detection uses the
+  strongest change in any of the readouts. When one readout needs another frame, fill it in for that readout in the
+  table, or tick *only for …* under *Timing* in its dashboard; empty means *shared*.
+- **Quality gates.** The gates under *Screening* are used for every readout. A readout that does not respond to the
+  calibration, while another one does, is checked without the calibration gate; the log and the dashboard say so. When
+  you change the gates in the dashboard of a readout, they become the gates of that readout only, since each sensor has
+  its own range. The FLIM readouts table shows them, with a button to go back to the shared gates.
+- **Hits.** There is one hit list and one set of `.rgn` files per image, and every readout shows the same hits. A hit
+  is valid in every readout. Each hit criterion names the readout it is about, for instance
+  *cAMP · Peak response > 0.3* AND *Calcium · Peak response < 0.1* (in the files: `cAMP.peak_response`).
+- **Dashboards.** Every readout has its own dashboard. *Readout* in the top bar, or **⇄** with the name of the other
+  readout (++r++), switches to it, with the same frame, zoom and selection, and with the changes in the Screening pane
+  that are not applied yet. The screening can be changed and applied in either one. The cell panel shows the trace of the
+  other readout as a dashed line on its own scale, and the scatter plot can use its values (*Calcium · Peak response*, or
+  *Calcium @ frame*).
+- **Overview.** The [overview](overview.md#several-flim-readouts) has a row for each readout of an image, and a switch
+  to show one readout or all of them.
+- **Files.** Every readout has a folder with its name in the folder of the image (`plate 1\cAMP\`,
+  `plate 1\Calcium\`); what they share is in the folder of the image itself. See
+  [The output folder](output-folder.md#several-flim-readouts).
+
+!!! note "Cells without signal in one of the readouts"
+    Because the cells are found in all readouts together, some of them can be nearly empty in one readout (for instance
+    cells that were not transfected with that sensor), and their traces are noise there. A criterion on the *Mean intensity*
+    of that readout leaves them out of the hits.
+
+Images that were analyzed with version 0.1.0b8 or earlier, in which the first readout found the cells and held the
+results, keep working. *Re-apply* gives them the equal layout and the shared timing; to find the cells in all readouts, analyze
+them again.
 
 ### Two fitted TIFFs of one image { #linked-tiffs }
 
 When the two FLIM channels of an image were fitted and exported as two TIFFs (for instance `plate1_cAMP.tif` and
 `plate1_Ca.tif`), link them, so that they are analyzed as two readouts of one image:
 
-1. Choose the image type *Fitted TCSPC data / TauSeparation* and add the first TIFF with **Add images…**. It finds the
-   cells.
-2. Click **＋ readout** in its row and choose the second TIFF. The row then shows *＋ readout:* with its name; ✕ removes
+1. Choose the image type *Fitted TCSPC data / TauSeparation* and add the first TIFF with **Add images…**.
+2. Click **＋ readout** in its row and choose the other TIFF. The row then shows *＋ readout:* with its name; ✕ removes
    the link.
 3. In the **FLIM readouts** table, name both readouts and give each its **τ₁** and **τ₂**. A TIFF does not store the
    lifetimes of the fit, so an empty box takes τ₁ or τ₂ under *Images*.

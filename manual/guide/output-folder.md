@@ -35,6 +35,29 @@ example_screen_1/               one image: its folder in the experiment folder
 
 The `.tsv` files are tab-separated tables: open them in Excel, or in Python or R. Their columns have short names without spaces (`peak_response`); [Cell values](../reference/metrics.md) gives for each the name that the program shows (*Peak response*) and its meaning. The TIFF images open in Fiji.
 
+### Several FLIM readouts { #several-flim-readouts }
+
+An image with several [FLIM readouts](formats.md#flim-readouts) has a folder for each of them, with the files of its own
+values. What the readouts share is in the folder of the image:
+
+```text
+plate 1/
+├── index.html, hits.tsv, *.rgn, run_log.txt, …   the run, as above
+├── cells.tsv                  all cells, with the values of every readout (cAMP.baseline, Calcium.baseline, …)
+├── labels.tif                 the segmentation
+├── intensity_projection.tif   the image in which the cells were found (all readouts together)
+├── cAMP/                      dashboard.html, frames/, cells.tsv, lifetime_traces.tsv, weighted_lifetime.tif, …
+└── Calcium/                   the same files
+```
+
+The `valid` column of `cells.tsv` in the image folder is true for cells that are valid in every readout; `cAMP.valid` and
+`Calcium.valid` say it per readout.
+
+Results of version 0.1.0b8 or earlier have the files of the first readout in the folder of the image itself. They keep working;
+a re-apply moves them to a folder of that readout.
+
+### Results of earlier versions
+
 Results of an earlier version have the image files one level deeper (`plate 1\plate 1\dashboard.html`). They keep
 working as they are; analyzing such an image again writes it in the layout above.
 

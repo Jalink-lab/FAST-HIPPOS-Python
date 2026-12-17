@@ -15,7 +15,7 @@ import pandas as pd
 from matplotlib import colormaps
 
 from . import __version__
-from .config import CELL_MEASURES, METRICS, page_names
+from .config import CELL_MEASURES, METRICS, is_readout_metric, page_names
 from .screening import criterion_dict, criterion_text, timed_window
 from .viewer_data import FRAMES_DIR, ViewerData, float_b64, frame_urls, labels_url, png_data_url, write_frames
 
@@ -146,6 +146,9 @@ def _axis(name: str) -> str:
 
 def build_image_data(result: ImageResult, viewer: ViewerData, settings: Settings, route=None,
                      folder: Path | None = None) -> dict:
+    """settings: as they hold for this result (pipeline.settings_of)."""
+    from .pipeline import own_settings
+
     ev = result.events
     sc = settings.screening
     cells = result.cells
@@ -157,8 +160,9 @@ def build_image_data(result: ImageResult, viewer: ViewerData, settings: Settings
         "version": __version__,
         "names": page_names(),  # readable names and tooltips of the cell values
         "name": result.name,
+        "image": result.image,  # (with several readouts the name is '<image> · <readout>')
         # the image's own settings (Settings.image), if any: shown in the dashboard and kept by 'Apply to all images'
-        "own_settings": settings.image.get(result.name) or None,
+        "own_settings": own_settings(settings, result) or None,
         "unit": result.unit,
         "is_lifetime": result.unit.startswith("Lifetime"),
         "n_cells": result.n_cells,
@@ -249,31 +253,61 @@ def run_files(image_dir: Path) -> list[str]:
     after the dashboards."""
     keep = re.compile(r"\.(tsv|rgn|png|txt|toml)$", re.IGNORECASE)
     own = sorted(f.name for f in image_dir.iterdir() if f.is_file() and keep.search(f.name))
-    if (image_dir / "run.json").exists():  # a run of one image, directly in this folder
-        return sorted({*own, "run_summary.tsv"})
-    run = {f.name for f in image_dir.parent.iterdir() if f.is_file() and keep.search(f.name)} | {"run_summary.tsv"}
-    return own + ["../" + n for n in sorted(run)]
+    files, folder, up = own, image_dir, ""
+    while not (folder / "run.json").exists() and len(up) < 6:  # the folder of the image (several readouts), that of the run
+        folder, up = folder.parent, up + "../"
+        files = files + [up + n for n in sorted(f.name for f in folder.iterdir() if f.is_file() and keep.search(f.name))]
+    summary = up + "run_summary.tsv"
+    return files if summary in files else files + [summary]
+
+
+def _event_frames(ev) -> dict:
+    return {"stimulation": ev.stimulation, "calibration": ev.calibration, "baseline_only": ev.baseline_only, "margin": ev.margin,
+            "detected": ev.detected}
+
+
+def _gates(s) -> dict:
+    """The quality gates (of ScreeningSettings or ReadoutGates) as the page has them."""
+    return {"baseline_calibration_diff": list(s.baseline_calibration_diff) if s.baseline_calibration_diff else None,
+            "max_baseline_deviation": s.max_baseline_deviation}
 
 
 def _readout_data(result: ImageResult, settings: Settings, own_viewer: ViewerData | None = None) -> dict:
-    """The other readouts of the image: links to their dashboards, and the traces of the other one for the cell panel."""
+    """The other readouts of the image: links to their dashboards, and of the next one the traces, its timing and quality
+    gates (the page computes its values live too, so that every readout shows the same hits)."""
     if not result.readout:
         return {}
-    first = result.primary or result
-    group = [first, *first.secondaries]
-    data = {"readout": result.readout | {"first": result is first}}
-    if len(group) < 2:
+    from .pipeline import settings_of
+
+    data = {"readout": result.readout}
+    if not result.several:
         return data
-    def href(other):
-        if other is result:
-            return "dashboard.html"
-        return f"{other.out_dir.name}/dashboard.html" if result is first else ("../dashboard.html" if other is first
-                                                                                  else f"../{other.out_dir.name}/dashboard.html")
-    data["readouts"] = [{"name": r.readout["name"], "href": href(r), "current": r is result} for r in group]
-    other = next(r for r in group if r is not result)
-    lo, hi = display_range(other, settings)
-    data["partner"] = {"name": other.readout["name"], "kymo": float_b64(other.kymo), "min": lo, "max": hi}
-    data["partner"]["viewer"] = _partner_viewer(other, href(other).removesuffix("dashboard.html"), own_viewer)
+    group = result.group
+    given = {r.channel: r for r in settings.input.readouts}
+
+    def own(r):  # what the settings give this readout for itself (None: as for all readouts)
+        e = given.get(r.readout["channel"])
+        return {"stimulation_frame": e and e.stimulation_frame, "calibration_frame": e and e.calibration_frame,
+                "gates": _gates(e.gates) if e and e.gates else None}
+
+    data["readouts"] = [{"name": r.readout["name"], "channel": r.readout["channel"], "href": f"../{r.out_dir.name}/dashboard.html",
+                         "current": r is result, "own": own(r)} for r in group]
+    # what the readouts share, and where this one differs from it
+    ev = settings.for_image(result.image).events
+    data["shared"] = {"events": _event_frames(result.shared_events or result.events), "gates": _gates(settings.screening),
+                      "event_settings": {k: getattr(ev, k) for k in ("stimulation_frame", "calibration_frame", "no_calibration")}}
+    data["own_frames"], data["own_gates"] = result.own_frames, own(result)["gates"] is not None
+    data["own_parts"] = {"image": settings.image.get(result.image) or {}, "readout": settings.image.get(result.name) or {}}
+    # the cell values that each readout has for itself: named '<readout>.<value>' in the hit criteria
+    data["readout_metrics"] = [m for m in [*METRICS, *CELL_MEASURES] if is_readout_metric(m)]
+    other = group[(group.index(result) + 1) % len(group)]
+    theirs = settings_of(other, settings)
+    lo, hi = display_range(other, theirs)
+    data["partner"] = {
+        "name": other.readout["name"], "kymo": float_b64(other.kymo), "min": lo, "max": hi,
+        "events": _event_frames(other.events), "own_frames": other.own_frames,
+        "gates": _gates(theirs.screening), "own_gates": own(other)["gates"] is not None,
+        "viewer": _partner_viewer(other, f"../{other.out_dir.name}/", own_viewer)}
     return data
 
 
@@ -292,20 +326,21 @@ def _partner_viewer(other: ImageResult, folder: str, own: ViewerData | None) -> 
 
 
 def write_image_dashboard(result: ImageResult, viewer: ViewerData, settings: Settings, route=None) -> Path:
+    from .pipeline import settings_of
+
     path = result.out_dir / "dashboard.html"
-    data = build_image_data(result, viewer, settings, route, folder=result.out_dir)
+    data = build_image_data(result, viewer, settings_of(result, settings), route, folder=result.out_dir)
     data["files"] = run_files(result.out_dir)
     data |= _readout_data(result, settings, viewer)
     if result.readout:
         data["screen"]["metrics"] = data["screen"]["metrics"] | {
-            c: f"{c.split('.', 1)[1]} of the readout {c.split('.', 1)[0]}" for c in result.cells.columns if "." in c}
-    exp = settings.input.experiment
+            c: f"{c.split('.', 1)[1]} of the readout {c.split('.', 1)[0]}" for c in result.cells.columns if "." in c and not c.endswith(".valid")}
+    # ↑ Overview: that of the experiment, else that of the run (above a folder per image and one per readout, if any)
+    exp = Path(settings.input.experiment).resolve() if settings.input.experiment else None
     here = result.out_dir.resolve()
-    if exp and here.parent == Path(exp).resolve():  # ↑ Overview: that of the experiment (a run of one image in it)
-        data["overview_href"] = "../index.html"
-    elif exp and here.parent.parent == Path(exp).resolve():  # (a run with a folder per image)
-        data["overview_href"] = "../../index.html"
-    elif (here / "run.json").exists():  # a run of one image, not in an experiment: its own overview
-        data["overview_href"] = "index.html"
+    for up, folder in enumerate([here, *here.parents][:4]):
+        if folder == exp or (exp not in here.parents and (folder / "run.json").exists()):
+            data["overview_href"] = "../" * up + "index.html"
+            break
     path.write_text(_embed(_dashboard_template(), data), encoding="utf-8")
     return path

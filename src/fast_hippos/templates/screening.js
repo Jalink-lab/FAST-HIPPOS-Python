@@ -155,7 +155,8 @@ const FHScreen = (() => {
     return a;
   }
 
-  // Validity gates and criteria -> {valid, hit, pass: {metric: Uint8Array}}
+  // Validity gates and criteria -> {valid, all, hit, pass: {metric: Uint8Array}}. Several readouts: cols also has the
+  // values of the others ('<readout>.<metric>'), with '<readout>.valid' for their gates; all = valid in every readout
   function hits(cols, N, p, hasCalibration) {
     const valid = new Uint8Array(N), hit = new Uint8Array(N), pass = {};
     const gate = p.baseline_calibration_diff, dev = p.max_baseline_deviation;
@@ -165,6 +166,8 @@ const FHScreen = (() => {
       if (dev !== null && dev !== undefined) ok = ok && Math.abs(cols.baseline_offset_from_population[i]) <= dev;
       valid[i] = ok ? 1 : 0;
     }
+    const all = valid.slice();
+    for (const k of Object.keys(cols)) if (k.endsWith(".valid")) for (let i = 0; i < N; i++) if (!(+cols[k][i] > 0)) all[i] = 0;
     // AND criteria must all pass; of the OR criteria at least one must pass (criterion.logic, default p.logic)
     const crits = (p.criteria || []).map((c, k) => [c, k]).filter(([c]) => c.metric in cols && (!isGate(c) || c.metric2 in cols));
     const isAnd = (c) => String(c.logic || p.logic).toUpperCase() === "AND";
@@ -177,10 +180,10 @@ const FHScreen = (() => {
       for (let i = 0; i < N; i++) {
         let r = ands.every(a => a[i] === 1);
         if (ors.length) r = r && ors.some(a => a[i] === 1);
-        hit[i] = valid[i] && r ? 1 : 0;
+        hit[i] = all[i] && r ? 1 : 0;
       }
     }
-    return { valid, hit, pass };
+    return { valid, all, hit, pass };
   }
 
   // Cell order on mean response (whole trace if there is no response window); NaN first, stable.
@@ -328,6 +331,6 @@ const FHScreen = (() => {
     return r.value;
   }
 
-  return { windows, timedWindow, populationMedian, stepFrames, segmentStarts, segmentBounds, smooth, metrics, hits, order, otsuLog10, routeSteps, optimizePath, isGate, gatePoints, inPolygon, gatePass };
+  return { windows, timedWindow, medianOf, populationMedian, stepFrames, segmentStarts, segmentBounds, smooth, metrics, hits, order, otsuLog10, routeSteps, optimizePath, isGate, gatePoints, inPolygon, gatePass };
 })();
 if (typeof module !== "undefined") module.exports = FHScreen;

@@ -31,14 +31,23 @@ GATES = ("baseline_calibration_diff", "max_baseline_deviation")
 
 
 @dataclass
+class ReadoutGates:
+    """The quality gates of one readout, in its own units (None = off)."""
+    baseline_calibration_diff: tuple[float, float] | None = None
+    max_baseline_deviation: float | None = None
+
+
+@dataclass
 class ReadoutSettings:
-    """One FLIM channel of a .lif with a LAS X fit, or one of two linked fitted TIFFs (InputSettings.readout_files),
-    analyzed on the cells of the first readout."""
-    name: str = ""  # e.g. cAMP; also the folder of a further readout and the prefix of its metrics
+    """One FLIM channel of a .lif with a LAS X fit, or one of two linked fitted TIFFs (InputSettings.readout_files).
+    The readouts of an image are equal: they share its cells (found in all of them together), timing and hits."""
+    name: str = ""  # e.g. cAMP; also the folder of the readout and the prefix of its metrics
     channel: int = 1  # the FLIM channel of the fit (ch1, ch2, ...); linked TIFFs: 1 = the image, 2 = the linked file
     use: bool = True
-    stimulation_frame: int | None = None  # None: as under Stimulation and calibration
+    # only when this readout must differ from the timing that the readouts share (None: the shared frame)
+    stimulation_frame: int | None = None
     calibration_frame: int | None = None
+    gates: ReadoutGates | None = None  # its own quality gates; None: those under Screening
     # the lifetimes of the components, for linked TIFFs (a .lif has them in its fit); None: tau1 / tau2 of [input]
     tau1: float | None = None
     tau2: float | None = None
@@ -332,6 +341,12 @@ def new_column(name):
         return name
     readout, dot, base = name.rpartition(".")
     return f"{readout}.{RENAMED_COLUMNS.get(base, base)}" if dot else RENAMED_COLUMNS.get(base, base)
+
+
+# the cell values that every FLIM readout of an image has for itself: '<readout>.<metric>' when there are several (the
+# others, such as the area and the additional channel, belong to the cell)
+def is_readout_metric(name: str) -> bool:
+    return (name in METRICS and name != "additional_channel_intensity") or name == "mean_intensity"
 
 
 # settings that name a cell value, per settings class

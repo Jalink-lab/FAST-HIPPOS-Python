@@ -5,7 +5,7 @@ const tOffset = (im) => (S.align && im.events.stimulation !== null ? (im.events.
 const bandsOf = (im) => (S.hitsOnly && im.BH ? im.BH : im.B);
 function drawLegend() {
   const ks = selected();
-  $("legend").innerHTML = ks.map(k => `<button class="lchip ${S.hidden.has(k) ? "off" : ""}" data-k="${k}" title="${esc(IM[k].name)}: click to ${S.hidden.has(k) ? "show" : "hide"} its curve"><span class="sw" style="background:${imgColor(k)}"></span><span class="n">${esc(IM[k].name)}</span></button>`).join("");
+  $("legend").innerHTML = ks.map(k => `<button class="lchip ${S.hidden.has(k) ? "off" : ""}" data-k="${k}" title="${esc(IM[k].name)}: click to ${S.hidden.has(k) ? "show" : "hide"} its curve"><span class="sw" style="background:${imgColor(k)}"></span><span class="n">${esc(plotName(IM[k]))}</span></button>`).join("");
 }
 function drawResp() {
   RP.resize(); const ctx = RP.clear(0); RP.clear(1);
@@ -14,7 +14,9 @@ function drawResp() {
   let x0 = Infinity, x1 = -Infinity;
   for (const k of ks) { const im = IM[k], off = tOffset(im); x0 = Math.min(x0, -off); x1 = Math.max(x1, (im.frames - 1) * im.frame_interval - off); }
   if (!(x1 > x0)) x1 = x0 + 1;
-  RP.range(x0, x1, D.y_range[0], D.y_range[1]);
+  // the range of all images of the readouts in the plot, so that the axis does not jump when the selection changes
+  const ranges = ks.map(k => IM[k].y_range || D.y_range);
+  RP.range(x0, x1, Math.min(...ranges.map(r => r[0])), Math.max(...ranges.map(r => r[1])));
   // the windows (baseline, response, calibration) of the first image shown; a note when the others differ
   const ref = IM[ks.find(k => !IM[k].events.baseline_only && IM[k].events.stimulation !== null) ?? ks[0]], same = ks.every(k => JSON.stringify([IM[k].events.baseline, IM[k].events.response, IM[k].events.calibration_window]) ===
     JSON.stringify([ref.events.baseline, ref.events.response, ref.events.calibration_window]) && IM[k].frame_interval === ref.frame_interval);
@@ -57,7 +59,7 @@ function respHover(e) {
   const [px, py] = localXY(e, $("rph")); const ks = shown();
   if (!ks.length || !RP.inside(px, py)) { showTip(null); return; }
   const t = RP.iX(px), rows = ks.map(k => { const im = IM[k], B = bandsOf(im); if (!B) return ""; const f = Math.round((t + tOffset(im)) / im.frame_interval);
-    if (f < 0 || f >= im.frames) return ""; return `<span class="sw" style="background:${imgColor(k)}"></span> ${esc(im.name)}: ${fmt(B[2 * im.frames + f])} <span class="muted">(${fmt(B[im.frames + f])}–${fmt(B[3 * im.frames + f])})</span>`; }).filter(Boolean);
+    if (f < 0 || f >= im.frames) return ""; return `<span class="sw" style="background:${imgColor(k)}"></span> ${esc(plotName(im))}: ${fmt(B[2 * im.frames + f])} <span class="muted">(${fmt(B[im.frames + f])}–${fmt(B[3 * im.frames + f])})</span>`; }).filter(Boolean);
   showTip(`<b>t = ${fmt(t, 1)} s</b><br>${rows.join("<br>")}`, e);
 }
 
@@ -102,16 +104,20 @@ function drawDistributions(ctx, ks, m) {
     if (hit) { ctx.strokeStyle = withAlpha(css("--hit"), 0.9 * fade); ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < im.n_shown; i++) { if (!hit[i]) continue; const v = vals[i]; if (!Number.isFinite(v)) continue; const x = MP.X(v); ctx.moveTo(x, top + h - 7); ctx.lineTo(x, top + h); } ctx.stroke(); }
     ctx.fillStyle = col; ctx.fillRect(8, top + h / 2 - 5, 10, 10);
     ctx.fillStyle = hov === k ? css("--text") : css("--muted"); ctx.textBaseline = "middle"; ctx.textAlign = "left";
-    let name = im.name; while (name.length > 3 && ctx.measureText(name).width > MP.m.l - 34) name = name.slice(0, -2);
-    ctx.fillText(name === im.name ? name : name + "…", 24, top + h / 2);
+    const full = plotName(im); let name = full; while (name.length > 3 && ctx.measureText(name).width > MP.m.l - 34) name = name.slice(0, -2);
+    ctx.fillText(name === full ? name : name + "…", 24, top + h / 2);
   });
   // thresholds of the hit criteria on this value
   // (in an experiment whose samples used other criteria there is no one threshold: then none is drawn)
   const mixedCriteria = EXP && (D.differences || []).some(d => d.setting === "screening.criteria");
-  for (const c of (mixedCriteria ? [] : D.criteria).filter(c => c.metric === m)) for (const v of [c.value, c.op === "between" ? c.value2 : null]) {
-    if (v === null || !(v > a && v < b)) continue; const x = MP.X(v);
-    ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--text"); ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(x, MP.m.t - 4); ctx.lineTo(x, MP.m.t + MP.ph); ctx.stroke(); ctx.restore();
-  }
+  // (a criterion on one of several readouts: in the rows of that readout)
+  for (const c of mixedCriteria ? [] : D.criteria) ks.forEach((k, r) => {
+    if (c.metric !== m && c.metric !== `${IM[k].readout}.${m}`) return;
+    for (const v of [c.value, c.op === "between" ? c.value2 : null]) {
+      if (v === null || !(v > a && v < b)) continue; const x = MP.X(v), top = MP.m.t + r * ROW_H;
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--text"); ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(x, top - 4); ctx.lineTo(x, top + ROW_H - 4); ctx.stroke(); ctx.restore();
+    }
+  });
   // x axis
   ctx.fillStyle = css("--muted"); ctx.textAlign = "center"; ctx.textBaseline = "top";
   const ticks = S.logx ? logTicks(a, b) : niceTicks(a, b, Math.max(2, Math.floor(MP.pw / 80)));
@@ -176,7 +182,7 @@ function fitTable(fits) {
   if (!fits.length) return "";
   const model = FIT_MODELS[S.fit], names = model.names;
   const rows = fits.map(fr => {
-    const im = IM[fr.k], name = `<td class="l" title="${esc(im.name)}"><span class="sw" style="background:${imgColor(fr.k)}"></span> ${esc(im.name)}</td>`;
+    const im = IM[fr.k], name = `<td class="l" title="${esc(im.name)}"><span class="sw" style="background:${imgColor(fr.k)}"></span> ${esc(plotName(im))}</td>`;
     if (!fr.p) return `<tr>${name}<td class="l muted" colspan="${names.length + 2}">${esc(fr.error)}</td></tr>`;
     const notes = [fr.weighted ? "weighted for the sample of cells of this large image" : "", fr.dropped ? `${fr.dropped} cells with x ≤ 0 left out` : ""].filter(Boolean).join("; ");
     return `<tr${notes ? ` title="${esc(notes)}"` : ""}>${name}${fr.p.map((v, j) => `<td>${fitFmt(v)} <span class="muted">± ${fitFmt(fr.se[j])}</span></td>`).join("")}`

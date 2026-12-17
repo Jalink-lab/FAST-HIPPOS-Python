@@ -107,6 +107,10 @@ def read_overview_data(index_html: Path) -> dict:
 def _current_names(data: dict) -> dict:
     """Overview data of an earlier version: its cell values under their current names (config.RENAMED_COLUMNS)."""
     for im in data.get("images", []):
+        im.setdefault("of", im.get("name"))
+        im.setdefault("readout", None)
+        im.setdefault("n_valid_image", im.get("n_valid"))
+        im.setdefault("y_range", data.get("y_range"))
         if isinstance(im.get("cells"), dict):
             im["cells"] = {new_column(k): v for k, v in im["cells"].items()}
     if isinstance(data.get("metrics"), dict):
@@ -131,7 +135,15 @@ def comparable_settings(settings: dict) -> dict[str, object]:
                 continue
             if key in NOT_COMPARED.get(section, set()):
                 continue
-            out[f"{section}.{key}"] = value
+            out[f"{section}.{key}"] = [_readout_settings(r) for r in value] if (section, key) == ("input", "readouts") and value else value
+    return out
+
+
+def _readout_settings(r: dict) -> dict:
+    """The settings of a FLIM readout that were given (settings of an earlier version do not have all of them)."""
+    out = {k: v for k, v in r.items() if v is not None and (k, v) != ("use", True)}
+    if r.get("gates"):
+        out["gates"] = {k: v or None for k, v in r["gates"].items()}
     return out
 
 
@@ -147,9 +159,22 @@ def settings_differences(by_run: dict[str, dict]) -> list[dict]:
     return diffs
 
 
+def _reappliable(diff: dict) -> bool:
+    """Whether a re-apply can make this setting the same: also the frames and the quality gates of a readout."""
+    from .pipeline import READOUT_CHOICES, REAPPLY_SECTIONS
+
+    if diff["setting"] == "input.readouts":
+        return len({json.dumps([{k: v for k, v in r.items() if k not in READOUT_CHOICES} for r in rs or []], sort_keys=True)
+                    for rs in diff["values"].values()}) == 1
+    return diff["setting"].split(".")[0] in REAPPLY_SECTIONS
+
+
 def _short(value) -> str:
     if value is None:
         return "empty"
+    if isinstance(value, list) and value and isinstance(value[0], dict) and "channel" in value[0]:  # FLIM readouts
+        return "; ".join(" ".join([str(r.get("name") or f"ch{r['channel']}"), *(
+            f"{k.replace('_', ' ')} {json.dumps(v)}" for k, v in r.items() if k not in ("name", "channel"))]) for r in value)
     if isinstance(value, list) and value and isinstance(value[0], dict):  # criteria
         from .screening import criterion_text
 
@@ -185,12 +210,15 @@ def describe_differences(diffs: list[dict], max_runs: int = 6) -> list[str]:
 
 def build_experiment_data(experiment: Path, failed: list[str] | None = None) -> dict:
     """The overview data of all samples of an experiment folder (the images of all runs, with their sample)."""
+    from .pipeline import _image_folders
+
     experiment = Path(experiment)
     runs = run_folders(experiment)
     images, settings_by_run, notes, run_list = [], {}, [], []
     first: dict | None = None
     names = set()
     y_lo, y_hi = [], []
+    earlier = []  # images with several readouts, analyzed when the overview only had the first one
     for folder in runs:
         try:
             data = read_overview_data(folder / "index.html")
@@ -202,13 +230,17 @@ def build_experiment_data(experiment: Path, failed: list[str] | None = None) -> 
         settings_by_run[folder.name] = settings
         label = (settings.get("input") or {}).get("sample_label") or ""
         run_list.append({"name": folder.name, "href": f"{folder.name}/index.html", "label": label,
-                         "started": data.get("started"), "reapplied": data.get("reapplied"), "n_images": len(data["images"])})
+                         "started": data.get("started"), "reapplied": data.get("reapplied"), "n_images": len({im["of"] for im in data["images"]})})
         y_lo.append(data["y_range"][0]); y_hi.append(data["y_range"][1])
+        n_images = len({im["of"] for im in data["images"]})
+        if not any(im["readout"] for im in data["images"]) and any(len(found) > 1 for _, found in _image_folders(folder)):
+            earlier.append(folder.name)
         for im in data["images"]:
             im = dict(im)
-            im["image"] = im["name"]  # its own name (the tables); "name" is unique in the page
+            im["image"] = im["of"]  # its own name (the tables); "name" is unique in the page
             # in the window every image has a folder of its own, named as the image (or renamed): that name
-            im["name"] = folder.name if len(data["images"]) == 1 else f"{folder.name}: {im['name']}"
+            im["of"] = folder.name if n_images == 1 else f"{folder.name}: {im['of']}"
+            im["name"] = im["of"] + (f" · {im['readout']}" if im["readout"] else "")
             im["screened"] = bool(data.get("screening"))  # hits only for images that were screened
             names.add(im["name"])
             im["sample"], im["label"] = folder.name, label
@@ -216,24 +248,31 @@ def build_experiment_data(experiment: Path, failed: list[str] | None = None) -> 
             if im.get("href"):
                 im["href"] = f"{folder.name}/{im['href']}"
             images.append(im)
-    for k, im in enumerate(images):
-        im["index"] = k
+    numbers = {name: k for k, name in enumerate(dict.fromkeys(im["of"] for im in images))}
+    for im in images:
+        im["index"] = numbers[im["of"]]  # (the readouts of an image have its number)
+    for name in dict.fromkeys(im["readout"] for im in images):  # one range per readout, over all images
+        mine = [im for im in images if im["readout"] == name]
+        lo, hi = min(im["y_range"][0] for im in mine), max(im["y_range"][1] for im in mine)
+        for im in mine:
+            im["y_range"] = [lo, hi]
+    if earlier:
+        notes.append(f"Only the first FLIM readout is shown of {', '.join(earlier)}: analyzed with an earlier version. "
+                     "'Re-apply all images' in the FAST-HIPPOS window adds the other readouts.")
     # QC flags compared with all samples of the experiment
     stim = [i["events"]["stimulation"] for i in images if i["events"]["stimulation"] is not None]
-    stats = {"n_images": len(images),
+    stats = {"n_images": len({im["of"] for im in images}),
              "median_cells": float(pd.Series([i["n_cells"] for i in images]).median()) if images else 0,
-             "with_stimulation": len(stim),
-             "with_calibration": sum(i["events"]["calibration"] is not None for i in images),
+             "with_stimulation": len({i["of"] for i in images if i["events"]["stimulation"] is not None}),
+             "with_calibration": len({i["of"] for i in images if i["events"]["calibration"] is not None}),
              "stimulation_mode": max(set(stim), key=stim.count) if stim else None}
     screening = any(im["screened"] for im in images)
     for im in images:
         im["flags"] = [{"key": f, "level": _level(f, im), "text": QC[f]} for f in _flags(im, stats, im["screened"])]
     diffs = settings_differences(settings_by_run)
     if diffs:
-        from .pipeline import REAPPLY_SECTIONS
-
-        fixable = any(d["setting"].split(".")[0] in REAPPLY_SECTIONS for d in diffs)
-        fixed_only = any(d["setting"].split(".")[0] not in REAPPLY_SECTIONS for d in diffs)
+        fixable = any(map(_reappliable, diffs))
+        fixed_only = not all(map(_reappliable, diffs))
         notes.insert(0, "The images were not all analyzed with the same settings, so their results are not fully "
                         "comparable: " + " | ".join(describe_differences(diffs)) + "."
                         + (" 'Re-apply all images' in the FAST-HIPPOS window makes the stimulation, screening and "
@@ -282,6 +321,6 @@ def write_experiment_overview(experiment: Path, failed: list[str] | None = None)
     table.to_csv(experiment / SUMMARY_FILE, sep="\t", index=False, float_format="%.6g")
     path = experiment / "index.html"
     path.write_text(_embed(_bundle("overview", ["style.css"], OVERVIEW_JS), data), encoding="utf-8")
-    log.info("Experiment overview: %s (%d images)%s", path, len(data["images"]),
+    log.info("Experiment overview: %s (%d images)%s", path, len({im["of"] for im in data["images"]}),
              "; the images were analyzed with different settings" if data["differences"] else "")
     return path

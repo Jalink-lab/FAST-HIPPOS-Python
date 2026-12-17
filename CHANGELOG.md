@@ -2,6 +2,23 @@
 
 The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers that version as an update.
 
+## 0.1.0b9
+
+Several FLIM readouts of an image (e.g. cAMP and calcium) are equal: no readout comes before the others.
+
+- **The overview shows every readout**: a row per readout, and a *Readout* switch for one of them or all together.
+- **Cells are found in all readouts together**, so also those that are bright in only one of them.
+- **Shared timing**: the stimulation and calibration are detected over all readouts and used for each of them. A frame can
+  still be set for one readout only.
+- **The screening works the same in the dashboard of every readout**: criteria, gates, hits by hand and both Apply buttons.
+  Changes that are not applied yet go along with **⇄ Readout**.
+- **Hit criteria name their readout** (*Calcium · Peak response*), also in the window, and can use a value of any readout.
+- **Quality gates per readout**, and a hit is valid in every readout. A readout that does not respond to the
+  calibration, while another one does (such as cAMP to ionomycin), is checked without the calibration gate.
+- **A folder per readout** in the folder of the image, with the shared files (hits, `.rgn`, `cells.tsv` with the values
+  of all readouts) in the image folder. Results of earlier versions keep working; *Re-apply* gives them this layout.
+- The overview of an experiment is also made when its images have different readout settings.
+
 ## 0.1.0b8
 
 Two channels in the image, two fitted TIFFs as two readouts, and a window that behaves like a program.

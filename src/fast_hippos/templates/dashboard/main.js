@@ -77,7 +77,7 @@ const KEYS = [
   { group: "Image", keys: ["a"], show: ["A"], what: "show: lifetime / channel 2 / overlay / side by side", when: () => !$("layerL").hidden,
     act: () => { const el = $("layer"); setSelect("layer", el.options[(el.selectedIndex + 1) % el.options.length].value); } },
   { group: "Image", keys: ["F"], show: ["Shift", "F"], what: "image full screen", act: () => $("vfull").click() },
-  { group: "Image", keys: ["r"], show: ["R"], what: "switch to the other FLIM readout (same view)", when: () => !$("readoutSw").hidden, act: () => $("readoutSw").click() },
+  { group: "Image", keys: ["r"], show: ["R"], what: "switch to the other FLIM readout (same view and settings)", when: () => !$("readoutSw").hidden, act: () => $("readoutSw").click() },
   { group: "Traces", keys: ["l"], show: ["L"], what: "view: lines", act: () => setSelect("tmode", "lines") },
   { group: "Traces", keys: ["b"], show: ["B"], what: "view: bands", act: () => setSelect("tmode", "bands") },
   { group: "Traces", keys: ["d"], show: ["D"], what: "view: density", act: () => setSelect("tmode", "density") },

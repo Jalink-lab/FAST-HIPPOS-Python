@@ -11,16 +11,16 @@ function downloadChunks(base, items, label) {  // split as the run does: files o
   return parts.length;
 }
 function exportRgnImages() {
-  const ks = needSelection(); if (!ks.length) return;
+  const ks = onePerImage(needSelection()); if (!ks.length) return;
   let n = 0, files = 0, skipped = [];
-  ks.forEach((k, j) => { const im = IM[k], hits = routeOrder(im); if (!hits.length) { skipped.push(im.name); return; }
-    setTimeout(() => { files += downloadChunks(`HITS_${runName}_${safeName(im.name)}`, hits.map(h => [h.x, h.y, `Cell_${h.cell}`]), "hits"); }, 400 * n++); });
+  ks.forEach((k, j) => { const im = IM[k], hits = routeOrder(im); if (!hits.length) { skipped.push(im.of); return; }
+    setTimeout(() => { files += downloadChunks(`HITS_${runName}_${safeName(im.of)}`, hits.map(h => [h.x, h.y, `Cell_${h.cell}`]), "hits"); }, 400 * n++); });
   if (skipped.length) setTimeout(() => fhAlert(`No .rgn file for (no hits, or no stage positions): ${skipped.join(", ")}`), 400 * n + 100);
 }
 async function exportRgnSelection() {
-  const ks = needSelection(); if (!ks.length) return;
-  const items = [], skipped = ks.filter(k => IM[k].hits.length && !IM[k].has_positions).map(k => IM[k].name);
-  for (const k of ks) if (IM[k].has_positions) for (const h of IM[k].hits) if (h.x !== null) items.push([h.x, h.y, `${safeName(IM[k].name)}_Cell_${h.cell}`, h.rank ?? 1e9]);
+  const ks = onePerImage(needSelection()); if (!ks.length) return;
+  const items = [], skipped = ks.filter(k => IM[k].hits.length && !IM[k].has_positions).map(k => IM[k].of);
+  for (const k of ks) if (IM[k].has_positions) for (const h of IM[k].hits) if (h.x !== null) items.push([h.x, h.y, `${safeName(IM[k].of)}_Cell_${h.cell}`, h.rank ?? 1e9]);
   if (!items.length) { fhAlert("The selected images have no hits with stage positions."); return; }
   if (skipped.length && !await fhConfirm(`These images have no stage positions, so their hits are left out:\n${skipped.map(s => "• " + s).join("\n")}\n\nContinue?`, { ok: "Export the others" })) return;
   items.sort((a, b) => a[3] - b[3]);
@@ -32,10 +32,13 @@ async function exportRgnSelection() {
   downloadChunks(`HITS_${runName}_selection`, ordered.map(p => [p[0], p[1], p[2]]), "hits");
 }
 function exportHitsTsv() {
-  const ks = needSelection(); if (!ks.length) return;
-  const metrics = METRIC_KEYS, lines = [[...(EXP ? ["sample", "label"] : []), "image", "rank", "rgn_file", "stop", "cell", "x_m", "y_m", ...metrics].join("\t")];
+  const ks = onePerImage(needSelection()); if (!ks.length) return;
+  // several readouts: the values of each of them, as in hits.tsv
+  const ofCell = (m) => ["area_(um2)", "area_(px)", "circularity", "additional_channel_intensity"].includes(m);
+  const metrics = READOUTS.length ? [...METRIC_KEYS.filter(ofCell), ...READOUTS.flatMap(r => METRIC_KEYS.filter(m => !ofCell(m)).map(m => `${r}.${m}`))] : METRIC_KEYS;
+  const lines = [[...(EXP ? ["sample", "label"] : []), "image", "rank", "rgn_file", "stop", "cell", "x_m", "y_m", ...metrics].join("\t")];
   for (const k of ks) { const im = IM[k]; for (const h of im.hits) { const i = im.rowOfCell.get(h.cell);
-    lines.push([...(EXP ? [im.sample, im.label || ""] : []), im.image || im.name, h.rank, h.chunk, h.visit, h.cell, h.x, h.y, ...metrics.map(m => (i !== undefined && im.C[m] ? im.C[m][i] : ""))].map(tsvCell).join("\t")); } }
+    lines.push([...(EXP ? [im.sample, im.label || ""] : []), im.image || im.of, h.rank, h.chunk, h.visit, h.cell, h.x, h.y, ...metrics.map(m => (i !== undefined && column(im, m) ? column(im, m)[i] : ""))].map(tsvCell).join("\t")); } }
   download(`${runName}_hits_selected_images.tsv`, lines.join("\n"), "text/tab-separated-values");
 }
 function exportImagesTsv() {
@@ -46,18 +49,18 @@ function exportImagesTsv() {
 }
 function exportCellsTsv() {
   const ks = needSelection(); if (!ks.length) return;
-  const keys = [...new Set(ks.flatMap(k => Object.keys(IM[k].C)))], lines = [[...(EXP ? ["sample", "label"] : []), "image", ...keys].join("\t")];
-  for (const k of ks) { const im = IM[k]; for (let i = 0; i < im.n_shown; i++) lines.push([...(EXP ? [im.sample, im.label || ""] : []), im.image || im.name, ...keys.map(c => (im.C[c] ? im.C[c][i] : ""))].map(tsvCell).join("\t")); }
+  const keys = [...new Set(ks.flatMap(k => Object.keys(IM[k].C)))], lines = [[...(EXP ? ["sample", "label"] : []), "image", ...(READOUTS.length ? ["readout"] : []), ...keys].join("\t")];
+  for (const k of ks) { const im = IM[k]; for (let i = 0; i < im.n_shown; i++) lines.push([...(EXP ? [im.sample, im.label || ""] : []), im.image || im.of, ...(READOUTS.length ? [im.readout || ""] : []), ...keys.map(c => (im.C[c] ? im.C[c][i] : ""))].map(tsvCell).join("\t")); }
   download(`${runName}_cells_selected_images.tsv`, lines.join("\n"), "text/tab-separated-values");
 }
 function exportFitsTsv() {
   if (S.cmode !== "scatter" || !S.fit) { fhAlert("Choose a fit in the scatter plot of the Cells panel first."); return; }
   const ks = shown(); if (!ks.length) { fhAlert("Select one or more images in the table first."); return; }
   const model = FIT_MODELS[S.fit], lines = [
-    [...(EXP ? ["sample", "label"] : []), "image", "model", "equation", "x", "y", ...model.names.flatMap(n => [n, `${n}_se`]), "r2", "n", "weighted", "x_le_0_left_out", "error"].join("\t")];
+    [...(EXP ? ["sample", "label"] : []), "image", ...(READOUTS.length ? ["readout"] : []), "model", "equation", "x", "y", ...model.names.flatMap(n => [n, `${n}_se`]), "r2", "n", "weighted", "x_le_0_left_out", "error"].join("\t")];
   for (const k of ks) {
     const im = IM[k], fr = scatterFit(k);
-    lines.push([...(EXP ? [im.sample, im.label || ""] : []), im.image || im.name, S.fit, model.eq, S.metric, S.metricY,
+    lines.push([...(EXP ? [im.sample, im.label || ""] : []), im.image || im.of, ...(READOUTS.length ? [im.readout || ""] : []), S.fit, model.eq, S.metric, S.metricY,
       ...model.names.flatMap((_, j) => (fr.p ? [fr.p[j], fr.se[j]] : ["", ""])), fr.p ? fr.r2 : "", fr.n ?? "", fr.weighted ? "yes" : "no", fr.dropped || 0, fr.error || ""].map(tsvCell).join("\t"));
   }
   download(`${runName}_${S.fit}_fit_${safeName(S.metricY)}_vs_${safeName(S.metric)}.tsv`, lines.join("\n"), "text/tab-separated-values");

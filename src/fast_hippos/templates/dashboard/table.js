@@ -13,7 +13,7 @@ function cellValue(key, i) { if (key === "@value") return val(S.frame, i); const
 function drawTable() {
   TCOLS = tableColumns();
   const rows = [];
-  for (let i = 0; i < N; i++) { if (S.rows === "hits" && !HIT[i]) continue; if (S.rows === "sel" && !S.sel.has(i)) continue; if (S.rows === "valid" && !C.valid[i]) continue; rows.push(i); }
+  for (let i = 0; i < N; i++) { if (S.rows === "hits" && !HIT[i]) continue; if (S.rows === "sel" && !S.sel.has(i)) continue; if (S.rows === "valid" && !SCR.all[i]) continue; rows.push(i); }
   if (S.sortCol) { const k = S.sortCol, dir = S.sortDir; rows.sort((a, b) => { const va = cellValue(k, a), vb = cellValue(k, b); if (Number.isNaN(va)) return 1; if (Number.isNaN(vb)) return -1; return (va - vb) * dir; }); }
   tableRows = rows;
   const head = TCOLS.map(([k, l]) => `<th data-k="${k}" title="${k.startsWith("@") ? "" : esc(tipOf(k))}">${l}${S.sortCol === k ? (S.sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
@@ -31,7 +31,7 @@ function updateTableRows() {
     const i = tableRows[r], cls = ["r"]; if (S.sel.has(i)) cls.push("sel"); if (S.hover === i) cls.push("hov");
     html += `<tr class="${cls.join(" ")}" data-i="${i}">` + TCOLS.map(([k, , d]) => {
       if (k === "hit") return `<td>${HIT[i] ? '<span class="dot"></span>' : ""}</td>`;
-      if (k === "valid") return `<td>${C.valid[i] ? "✓" : "<span class=muted>✗</span>"}</td>`;
+      if (k === "valid") return `<td>${SCR.all[i] ? "✓" : "<span class=muted>✗</span>"}</td>`;
       const v = cellValue(k, i); return `<td>${Number.isNaN(v) ? "–" : d === 0 ? Math.round(v) : fmt(v, d)}</td>`;
     }).join("") + "</tr>";
   }

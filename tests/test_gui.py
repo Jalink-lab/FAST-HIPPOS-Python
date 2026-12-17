@@ -64,7 +64,7 @@ def test_output_info(tmp_path):
     (tmp_path / "index.html").write_text("x")
     info = gui.output_info(str(tmp_path))
     assert info["images"] == ["img1"]
-    assert info["run"]["images"][0] | {} == {"name": "img 1", "folder": "img1", "source": "a.tif", "cells": 5, "index": 0}
+    assert info["run"]["images"][0] == {"name": "img 1", "folder": "img1", "source": "a.tif", "cells": 5, "index": 0, "pages": ["img1"]}
     assert info["run"]["started"]  # from the folder itself for results without run.json
     s = Settings()
     s.input.files = [tmp_path / "img1" / "labels_corrected.tif"]  # an input inside a result folder: blocks a new run
@@ -325,8 +325,10 @@ def test_problem_report_leaves_out_names(tmp_path, monkeypatch):
     s = Settings().to_dict()
     s["input"]["files"] = [str(home / "secret_plate.lif"), "D:/b.tif"]
     s["input"]["readouts"] = [{"name": "MyCalcium", "channel": 2}]
+    s["screening"]["criteria"] = [{"metric": "MyCalcium.peak_response", "op": ">", "value": 0.2}]
     text = program.problem_report(s, tmp_path, tmp_path / "none.json", "test")
     assert "FAST-HIPPOS problem report" in text and "1 × .lif" in text and "1 × .tif" in text
+    assert "ch2.peak_response" in text
     assert "secret_plate" not in text and "MyCalcium" not in text and str(home) not in text
     assert "~" in text and "<user> was here" in text
 

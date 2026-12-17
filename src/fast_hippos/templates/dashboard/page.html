@@ -15,7 +15,7 @@
   <div class="htext"><h1 id="title"></h1><div class="chips" id="chips"></div></div>
 </header>
 <div class="toolbar" data-help-scope="guide/dashboard#the-top-bar">
-  <label id="readoutL" hidden title="The FLIM readout shown on this page: same cells, its own lifetimes and timing">Readout <select id="readout"></select></label>
+  <label id="readoutL" hidden title="The FLIM readout shown on this page. The readouts have the same cells and hits, and each its own values">Readout <select id="readout"></select></label>
   <button id="readoutSw" class="keyed" hidden>⇄ <span></span><kbd class="key">R</kbd></button>
   <label title="Colour scale of the lifetime (or ratio) image and plots">LUT <select id="lut"></select></label>
   <label title="Range of the colour scale and the lifetime axes; values outside it get the first or last colour"><span id="rangeName">Lifetime</span> <input id="dmin" type="number" step="any"> – <input id="dmax" type="number" step="any"></label>
@@ -118,6 +118,7 @@
           <label title="First frame with the calibration stimulus, which gives the maximal response (0-based). Empty = no calibration">cal <input id="evc" type="number" min="0" step="1" placeholder="–"></label>
           <label title="Frames left out just before the stimulation and the calibration, because the change may already start there">margin <input id="evm" type="number" min="0" step="1"></label>
           <label title="No stimulus in this experiment: the whole time-lapse is baseline"><input id="evb" type="checkbox"> baseline only</label>
+          <label id="evownL" hidden title="On: these frames only count for this readout. Off: the readouts of the image share the timing"><input id="evown" type="checkbox"> only for <span class="thisreadout"></span></label>
           <button id="evauto" class="small" title="Back to the frames of the analysis run (detected automatically or set in the settings)">reset</button>
         </div>
         <div class="row">
@@ -134,6 +135,7 @@
       </div>
       <div class="card gates">
         <h3 data-help="guide/choosing-hits#quality-gates" title="Checks that remove unreliable cells before the criteria are applied. Cells that pass all switched-on gates are 'valid'.">Quality gates <span class="hint">every hit must pass</span></h3>
+        <div class="muted gnote" id="gnote" hidden><span id="gnotetext"></span> <button id="gshared" class="small" hidden title="Use the gates that are set for all readouts (under Screening in the window)">use the shared gates</button></div>
         <div class="gate"><label title="Only cells whose calibration response (calibration − baseline) lies in this range; the histogram shows all cells"><input id="g1" type="checkbox"> calibration − baseline</label><span class="n" id="g1n"></span>
           <canvas id="g1h" class="hs"></canvas><span class="vals"><input id="g1a" type="number" step="any" title="Lowest allowed calibration response; or drag in the histogram"> – <input id="g1b" type="number" step="any" title="Highest allowed calibration response"> <span class="gunit">ns</span></span></div>
         <div class="gate"><label title="Only cells whose baseline differs at most this much from the population's: removes dead or badly segmented cells"><input id="g2" type="checkbox"> |baseline − population| ≤</label><span class="n" id="g2n"></span>

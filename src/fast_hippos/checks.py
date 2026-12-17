@@ -120,6 +120,30 @@ def check_inputs(settings: Settings, samples: bool = False, only: dict[str, list
                 and e.calibration_frame <= e.stimulation_frame):
             problems.append(f"The calibration frame ({e.calibration_frame}) must come after the stimulation frame "
                             f"({e.stimulation_frame}) ({where}).")
+    return problems + _check_readouts(settings)
+
+
+def _check_readouts(settings: Settings) -> list[str]:
+    """The FLIM readouts: names that differ, frames in the right order, and hit criteria on readouts that are analyzed."""
+    problems, ev, sc = [], settings.events, settings.screening
+    used = [r for r in settings.input.readouts if r.use]
+    names = [r.name.strip() or f"ch{r.channel}" for r in used]
+    for name in dict.fromkeys(names):
+        if [safe_name(n).lower() for n in names].count(safe_name(name).lower()) > 1:
+            problems.append(f"Two FLIM readouts are named {name}: give each its own name (Images).")
+            break
+    for r, name in zip(used, names, strict=True):
+        if "." in name:
+            problems.append(f"The name of a FLIM readout cannot have a point in it: {name} (Images).")
+        stim = r.stimulation_frame if r.stimulation_frame is not None else ev.stimulation_frame
+        cal = r.calibration_frame if r.calibration_frame is not None else ev.calibration_frame
+        own = r.stimulation_frame is not None or r.calibration_frame is not None
+        if own and not ev.baseline_only and not ev.no_calibration and stim is not None and cal is not None and cal <= stim:
+            problems.append(f"The calibration frame ({cal}) must come after the stimulation frame ({stim}) (readout {name}, Images).")
+    if used and sc.enabled and not sc.manual_hits:
+        asked = {m.rpartition(".")[0] for c in sc.criteria for m in (c.metric, c.metric2) if m and "." in m}
+        for name in sorted(asked - set(names)):
+            problems.append(f"A hit criterion uses the readout {name}, which is not analyzed (it analyzes {', '.join(names)}; Screening).")
     return problems
 
 

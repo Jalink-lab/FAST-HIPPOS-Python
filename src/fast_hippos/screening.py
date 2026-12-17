@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from skimage.filters import threshold_otsu
 
-from .config import CELL_MEASURES, METRICS, Criterion, ScreeningSettings, metric_label
+from .config import CELL_MEASURES, METRICS, Criterion, ScreeningSettings, is_readout_metric, metric_label
 from .events import Events
 
 log = logging.getLogger(__name__)
@@ -182,10 +182,11 @@ def evaluate(criterion: Criterion, values: pd.Series) -> pd.Series:
     raise ValueError(f"Criterion on '{criterion.metric}': op must be '<', '>' or 'between'")
 
 
-def find_hits(df: pd.DataFrame, settings: ScreeningSettings, has_calibration: bool) -> pd.DataFrame:
-    """Add 'valid', 'pass_<metric>' and 'hit' columns. AND/OR is applied to booleans (fixes issue I7)."""
+def find_hits(df: pd.DataFrame, settings: ScreeningSettings, has_calibration: bool, valid: pd.Series | None = None) -> pd.DataFrame:
+    """Add 'valid', 'pass_<metric>' and 'hit' columns. AND/OR is applied to booleans (fixes issue I7). valid: which
+    cells pass the quality gates, when that is known already (several readouts: those of all of them)."""
     df = df.copy()
-    df["valid"] = validity(df, settings, has_calibration)
+    df["valid"] = validity(df, settings, has_calibration) if valid is None else valid
     if settings.random_hits:
         rng = np.random.default_rng(settings.random_seed)
         hits = rng.choice(len(df), size=min(settings.random_hits, len(df)), replace=False)
@@ -197,7 +198,8 @@ def find_hits(df: pd.DataFrame, settings: ScreeningSettings, has_calibration: bo
     for k, crit in enumerate(settings.criteria):
         for metric in (crit.metric, crit.metric2) if is_gate(crit) else (crit.metric,):
             if metric not in df.columns:
-                known = ", ".join([*METRICS, *CELL_MEASURES])
+                of_readouts = [c for c in df.columns if "." in c and not c.endswith(".valid")]  # (several readouts)
+                known = ", ".join([*of_readouts, *(m for m in [*METRICS, *CELL_MEASURES] if not (of_readouts and is_readout_metric(m)))])
                 raise ValueError(f"Unknown or unavailable metric '{metric}'. Known metrics: {known}")
         col = f"pass_{k + 1}_{crit.metric}" + (f"_{crit.metric2}_gate" if is_gate(crit) else "")
         df[col] = passes(crit, df)  # NaN never passes

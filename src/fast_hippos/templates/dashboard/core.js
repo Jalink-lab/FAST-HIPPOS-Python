@@ -5,6 +5,13 @@ const N = D.n_cells, T = D.n_frames, FI = D.frame_interval;
 const C = D.cells;
 
 const KR = b64f32(D.kymo), KA = b64f32(D.additional), KOTHER = D.partner ? b64f32(D.partner.kymo) : null;  // KOTHER: the other FLIM readout
+// Several FLIM readouts of one image: each has a page like this one, with its own values; they share the cells, the
+// timing (unless a readout has frames of its own) and the hits. In the settings and tables a value of a readout is
+// '<readout>.<value>'; on its own page the prefix is left out.
+const SEVERAL = !!D.shared, READOUT = D.readout ? D.readout.name : "", OWN_VALUES_OF = new Set(D.readout_metrics || []);
+const ownKey = (k) => (READOUT && k && k.startsWith(READOUT + ".") ? k.slice(READOUT.length + 1) : k);
+const fullKey = (k) => (SEVERAL && OWN_VALUES_OF.has(k) ? `${READOUT}.${k}` : k);
+const FILE_NAME = SEVERAL ? `${D.image}_${READOUT}` : D.name, IMAGE_NAME = D.image || D.name;
 for (const k of Object.keys(C)) if (k.includes(".")) C[k] = C[k].map(v => v === null ? NaN : v);  // metrics of another readout: no value never passes
 const LUTS = {}; for (const [k, v] of Object.entries(D.luts)) LUTS[k] = b64bytes(v);
 Object.keys(C).filter(k => k.startsWith("pass_")).forEach(k => delete C[k]);  // recomputed live
@@ -16,14 +23,25 @@ const SCR = {
   events: structuredClone(D.screen.events), params: structuredClone(D.screen.params),
   // hits chosen by hand in the run: the page starts with those, not with the hits of the criteria
   mode: D.screening.manual ? "selection" : "criteria", manual: new Set(D.screening.manual ? C.hit.flatMap((h, i) => (h ? [i] : [])) : []),
+  all: C.valid || [],  // the cells that are valid in every readout (recompute)
   pass: {}, route: null, routeBusy: false,
   on: !!D.screening.enabled,  // screening for hits: off = no hits at all (switched on in the pane: try criteria)
 };
+// several readouts: whether this one has frames / quality gates of its own, and the same of the other one (its values are
+// computed here too: the hits depend on them). shared: the timing of the readouts, while this one has its own
+SCR.ownFrames = SEVERAL && Object.keys(D.own_frames).length > 0; SCR.ownGates = SEVERAL && D.own_gates;
+SCR.shared = SEVERAL ? structuredClone(D.shared.events) : null; SCR.sharedTouched = false;
+SCR.other = SEVERAL ? { ownFrames: Object.keys(D.partner.own_frames).length > 0, events: structuredClone(D.partner.events), touched: false,
+  ownGates: D.partner.own_gates, gates: structuredClone(D.partner.gates) } : null;
+const ownKeys = (c) => ({ ...c, metric: ownKey(c.metric), ...(c.metric2 ? { metric2: ownKey(c.metric2) } : {}) });
+SCR.params.criteria = SCR.params.criteria.map(ownKeys); SCR.params.sort_by = ownKey(SCR.params.sort_by);
 SCR.params.smooth_mode = SCR.params.smooth_mode || "box";  // dashboards of before the choice: a plain moving mean
 SCR.params.criteria.forEach(c => { c.logic = (c.logic || SCR.params.logic || "OR").toUpperCase(); });
-const SCR0 = JSON.stringify({ events: SCR.events, params: SCR.params, mode: SCR.mode, on: SCR.on });
+const screenState = () => JSON.stringify({ events: SCR.events, params: SCR.params, mode: SCR.mode, on: SCR.on, ownFrames: SCR.ownFrames, ownGates: SCR.ownGates, shared: SCR.shared, other: SCR.other });
+const SCR0 = screenState();
 const manualKey = () => [...SCR.manual].sort((a, b) => a - b).join(","), MANUAL0 = manualKey();
 const POPMED = FHScreen.populationMedian(KR, T, N);  // for the steps at S and C (time smoothing)
+const POPMED2 = KOTHER && SEVERAL ? FHScreen.populationMedian(KOTHER, T, N) : null;
 let KS = KR, HIT = C.hit.map(Boolean), ORDER = D.order, EV = D.events;
 
 const S = {

@@ -26,6 +26,9 @@ FAST-HIPPOS shows exactly what will become the image's own settings, e.g. *stimu
 After you confirm, it re-applies the image (its hit list, `.rgn` files and the experiment overview), and the
 dashboard reloads. Other images are not changed.
 
+For an image with several [FLIM readouts](formats.md#flim-readouts) the own settings count for all its readouts. With *only
+for …* ticked under *Timing*, the frames only count for the readout of that dashboard.
+
 !!! note "Several images in one run"
     A run made with a settings file on the command line can hold several images. They keep their results, but the
     hit list, the `.rgn` files and their routes of the run are made again, so that they include the corrected image.

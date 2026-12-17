@@ -60,8 +60,9 @@ def _median(values) -> float | None:
 def response_metric(settings: Settings) -> str:
     """The response metric of the table: that of the first criterion that uses one, else peak_response."""
     for c in settings.screening.criteria:
-        if c.metric in RESPONSE_METRICS:
-            return c.metric
+        metric = c.metric.rpartition(".")[2]  # (without the name of a readout: the page shows it for each of them)
+        if metric in RESPONSE_METRICS:
+            return metric
     return "peak_response"
 
 
@@ -121,7 +122,8 @@ def _flags(img: dict, run: dict, screening: bool) -> list[str]:
         if (ev["stimulation"] is not None and run["stimulation_mode"] is not None
                 and abs(ev["stimulation"] - run["stimulation_mode"]) > 3):
             out.append("event_offset")
-    if (ev["calibration"] is not None and img["cal_delta"] is not None and img["baseline_spread"] is not None
+    # (not for a readout whose sensor does not respond to the calibration, while that of another readout of the image does)
+    if (ev["calibration"] is not None and not img.get("other_calibrates") and img["cal_delta"] is not None and img["baseline_spread"] is not None
             and abs(img["cal_delta"]) < 2 * img["baseline_spread"]):
         out.append("no_cal_response")
     if screening:
@@ -156,9 +158,16 @@ def _hit_table(hits: pd.DataFrame | None, out: Path) -> dict[tuple[str, int], di
 
 def build_overview_data(results: list[ImageResult], settings: Settings, out: Path, hits: pd.DataFrame | None = None,
                         thumbs: dict[str, str] | None = None, run: dict | None = None) -> dict:
-    """Everything the Overview page shows. hits: the run's hit list (with rank); thumbs: image name -> thumbnail;
+    """Everything the Overview page shows; an image with several FLIM readouts has an entry for each of them. hits: the run's hit list (with rank); thumbs: image name -> thumbnail;
     run: run_info of the output folder (start time)."""
     from .dashboard import auto_range
+    from .pipeline import _relative, own_settings, settings_of
+
+    def y_range(values: list[np.ndarray]) -> list[float]:
+        d = settings.display
+        lo, hi = auto_range(np.concatenate([v.ravel() for v in values])) if values else (0.0, 1.0)
+        lo, hi = lo if d.min_lifetime is None else d.min_lifetime, hi if d.max_lifetime is None else d.max_lifetime
+        return [lo, hi] if hi > lo else [lo, lo + 1]
 
     sc = settings.screening
     metric = response_metric(settings)
@@ -175,9 +184,14 @@ def build_overview_data(results: list[ImageResult], settings: Settings, out: Pat
                          and bool(np.isfinite(pd.to_numeric(cells["stage_x_(m)"], errors="coerce")).any()))
         sub = _subsample(cells, seed=r.index)
         hit_rows = cells[hit]
+        folder = _relative(r.out_dir, out)
         img = {
-            "name": r.name, "index": r.index, "folder": "." if r.out_dir == Path(out) else r.out_dir.name,
-            "href": ("dashboard.html" if r.out_dir == Path(out) else f"{r.out_dir.name}/dashboard.html") if settings.display.dashboard and dash.exists() else None,
+            "name": r.name, "index": r.index, "folder": folder,
+            # several FLIM readouts: the image they belong to, and which one this is (the hits are those of the image)
+            "of": r.image, "readout": r.readout["name"] if r.several else None,
+            "n_valid_image": int(r.image_cells["valid"].sum()),  # valid in every readout: the cells that can be hits
+            "y_range": y_range([r.kymo_smoothed]),
+            "href": ("dashboard.html" if folder == "." else f"{folder}/dashboard.html") if settings.display.dashboard and dash.exists() else None,
             "source": r.source, "n_cells": r.n_cells, "n_valid": int(valid.sum()), "n_hits": int(hit.sum()),
             "frames": r.shape[0], "frame_interval": r.frame_interval, "unit": r.unit,
             "events": ev.to_dict(),
@@ -185,6 +199,7 @@ def build_overview_data(results: list[ImageResult], settings: Settings, out: Pat
             "response": _median(cells.loc[valid, metric]) if valid.any() and metric in cells else None,
             "hit_response": _median(hit_rows[metric]) if len(hit_rows) and metric in cells else None,
             "cal_delta": _median(cells.loc[valid, "calibration_response"]) if valid.any() else None,
+            "other_calibrates": r.skip_calibration_gate,
             "baseline_spread": _median(np.abs(pd.to_numeric(cells["baseline_offset_from_population"], errors="coerce"))),
             "intensity": _median(cells["mean_intensity"]),
             "class_pos": float(np.nanmean(cells["class_additional"])) * 100 if "class_additional" in cells and len(cells) else None,
@@ -196,27 +211,27 @@ def build_overview_data(results: list[ImageResult], settings: Settings, out: Pat
             "cells": _cell_columns(sub), "n_shown": len(sub),
             "hits": [{"cell": int(h["cell"]), "x": float(h["stage_x_(m)"]) if pd.notna(h["stage_x_(m)"]) else None,
                       "y": float(h["stage_y_(m)"]) if pd.notna(h["stage_y_(m)"]) else None,
-                      **hit_info.get((r.name, int(h["cell"])), {"rank": None, "chunk": None, "visit": None})}
+                      **hit_info.get((r.image, int(h["cell"])), {"rank": None, "chunk": None, "visit": None})}
                      for _, h in hit_rows.iterrows()],
             "thumb": (thumbs or {}).get(r.name),
-            "own": settings.image.get(r.name) or None,  # the image's own settings (Settings.image)
+            "own": own_settings(settings, r) or None,  # the image's own settings (Settings.image)
         }
         images.append(img)
     stim = [i["events"]["stimulation"] for i in images if i["events"]["stimulation"] is not None]
     run_stats = {
-        "n_images": len(images),
+        "n_images": len({im["of"] for im in images}),
         "median_cells": float(np.median([i["n_cells"] for i in images])) if images else 0,
-        "with_stimulation": len(stim),
-        "with_calibration": sum(i["events"]["calibration"] is not None for i in images),
+        "with_stimulation": len({i["of"] for i in images if i["events"]["stimulation"] is not None}),
+        "with_calibration": len({i["of"] for i in images if i["events"]["calibration"] is not None}),
         "stimulation_mode": max(set(stim), key=stim.count) if stim else None,
     }
     for img in images:
         img["flags"] = [{"key": f, "level": _level(f, img), "text": QC[f]} for f in _flags(img, run_stats, sc.enabled)]
     # one y range for the response of all images, so that the axis does not jump when the selection changes
-    d = settings.display
-    lo, hi = auto_range(np.concatenate([r.kymo_smoothed.ravel() for r in results])) if results else (0.0, 1.0)
-    lo = lo if d.min_lifetime is None else d.min_lifetime
-    hi = hi if d.max_lifetime is None else d.max_lifetime
+    by_readout = {name: y_range([r.kymo_smoothed for r in results if r.several and r.readout["name"] == name])
+                  for name in dict.fromkeys(r.readout["name"] for r in results if r.several)}
+    for img in images:  # (per readout when there are several: each has its own range of values)
+        img["y_range"] = by_readout.get(img["readout"], img["y_range"])
     chunks_file = out / "hit_chunks.json"
     files = sorted(p.name for p in out.iterdir() if p.is_file() and p.suffix.lower() in (".tsv", ".rgn", ".png", ".txt",
                                                                                              ".json", ".toml", ".tif"))
@@ -224,10 +239,10 @@ def build_overview_data(results: list[ImageResult], settings: Settings, out: Pat
         "version": __version__, "names": page_names(), "title": out.name, "screening": sc.enabled,
         "unit": results[0].unit if results else "", "is_lifetime": bool(results) and results[0].unit.startswith("Lifetime"),
         "response_metric": metric,
-        "criteria": [criterion_dict(c, sc.logic) for c in sc.criteria],
+        "criteria": [criterion_dict(c, sc.logic) for c in (settings_of(results[0], settings).screening if results else sc).criteria],
         "max_hits_per_rgn": sc.max_hits_per_rgn, "optimize_path": sc.optimize_path,
         "metrics": METRICS, "qc": QC, "bands": list(BANDS), "max_cells": MAX_CELLS,
-        "y_range": [lo, hi] if hi > lo else [lo, lo + 1],
+        "y_range": y_range([r.kymo_smoothed for r in results]),
         "started": (run or {}).get("started"), "reapplied": (run or {}).get("reapplied"),
         "chunks": json.loads(chunks_file.read_text()) if sc.enabled and chunks_file.exists() else [],
         "files": files,
@@ -241,9 +256,10 @@ def summary_table(data: dict) -> pd.DataFrame:
     for i in data["images"]:
         ev = i["events"]
         rows.append({
-            "image": i["name"], "cells": i["n_cells"], "valid": i["n_valid"],
+            "image": i["of"], **({"readout": i["readout"] or ""} if any(x.get("readout") for x in data["images"]) else {}),
+            "cells": i["n_cells"], "valid": i["n_valid"],
             "valid_pct": round(100 * i["n_valid"] / i["n_cells"], 2) if i["n_cells"] else math.nan,
-            **({"hits": i["n_hits"], "hit_pct_of_valid": round(100 * i["n_hits"] / i["n_valid"], 3) if i["n_valid"] else math.nan}
+            **({"hits": i["n_hits"], "hit_pct_of_valid": round(100 * i["n_hits"] / i["n_valid_image"], 3) if i["n_valid_image"] else math.nan}
                if data["screening"] else {}),
             "median_baseline": i["baseline"], f"median_{data['response_metric']}": i["response"],
             "median_calibration_response": i["cal_delta"], "frames": i["frames"], "frame_interval_s": i["frame_interval"],

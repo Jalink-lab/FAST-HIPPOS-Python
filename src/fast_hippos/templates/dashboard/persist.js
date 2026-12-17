@@ -21,6 +21,7 @@ function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.string
 })();
 
 // ---- switching to the other FLIM readout of the image (⇄ Readout in the top bar, or R): the view goes along. The
+// settings of the Screening panel that were not applied yet go along too: they are about the image, not about one readout. The
 // image keeps showing the same: what was the second channel (the other readout) is now the first, and the other way
 // round, each with its own colours, range and brightness; frame, zoom and selection stay.
 const CARRY_KEY = "fh-readout-carry";
@@ -34,18 +35,33 @@ function carryToReadout(href) {
     if (S.layer === "ch2") display.layer = "lifetime";  // the other readout alone: that is the first channel there
   } else display.bright = S.bright;
   try {
-    sessionStorage.setItem(CARRY_KEY, JSON.stringify({ from: location.pathname, display, theme: document.documentElement.dataset.theme || "",
+    sessionStorage.setItem(CARRY_KEY, JSON.stringify({ from: location.pathname, display, screen: screeningModified() ? screenToCarry() : null, theme: document.documentElement.dataset.theme || "",
       frame: S.frame, sel: [...S.sel], view: { s: view.s, tx: view.tx, ty: view.ty, auto: view.auto } }));
   } catch { /* no storage: only the page changes */ }
-  saveState(); location.replace(href);
+  saveState(); if (SHELL && SHELL.moved) SHELL.moved(window, href);  // (the window: its list of images follows)
+  location.replace(href);
 }
-let CARRY = null;
+function screenToCarry() {
+  const p = structuredClone(SCR.params), own = { ownFrames: SCR.ownFrames, events: SCR.events, touched: SCR.ownFrames && eventsTouched, ownGates: SCR.ownGates, gates: pick(p, GATE_KEYS) };
+  for (const k of GATE_KEYS) delete p[k];
+  p.criteria.forEach(c => { c.metric = fullKey(c.metric); if (c.metric2) c.metric2 = fullKey(c.metric2); }); p.sort_by = fullKey(p.sort_by);
+  return { image: D.image, params: p, mode: SCR.mode, on: SCR.on, manual: [...SCR.manual], shared: sharedEvents(), sharedTouched: SCR.sharedTouched,
+    readouts: { [READOUT]: own, [D.partner.name]: SCR.other } };
+}
+function screenFromCarry(c) {
+  const mine = c.readouts[READOUT], other = c.readouts[D.partner.name]; if (c.image !== D.image || !mine || !other) return;
+  Object.assign(SCR.params, c.params, mine.gates); SCR.params.criteria = c.params.criteria.map(ownKeys); SCR.params.sort_by = ownKey(c.params.sort_by);
+  Object.assign(SCR, { mode: c.mode, on: c.on, manual: new Set(c.manual), shared: c.shared, sharedTouched: c.sharedTouched, other, ownFrames: mine.ownFrames, ownGates: mine.ownGates });
+  SCR.events = structuredClone(mine.ownFrames ? mine.events : c.shared); ARRIVED_TOUCHED = mine.touched || c.sharedTouched;
+}
+let CARRY = null, ARRIVED_TOUCHED = false;
 (function arriveFromReadout() {
   try { CARRY = JSON.parse(sessionStorage.getItem(CARRY_KEY) || "null"); sessionStorage.removeItem(CARRY_KEY); } catch { CARRY = null; }
   if (!CARRY || CARRY.from === location.pathname) { CARRY = null; return; }
   for (const [k, v] of Object.entries(CARRY.display || {})) if (k in S && typeof v === typeof S[k]) S[k] = v;
   if (!(S.dmax > S.dmin)) { S.dmin = D.display.min; S.dmax = D.display.max; }
   if (CARRY.theme) document.documentElement.dataset.theme = CARRY.theme;
+  if (CARRY.screen && SEVERAL) screenFromCarry(CARRY.screen);
 })();
 function restoreCarried() {  // after the panels are built: frame, selection and zoom of the other readout's page
   if (!CARRY) return;

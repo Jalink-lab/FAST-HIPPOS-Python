@@ -191,8 +191,14 @@ def problem_report(settings: dict | None, state_dir: Path, cellpose_cache: Path,
                 if plain.get(section, {}).get(k):
                     plain[section][k] = "(left out)"
         plain.pop("image", None)  # (keyed by image name)
+        names = {}  # (a hit criterion names the readout it is about: by its channel here)
         for r in plain.get("input", {}).get("readouts") or []:
-            r.pop("name", None)
+            names[r.pop("name", None)] = f"ch{r.get('channel')}"
+        screening = plain.get("screening", {})
+        for d, k in [*((c, k) for c in screening.get("criteria") or [] for k in ("metric", "metric2")), (screening, "sort_by")]:
+            name, dot, metric = str(d.get(k) or "").partition(".")
+            if dot:
+                d[k] = f"{names.get(name, 'readout')}.{metric}"
         out += ["## Images", ", ".join(f"{n} × {k}" for k, n in sorted(kinds.items())) or "none", "",
                 "## Settings (file and folder names left out)", to_toml(plain).strip(), ""]
     out += ["## The end of the window's log (gui.log)", _tail(state_dir / "gui.log", 150), ""]

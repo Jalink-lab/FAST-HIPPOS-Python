@@ -87,6 +87,7 @@ details.menu[open] > div { position: absolute; right: 0; top: calc(100% + 4px); 
 details.menu .grp { color: var(--muted); font-size: 11px; margin: 6px 4px 2px; text-transform: uppercase; letter-spacing: .04em; }
 details.menu a { color: var(--text); text-decoration: none; padding: 2px 6px; border-radius: 4px; white-space: nowrap; } details.menu a:hover { background: var(--panel2); }
 #scrapply, #scrapplyimg { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; font-weight: 600; }
+.gnote { font-size: 12px; margin-bottom: 4px; }
 .applymsg { font-size: 12px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .funnel { display: inline-grid; grid-template-columns: repeat(3, 120px); gap: 8px; margin-left: 8px; }
 .frow { position: relative; display: block; height: 18px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
