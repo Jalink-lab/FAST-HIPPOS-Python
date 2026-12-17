@@ -4,14 +4,18 @@ Python port of the FAST-HIPPOS Fiji macro: single-cell FLIM time-lapse analysis 
 screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` files for LAS X.
 
 ## Environment
-- The project folder is `C:/PythonProjects/FAST-HIPPOS-Python` (since 2026-12-02; it was in surfdrive, whose sync
+- The project folder is `C:/PythonProjects/FAST-HIPPOS-Python` on some computers and
+  `D:/ClaudeProjects/FAST-HIPPOS-Python` on others (until 2026-12-02 it was in surfdrive, whose sync
   client kept turning `.git` files into online-only placeholders and broke git). Keep the repository out of synced
   folders; GitHub is the synchronisation between computers. The old copy in surfdrive is not used any more.
-- The uv environment is `C:/PythonProjects/FAST-HIPPOS/.venv` (with the example data in `C:/PythonProjects/FAST-HIPPOS/data`):
+- On the computers with `C:/PythonProjects`, the uv environment is `C:/PythonProjects/FAST-HIPPOS/.venv` (with the example data in `C:/PythonProjects/FAST-HIPPOS/data`):
   always `export UV_PROJECT_ENVIRONMENT=C:/PythonProjects/FAST-HIPPOS/.venv` before `uv` commands, or call
   `C:/PythonProjects/FAST-HIPPOS/.venv/Scripts/python.exe` directly. FAST-HIPPOS is installed there as editable from
   this folder. The file `.venv` in the project folder is a placeholder that stops uv from making a second
   environment here: never delete it.
+- On the computers with `D:/ClaudeProjects`, the environment is a normal `.venv` in the project folder (there `.venv` is
+  not a placeholder and `UV_PROJECT_ENVIRONMENT` is not set), made with `uv sync --python 3.12 --group docs`; `uv` is
+  `D:/Software/FAST-HIPPOS/bin/uv.exe` (of the installed app). Example data: `D:/DataTemp_FH`.
 - Tests: `python -m pytest -q -p no:warnings` (~3 min); lint: `python -m ruff check src tests tools`.
 - The user's own window state is in `~/.fast_hippos` (last_settings.toml): back it up before testing the window, or
   use an isolated test window: `python tools/manual/gui_instance.py <example folder> 8766` (own home folder).
@@ -70,8 +74,13 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
 - FLIM in a .lif (since 2026-11-23): `io.lif_fits` reads LAS X's fit images; `read_lif(flim_fit=True)` adds two channels per FLIM
   channel (photons, photons x `FlimMeanPhotonArivalTime`, = the component formula within 1.6 ps; `FlimMeanDecayTime` is another
   quantity). Children under `<image>/FLIM/` keep their series numbers but are `hidden`. Raw LMSRAW photons are not read: Leica IP.
-- Readouts: `input.readouts`; the first finds the cells and holds the criteria (metrics of others = `<name>.<metric>`), a further
-  readout is a result in `<image>/<name>/` (`readout.json`), named `<image> · <name>` for its own settings.
+- Readouts (`input.readouts`, two linked TIFFs: `input.readout_files`) are equal since 0.1.0b9 (the user: "there is no
+  'preferred' FLIM channel"): never treat the first one specially. An `ImageResult` per readout in `<image>/<name>/`
+  (`readout.json`), named `<image> · <name>`, linked by `group`; the image folder holds what they share (`image_cells`,
+  hits, labels). Cells: `segmentation.combine`; timing: `events.shared_transitions`; per readout its own metrics and gates
+  (`settings_of`, `_calibration_gates`); criteria name their readout (`cAMP.peak_response`), a hit is valid in all.
+  The dashboard of each readout computes the other one live too (`recomputeOther`). Older results (first readout in the
+  image folder) are moved by `_equal_layout` on a re-apply. Tests: `tests/test_readouts.py`.
 - Screening is for Leica data only (`io.NO_SCREENING`, enforced in `checks.py`, also for re-apply).
 - The numpy override in pyproject.toml exists because Cellpose 3 declares numpy<2.1; raise it only after comparing masks.
 
