@@ -64,7 +64,7 @@ folded, and also the light or dark look (◐).
 ## The experiment
 
 Everything you analyze belongs to an experiment: a folder with one folder per image, and an overview that compares
-them. The bar at the top of the Setup page shows the open experiment:
+them. The bar *Experiment folder* at the top of the Setup page shows the open experiment:
 
 - the **menu** lists your recent experiments, and switches between them;
 - **New…** starts one in an empty folder, **Open…** opens an existing one, **Show folder** shows it in the file explorer.
@@ -86,7 +86,8 @@ experiment of one image.
 
 - **Add images…**: time-lapse `.tif` files (ImageJ hyperstacks), OME-TIFF, Leica `.lif` or Zeiss `.czi` files (see
   [Image formats](formats.md)). Every series or scene of a file is an image of its own, with a tick box in its row:
-  untick the ones you want to leave out.
+  untick the ones you want to leave out. *select all*, *unselect all* and *select all new* (only the images without
+  results) above the table tick or untick them all at once.
 - **Add tile folder…**: a folder of tiles exported from LAS X, which FAST-HIPPOS stitches by their stage positions into
   one image; see [Back to the microscope](microscope.md#tile-scans).
 - **The Images table** has one row for every image of the experiment: a **tick box**, its name (also the name of its

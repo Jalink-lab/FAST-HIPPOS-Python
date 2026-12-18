@@ -227,7 +227,7 @@ body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: no
 <div id="stopped"><img class="logo" src="__FH_LOGO__" alt="" style="width:96px;height:96px;border-radius:14px;background:#fff">
   <h2 style="margin:0" id="stopTitle">FAST-HIPPOS has stopped</h2><div class="spinner"></div><div class="muted" id="stopText">You can close this window. Start FAST-HIPPOS again to continue.</div></div>
 <div id="expBar" data-help-scope="guide/window#the-experiment">
-  <b>Experiment</b>
+  <b>Experiment folder</b>
   <select id="expSel" title="The experiment you work in: its images, results and overview. Lists your recent experiments"></select>
   <button id="expNew" title="Start a new experiment: choose or make an empty folder for it">New…</button>
   <button id="expOpen" title="Open an existing experiment folder">Open…</button>
@@ -1318,7 +1318,9 @@ function imagesHTML() {
   const tools = `<div class="itools"><button data-browse="input.files" data-kind="files" title="Add .tif, OME-TIFF, .lif or .czi files (several at once); every series or scene becomes a row">Add images…</button>`
     + `<button data-browse="input.files" data-kind="tiles" title="A folder with one TIFF per tile, exported from LAS X: stitched by the stage positions of the tiles">Add tile folder…</button><span class="sp"></span>`
     + (off ? `<span class="muted">add images to start, or choose an experiment above</span>` : !rows.length ? `<span class="muted">no images yet</span>`
-      : (nNew ? `<button class="link" data-tick="new" title="Tick all images that have no results yet">tick all new</button>` : "") + `<button class="link" data-tick="none" title="Untick all images">untick all</button>`) + `</div>`;
+      : (nNew ? `<button class="link" data-tick="new" title="Select the images that have no results yet, and only those">select all new</button>` : "")
+        + `<button class="link" data-tick="all" title="Select all images: those with results are analyzed again">select all</button>`
+        + `<button class="link" data-tick="none" title="Unselect all images">unselect all</button>`) + `</div>`;
   if (!rows.length) return `<div class="files">${tools}</div>`;
   const head = `<div class="irow head"><span></span><span>Image</span><span>Label</span><span>Status</span><span style="text-align:right">Hits</span><span></span><span></span></div>`;
   const state = (r) => {
@@ -1388,7 +1390,7 @@ async function editRow(el) {
 }
 function tickRows(what) {
   for (const r of sampleRows(true)) {
-    const want = what === "new" ? !r.has : false;
+    const want = what === "all" || (what === "new" && !r.has);
     if (r.use !== want && r.file) { const im = rowImage(r.key); if (im) im.use = want; }
   }
   saveImages(); render();
