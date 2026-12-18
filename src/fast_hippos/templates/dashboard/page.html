@@ -15,8 +15,7 @@
   <div class="htext"><h1 id="title"></h1><div class="chips" id="chips"></div></div>
 </header>
 <div class="toolbar" data-help-scope="guide/dashboard#the-top-bar">
-  <label id="readoutL" hidden title="The FLIM readout shown on this page. The readouts have the same cells and hits, and each its own values">Readout <select id="readout"></select></label>
-  <button id="readoutSw" class="keyed" hidden>⇄ <span></span><kbd class="key">R</kbd></button>
+  <span id="readoutL" hidden title="The FLIM readout of this page; the other one opens its dashboard, the view the same (R)">Readout <span class="seg" id="readout"></span></span>
   <label title="Colour scale of the lifetime (or ratio) image and plots">LUT <select id="lut"></select></label>
   <label title="Range of the colour scale and the lifetime axes; values outside it get the first or last colour"><span id="rangeName">Lifetime</span> <input id="dmin" type="number" step="any"> – <input id="dmax" type="number" step="any"></label>
   <label title="Which cells the traces, kymograph, distribution, scatter plot and cell panel show: all, the hits or the selected">Show <select id="show"><option value="all">all cells</option><option value="hits">hits</option><option value="sel">selection</option></select></label>

@@ -22,9 +22,9 @@ to select (box or lasso). *Files ▾* lists the files of the image and its run: 
 files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
 overview of the experiment, ◐ switches between light and dark.
 
-An image with two [FLIM readouts](formats.md#flim-readouts) has *Readout* in the top bar, and a button with the name
-of the other readout, e.g. **⇄ Calcium** (++r++): it switches to the dashboard of that readout with the same frame,
-zoom and selected cells, and with the changes in the [Screening pane](choosing-hits.md) that you did not apply yet. A second channel in the image stays: what was the second channel (the other readout) is then
+An image with two [FLIM readouts](formats.md#flim-readouts) has *Readout* in the top bar, with the names of both
+(*cAMP | Calcium*); the one of this page is marked. A click on the other one (or ++r++) switches to the dashboard of
+that readout with the same frame, zoom and selected cells, and with the changes in the [Screening pane](choosing-hits.md) that you did not apply yet. A second channel in the image stays: what was the second channel (the other readout) is then
 the first, each with its own colours, range and brightness, so that the image shows the same. The names are those of
 the FLIM readouts table in the window. Both dashboards show the same cells and hits.
 

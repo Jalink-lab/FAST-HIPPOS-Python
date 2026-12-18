@@ -11,7 +11,7 @@ Several FLIM readouts of an image (e.g. cAMP and calcium) are equal: no readout 
 - **Shared timing**: the stimulation and calibration are detected over all readouts and used for each of them. A frame can
   still be set for one readout only.
 - **The screening works the same in the dashboard of every readout**: criteria, gates, hits by hand and both Apply buttons.
-  Changes that are not applied yet go along with **⇄ Readout**.
+  Changes that are not applied yet go along to the other readout.
 - **Hit criteria name their readout** (*Calcium · Peak response*), also in the window, and can use a value of any readout.
 - **Quality gates per readout**, and a hit is valid in every readout. A readout that does not respond to the
   calibration, while another one does (such as cAMP to ionomycin), is checked without the calibration gate.

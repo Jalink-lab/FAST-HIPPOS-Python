@@ -77,7 +77,7 @@ const KEYS = [
   { group: "Image", keys: ["a"], show: ["A"], what: "show: lifetime / channel 2 / overlay / side by side", when: () => !$("layerL").hidden,
     act: () => { const el = $("layer"); setSelect("layer", el.options[(el.selectedIndex + 1) % el.options.length].value); } },
   { group: "Image", keys: ["F"], show: ["Shift", "F"], what: "image full screen", act: () => $("vfull").click() },
-  { group: "Image", keys: ["r"], show: ["R"], what: "switch to the other FLIM readout (same view and settings)", when: () => !$("readoutSw").hidden, act: () => $("readoutSw").click() },
+  { group: "Image", keys: ["r"], show: ["R"], what: "switch to the other FLIM readout (same view and settings)", when: () => !!D.readouts, act: () => nextReadout() },
   { group: "Traces", keys: ["l"], show: ["L"], what: "view: lines", act: () => setSelect("tmode", "lines") },
   { group: "Traces", keys: ["b"], show: ["B"], what: "view: bands", act: () => setSelect("tmode", "bands") },
   { group: "Traces", keys: ["d"], show: ["D"], what: "view: density", act: () => setSelect("tmode", "density") },
@@ -120,15 +120,11 @@ function initControls() {
   document.addEventListener("fullscreenchange", () => (document.fullscreenElement || document.body).appendChild($("tip")));
   $("play").onclick = togglePlay;
   if (D.overview_href) $("ovlink").href = D.overview_href;
-  if (D.readouts) {  // the other readout of this image: its dashboard, at the same frame
+  if (D.readouts) {  // the readouts of this image: a click (or R) opens the dashboard of another one, the view the same
     const el = $("readout"); $("readoutL").hidden = false;
-    D.readouts.forEach(r => { el.add(new Option(r.name, r.href)); if (r.current) el.value = r.href; });
-    el.onchange = () => carryToReadout(el.value);
-    // ⇄: one click to the next readout (with two: the other one), the image showing the same
-    const i = D.readouts.findIndex(r => r.current), next = D.readouts[(i + 1) % D.readouts.length];
-    const sw = $("readoutSw"); sw.hidden = false; sw.querySelector("span").textContent = next.name;
-    sw.title = `Switch to the dashboard of ${next.name} (R): same cells, frame, zoom and selection; the image keeps showing both channels`;
-    sw.onclick = () => carryToReadout(next.href);
+    D.readouts.forEach(r => { const b = document.createElement("button"); b.textContent = r.name; b.classList.toggle("on", !!r.current);
+      b.title = r.current ? `This page: ${r.name}` : `The dashboard of ${r.name} (R): same cells, frame, zoom and selection`;
+      if (!r.current) b.onclick = () => carryToReadout(r.href); el.append(b); });
   }
   // the files of the run of this image (tables, .rgn files, plots, log), grouped
   const groups = [["Tables", /\.tsv$/i], ["Stage positions (.rgn)", /\.rgn$/i], ["Plots", /\.png$/i], ["Logs and settings", /\.(txt|toml)$/i]];

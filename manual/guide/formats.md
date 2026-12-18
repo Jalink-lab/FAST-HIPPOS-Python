@@ -54,8 +54,8 @@ The readouts are equal: none of them comes before the others, and their order in
 - **Hits.** There is one hit list and one set of `.rgn` files per image, and every readout shows the same hits. A hit
   is valid in every readout. Each hit criterion names the readout it is about, for instance
   *cAMP · Peak response > 0.3* AND *Calcium · Peak response < 0.1* (in the files: `cAMP.peak_response`).
-- **Dashboards.** Every readout has its own dashboard. *Readout* in the top bar, or **⇄** with the name of the other
-  readout (++r++), switches to it, with the same frame, zoom and selection, and with the changes in the Screening pane
+- **Dashboards.** Every readout has its own dashboard. A click on the other readout under *Readout* in the top bar (or
+  ++r++) switches to it, with the same frame, zoom and selection, and with the changes in the Screening pane
   that are not applied yet. The screening can be changed and applied in either one. The cell panel shows the trace of the
   other readout as a dashed line on its own scale, and the scatter plot can use its values (*Calcium · Peak response*, or
   *Calcium @ frame*).

@@ -20,12 +20,17 @@ function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.string
   if (saved.theme) document.documentElement.dataset.theme = saved.theme;
 })();
 
-// ---- switching to the other FLIM readout of the image (⇄ Readout in the top bar, or R): the view goes along. The
+// ---- switching to the other FLIM readout of the image (Readout in the top bar, or R): the view goes along. The
 // settings of the Screening panel that were not applied yet go along too: they are about the image, not about one readout. The
 // image keeps showing the same: what was the second channel (the other readout) is now the first, and the other way
 // round, each with its own colours, range and brightness; frame, zoom and selection stay.
 const CARRY_KEY = "fh-readout-carry";
 const CARRY_DISPLAY = ["isrc", "outl", "showOutl", "smoothxy", "show", "tool", "tmode", "tcol", "tsrc", "fps", "lutAdd", "ch2", "layer"];
+function nextReadout() {  // R: the dashboard of the next readout (with two: the other one)
+  const i = D.readouts.findIndex(r => r.current);
+  carryToReadout(D.readouts[(i + 1) % D.readouts.length].href);
+}
+
 function carryToReadout(href) {
   const partner = S.ch2 === "partner", display = {};
   for (const k of CARRY_DISPLAY) display[k] = S[k];
