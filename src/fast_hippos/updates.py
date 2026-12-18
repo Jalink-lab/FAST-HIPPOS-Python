@@ -45,11 +45,13 @@ def releases_url() -> str:
 
 
 def version_key(text: str) -> tuple:
-    """Sortable version: 1.2.3.dev1 < 1.2.3a1 < 1.2.3b1 < 1.2.3rc1 < 1.2.3."""
-    m = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.?(dev|a|b|rc)(\d*))?", str(text).strip())
+    """Sortable version: 1.2.3.dev1 < 1.2.3a1 < 1.2.3b1.dev1 < 1.2.3b1 < 1.2.3rc1 < 1.2.3 (a development version of a
+    pre-release, such as a test build from the repository, comes before that pre-release)."""
+    m = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.?(dev|a|b|rc)(\d*))?(?:\.dev(\d*))?", str(text).strip())
     if not m:
         return (0,)
-    return (int(m[1]), int(m[2]), int(m[3] or 0), _RANK[m[4]] if m[4] else 9, int(m[5] or 0))
+    return (int(m[1]), int(m[2]), int(m[3] or 0), _RANK[m[4]] if m[4] else 9, int(m[5] or 0),
+            -1 if m[6] is not None else 0, int(m[6] or 0))
 
 
 def is_newer(version: str, current: str = __version__) -> bool:

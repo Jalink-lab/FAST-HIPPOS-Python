@@ -12,7 +12,7 @@ def release(tag, setup=True, **kw):
 
 
 def test_version_order():
-    order = ["0.1.0.dev1", "0.1.0a2", "0.1.0b1", "0.1.0b2", "0.1.0rc1", "0.1.0", "0.1.1", "0.2.0", "1.0.0"]
+    order = ["0.1.0.dev1", "0.1.0a2", "0.1.0b1", "0.1.0b2.dev0", "0.1.0b2", "0.1.0rc1", "0.1.0", "0.1.1", "0.2.0", "1.0.0"]
     keys = [updates.version_key(v) for v in order]
     assert keys == sorted(keys) and len(set(keys)) == len(keys)
     assert updates.is_newer("v0.1.0rc1", "0.1.0b2") and not updates.is_newer("0.1.0b2", "0.1.0rc1")
