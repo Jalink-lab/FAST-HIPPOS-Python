@@ -10,6 +10,8 @@ From handwritten notes (Bram, a colleague, Sra) and the discussion of 2026-12-23
   before: their rise is sharp); an incomplete last frame is left out by itself; *Find cells in* (all readouts or one);
   fewer files (no weighted_lifetime/intensity_projection/kymograph TIFFs, no labels.tif per readout, one .rgn and hit
   list when there is one chunk, with the visiting order in hits.tsv).
+- Step 4 done: Lock… / Unlock… / Save as a copy… (fast_hippos_lock.json; the server refuses runs, re-applies, labels,
+  series changes and Save to results); ✕ takes an experiment off the recent list; *remove unticked new* series.
 
 ## Done
 - FLIM channels are equal (folders, overview rows, screening in every dashboard) — 0.1.0b9.dev0.

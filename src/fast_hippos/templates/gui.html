@@ -161,6 +161,7 @@ body.pages header { margin-bottom: 0; }
 /* the bar of the experiment, above everything else on the Setup page */
 #expBar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 1654px; margin: 0 auto 12px; padding: 8px 12px; width: calc(100% - 32px);
   background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
+#expBar .chip.locked { background: #fdf1d8; border-color: #e6c77a; color: #6b4e00; font-weight: 600; }
 #expBar b { font-size: 13.5px; } #expBar select { flex: 0 1 460px; min-width: 180px; font-weight: 600; } #expBar .sp { flex: 1; }
 body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: none; }
 /* the images of the experiment: one table */
@@ -234,9 +235,14 @@ body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: no
 <div id="expBar" data-help-scope="guide/window#the-experiment">
   <b>Experiment folder</b>
   <select id="expSel" title="The experiment you work in: its images, results and overview. Lists your recent experiments"></select>
+  <button id="expDrop" class="small" title="Take this experiment off the list of recent experiments (its folder and results stay)">✕</button>
   <button id="expNew" title="Start a new experiment: choose or make an empty folder for it">New…</button>
   <button id="expOpen" title="Open an existing experiment folder">Open…</button>
   <button id="expShow" title="Show the experiment folder in the file explorer">Show folder</button>
+  <button id="expLock" title="A finished experiment: lock it with your name, so that its results cannot be changed any more">🔒 Lock…</button>
+  <span class="chip locked" id="expLocked" hidden></span>
+  <button id="expUnlock" hidden title="Unlock the experiment, so that its results can be changed again">Unlock…</button>
+  <button id="expCopy" hidden title="Copy the experiment to a new folder, not locked, to go on with it there">Save as a copy…</button>
   <span class="sp"></span><span class="muted" id="expInfo"></span>
 </div>
 <main>
@@ -919,6 +925,7 @@ function checks() {
     if (S.screening.classify_additional_channel && !S.input.additional_channel) add("warn", "Classification needs an additional channel");
     if (!unusedReason(FIELD["screening.criteria"])) S.screening.criteria.forEach((c, i) => { if (c.op === "inside" || c.op === "outside") return; if (c.value == null || (c.op === "between" && c.value2 == null)) add("err", `Criterion ${i + 1} needs a value`); });
   }
+  if (locked()) add("info", `The experiment is locked (${locked().name}, ${locked().date}): it can be viewed and exported, not analyzed again`);
   if (busy()) add("busy", "Reading the output folder and checking the images… (Run analysis waits until this is done)");
   else if (!out.some(c => c[0] !== "info") && sampleRows().length) add("ok", "Ready to run");
   return out;
@@ -949,6 +956,7 @@ function renderChecks() {
   $("bReapplyAll").title = n ? `Redo stimulation detection, screening and dashboards for every image of the experiment (${x.samples.map(s => s.name).join(", ")}), `
     + "with the stimulation, screening and display settings of this window; each image keeps its own segmentation and traces, "
     + "and the own settings of its single images. Then the experiment overview is updated once." : "";
+  if (locked()) for (const id of ["bRun", "bReapply", "bReapplyAll"]) { $(id).disabled = true; $(id).title = "The experiment is locked: unlock it, or save it as a copy, to change its results"; }
 }
 
 // ---------------------------------------------------------------- events
@@ -1039,6 +1047,11 @@ document.addEventListener("click", async (e) => {
     render(); return;
   }
   if (b.dataset.imgopen) { openRow(b.dataset.imgopen); return; }
+  if (b.hasAttribute("data-dropleft")) {
+    const gone = new Set(sampleRows(true).filter(r => !r.has && !r.use).map(r => r.key));
+    IMGS = IMGS.filter(i => !gone.has(imgKey(i))); saveImages(); render();
+    toast(`${plural(gone.size, "series")} removed from the list (the files stay where they are)`, 4000); return;
+  }
   if (b.dataset.imgrm) { IMGS = IMGS.filter(i => imgKey(i) !== b.dataset.imgrm); saveImages(); render(); return; }
   if (b.dataset.rolink || b.dataset.rounlink) { linkReadout(b.dataset.rolink || b.dataset.rounlink, !!b.dataset.rolink); return; }
   if (b.dataset.rogates) { const r = S.input.readouts.find(x => x.channel === +b.dataset.rogates); if (r) r.gates = null; render(); return; }
@@ -1327,8 +1340,10 @@ function editReadout(el) {
   } else r[k] = el.value === "" ? null : parseInt(el.value, 10);
   render();
 }
+// a finished experiment, locked with a typed name: read-only (no run, re-apply, labels or changes of its series)
+const locked = () => (S && S.input.experiment && (XLAST[S.input.experiment] || {}).lock) || null;
 function saveImages() {
-  if (IMGS_FOR) api("experiment_images", { path: IMGS_FOR, images: IMGS }).catch(e => toast("The image list could not be saved: " + e.message, 6000));
+  if (IMGS_FOR && !locked()) api("experiment_images", { path: IMGS_FOR, images: IMGS }).catch(e => toast("The image list could not be saved: " + e.message, 6000));
 }
 function freeName(name) {  // not the name of another image of the experiment
   const taken = new Set([...IMGS, ...analyzed()].map(i => i.name.toLowerCase()));
@@ -1361,13 +1376,14 @@ async function addImages(paths, opts = {}) {
 }
 function imagesHTML() {
   const rows = sampleRows(true), off = !S.input.experiment, cur = inExperiment(S.input.output) ? baseName(S.input.output) : "", x = XLAST[S.input.experiment] || {};
-  const nNew = rows.filter(r => !r.has).length;
-  const tools = `<div class="itools"><button data-browse="input.files" data-kind="files" title="Add .tif, OME-TIFF, .lif or .czi files (several at once); every series or scene becomes a row">Add images…</button>`
+  const nNew = rows.filter(r => !r.has).length, nLeft = rows.filter(r => !r.has && !r.use).length, ro = locked() ? " disabled" : "";
+  const tools = locked() ? `<div class="itools"><span class="muted">🔒 The experiment is locked: its series cannot be changed</span></div>` : `<div class="itools"><button data-browse="input.files" data-kind="files" title="Add .tif, OME-TIFF, .lif or .czi files (several at once); every series or scene becomes a row">Add images…</button>`
     + `<button data-browse="input.files" data-kind="tiles" title="A folder with one TIFF per tile, exported from LAS X: stitched by the stage positions of the tiles">Add tile folder…</button><span class="sp"></span>`
     + (off ? `<span class="muted">add images to start, or choose an experiment above</span>` : !rows.length ? `<span class="muted">no series yet</span>`
       : (nNew ? `<button class="link" data-tick="new" title="Select the images that have no results yet, and only those">select all new</button>` : "")
         + `<button class="link" data-tick="all" title="Select all series: those with results are analyzed again">select all</button>`
-        + `<button class="link" data-tick="none" title="Unselect all series">unselect all</button>`) + `</div>`;
+        + `<button class="link" data-tick="none" title="Unselect all series">unselect all</button>`
+        + (nLeft ? `<button class="link" data-dropleft title="Remove the unticked series without results from the list, e.g. those of another experiment in the same .lif">remove unticked new (${nLeft})</button>` : "")) + `</div>`;
   if (!rows.length) return `<div class="files">${tools}</div>`;
   const head = `<div class="irow head"><span></span><span>Series</span><span>Label</span><span>Status</span><span style="text-align:right">Hits</span><span></span><span></span></div>`;
   const state = (r) => {
@@ -1387,13 +1403,13 @@ function imagesHTML() {
       : r.readout ? `<span class="linkro" title="Another readout of this image: ${esc(r.readout)}">＋ readout: ${esc(baseName(r.readout))} <button class="link" data-rounlink="${esc(r.key)}" title="Remove the link: the image becomes a single readout again">✕</button></span>`
       : `<span class="linkro"><button class="link" data-rolink="${esc(r.key)}" title="Link another fitted TIFF of this image (e.g. the calcium fit): another readout of the same cells">＋ readout</button></span>`;
     return `<div class="irow${r.use ? "" : " skip"}${r.has ? " done" : ""}${isCur ? " current" : ""}" ${r.has ? `data-pick="${esc(r.name)}"` : ""}>`
-      + `<input type="checkbox" data-rkey="${esc(r.key)}" data-field="use" ${r.use ? "checked" : ""} ${r.file ? "" : "disabled"} title="${r.has ? "Tick to analyze this series again (its results are replaced)" : "Analyze this image (untick to leave it out)"}">`
+      + `<input type="checkbox" data-rkey="${esc(r.key)}" data-field="use" ${r.use ? "checked" : ""} ${r.file && !ro ? "" : "disabled"} title=""${r.has ? "Tick to analyze this series again (its results are replaced)" : "Analyze this image (untick to leave it out)"}">`
       + `<span class="nm">${name}<span class="src" title="${esc(r.file || "")}">${esc(where)}${meta}</span>${link}</span>`
-      + `<input type="text" data-rkey="${esc(r.key)}" data-field="label" value="${esc(r.label)}" placeholder="label (optional)" title="E.g. the condition: shown in the overview, to tell or group the images">`
+      + `<input type="text" data-rkey="${esc(r.key)}" data-field="label" value="${esc(r.label)}"${ro} placeholder="label (optional)" title="E.g. the condition: shown in the overview, to tell or group the images">`
       + `<span class="st ${cls}" title="${esc(tip)}">${esc(text)}</span>`
       + `<span class="hits">${r.sample && r.sample.hits != null ? esc(r.sample.hits) : ""}</span>`
       + (r.has ? `<button class="small" data-imgopen="${esc(r.name)}" title="Open the dashboard of this image">Open</button>` : "<span></span>")
-      + (r.has ? "<span></span>" : `<button class="small" data-imgrm="${esc(r.key)}" title="Remove this image from the experiment (its file stays where it is)">✕</button>`) + `</div>`;
+      + (r.has || ro ? "<span></span>" : `<button class="small" data-imgrm="${esc(r.key)}" title="Remove this image from the experiment (its file stays where it is)">✕</button>`) + `</div>`;
   }).join("") + "</div></div>";
 }
 function rowImage(key) {  // the entry of a row; an analyzed image of an earlier version gets one when it is changed
@@ -1462,7 +1478,13 @@ function renderExpBar() {
   const cur = S.input.experiment ? String(S.input.experiment) : "", all = cur ? [cur, ...RECENT.filter(p => !samePath(p, cur))] : RECENT;
   const html = (cur ? "" : `<option value="">(no experiment: choose New or Open)</option>`) + all.map(p => `<option value="${esc(p)}" title="${esc(p)}">${esc(baseName(p))} — ${esc(parentPath(p))}</option>`).join("");
   const sel = $("expSel"); if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
-  sel.value = cur; $("expShow").disabled = !cur;
+  sel.value = cur; $("expShow").disabled = !cur; $("expDrop").disabled = !cur;
+  const lock = locked();
+  $("expLock").hidden = !cur || !!lock; $("expUnlock").hidden = $("expCopy").hidden = $("expLocked").hidden = !lock;
+  if (lock) {
+    $("expLocked").textContent = `🔒 Locked: ${lock.name}, ${lock.date}`;
+    $("expLocked").title = "Read-only: its results can be viewed and exported, but not analyzed, re-applied or saved to" + (lock.note ? ". Note: " + lock.note : "");
+  }
   const rows = sampleRows(true), n = rows.filter(r => r.has).length, t = rows.filter(r => r.use).length;
   $("expInfo").textContent = cur ? `${plural(rows.length, "series")} · ${n} analyzed · ${t} to analyze` : "";
 }
@@ -1489,6 +1511,38 @@ async function openExperiment(path, opts = {}) {
   return true;
 }
 $("expSel").onchange = (e) => { if (e.target.value) openExperiment(e.target.value); };
+$("expDrop").onclick = () => {
+  const cur = S.input.experiment; if (!cur) return;
+  if (JOB.state === "running") { toast("An analysis is running: change the experiment when it has finished", 5000); return; }
+  rememberRecent(cur, true);
+  S.input.experiment = null; S.input.files = []; S.input.series = null; S.input.output = DEFAULTS.input.output; IMGS = []; IMGS_FOR = null;
+  render(); api("remember", { settings: S }).catch(() => {});
+  toast(`${baseName(cur)} is off the list; its folder stays (Open… brings it back)`, 5000);
+};
+$("expLock").onclick = async () => {
+  const path = S.input.experiment; if (!path) return;
+  const name = await fhPrompt(`Lock the experiment ${baseName(path)}?\n\nLocked, it is read-only: its dashboards and overview can be viewed and exported, but nothing is analyzed, re-applied or saved to its results. It can be unlocked again, or saved as a copy to go on with.\n\nYour name:`,
+    localStorage.getItem("fh-lock-name") || "", { ok: "Lock" });
+  if (name === null) return;
+  if (!name.trim()) { toast("Type your name to lock the experiment", 4000); return; }
+  try { const r = await api("experiment_lock", { path, name: name.trim() }); XLAST[path] = { ...(XLAST[path] || {}), lock: r.lock }; }
+  catch (e) { toast(e.message, 6000); return; }
+  localStorage.setItem("fh-lock-name", name.trim()); render();
+};
+$("expUnlock").onclick = async () => {
+  const path = S.input.experiment, lock = locked(); if (!path || !lock) return;
+  if (!await fhConfirm(`Unlock ${baseName(path)}?\n\nIt was locked by ${lock.name} on ${lock.date}. Unlocked, its results can be changed again: by a run, a re-apply, or Save to results in a dashboard.`, { ok: "Unlock" })) return;
+  try { await api("experiment_unlock", { path }); XLAST[path] = { ...(XLAST[path] || {}), lock: null }; } catch (e) { toast(e.message, 6000); return; }
+  render();
+};
+$("expCopy").onclick = async () => {
+  const path = S.input.experiment; if (!path) return;
+  const to = (await api("browse", { kind: "folder", title: "Save a copy of the experiment: choose or make a new, empty folder", initial: parentPath(path) })).result; if (!to) return;
+  toast(`Copying ${baseName(path)}…`, 60000);
+  try { await api("experiment_copy", { path, to }); } catch (e) { toast(e.message, 6000); return; }
+  toast(`Copied: you now work in ${to}, not locked`, 5000);
+  openExperiment(to);
+};
 $("expShow").onclick = () => api("open", { path: S.input.experiment }).catch(e => toast(e.message, 5000));
 $("expNew").onclick = async () => {
   const initial = S.input.experiment ? parentPath(S.input.experiment) : "";

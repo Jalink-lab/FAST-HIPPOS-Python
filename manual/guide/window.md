@@ -68,8 +68,10 @@ folded, and also the light or dark look (◐).
 Everything you analyze belongs to an experiment: a folder with one folder per image, and an overview that compares
 them. The bar *Experiment folder* at the top of the Analysis page shows the open experiment:
 
-- the **menu** lists your recent experiments, and switches between them;
-- **New…** starts one in an empty folder, **Open…** opens an existing one, **Show folder** shows it in the file explorer.
+- the **menu** lists your recent experiments, and switches between them; **✕** takes the open experiment off the list
+  (its folder and results stay; *Open…* brings it back);
+- **New…** starts one in an empty folder, **Open…** opens an existing one, **Show folder** shows it in the file explorer;
+- **🔒 Lock…** locks a finished experiment; see below.
 
 **Just one or a few images?** You do not have to create anything first. Click **Add images…**; with no experiment
 open, the window proposes a folder *FAST-HIPPOS* next to the images. Press *Use this folder* and **▶ Run analysis**. Screening is
@@ -77,6 +79,18 @@ off by default. With a single image, its dashboard opens when the analysis is do
 
 An experiment remembers its images, also those not analyzed yet, so the Series table is complete when you open it
 again. Experiments made with an earlier version open as they are.
+
+### Locking a finished experiment { #locking }
+
+When an experiment is finished, **🔒 Lock…** makes it read-only. Type your name: the microscope computer often has
+one shared account, so the name is not taken from the login. The bar then shows who locked it and when. A locked
+experiment can be opened, and its dashboards and overview viewed and exported, but nothing changes its results: *Run
+analysis*, the re-apply buttons, labels, changes to the Series table and *Save to results* in the dashboards are off.
+(The lock is a file `fast_hippos_lock.json` in the experiment folder.)
+
+- **Unlock…** shows who locked it, and unlocks it after you confirm.
+- **Save as a copy…** copies the experiment to a new, empty folder, not locked, and opens the copy: to try other
+  settings without touching the finished results.
 
 ## The cards
 
@@ -102,7 +116,7 @@ experiment of one series.
   results. **▶ Run analysis** first says which series are new and which are analyzed again (their results are
   replaced), then analyzes the ticked rows one after the other and updates the overview, so when you add one new
   series and run, only that series is analyzed. A label can be changed at any time, also of an
-  analyzed image, without analyzing it again. **✕** removes an image that has no results from the experiment.
+  analyzed image, without analyzing it again. **✕** removes an image that has no results from the experiment; *remove unticked new* removes all unticked series without results at once, e.g. the series of another experiment in the same `.lif`.
 - **FLIM readouts**: for a `.lif` with a LAS X fit, one row per FLIM channel, e.g. cAMP and calcium, measured in the
   same cells; the lifetimes are read from the file. The readouts share the stimulation and calibration frames, unless a
   frame is filled in here. See [Several FLIM readouts](formats.md#flim-readouts).

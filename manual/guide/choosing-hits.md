@@ -174,7 +174,7 @@ does not use them for the images it analyzes next.
 
 What you change in a dashboard first only affects that dashboard. To make it count, use one of the two **Save**
 buttons. They are only there when the dashboard was opened from the FAST-HIPPOS window (with *Dashboard* in the
-bar at the top, its menu, or via an overview), because FAST-HIPPOS itself does the work.
+bar at the top, its menu, or via an overview), because FAST-HIPPOS itself does the work. In a [locked experiment](window.md#locking) they say so and save nothing.
 
 **↻ Save to results** uses these screening settings for this image. FAST-HIPPOS redoes the screening, the hit list and the
 `.rgn` files with their route, the overview of the experiment and the dashboard. The segmentation and the traces are

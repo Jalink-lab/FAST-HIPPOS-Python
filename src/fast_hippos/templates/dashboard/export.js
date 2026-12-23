@@ -139,7 +139,9 @@ function ownToml({ image, readout }) {
 }
 async function applyTo(scope) {
   const dashboard = decodeURIComponent(location.pathname.replace(/^\/files\//, ""));
-  let info = null; try { info = (await guiApi("runinfo", { dashboard })).run; } catch { /* the questions below then name no images */ }
+  let info = null, lock = null;
+  try { const r = await guiApi("runinfo", { dashboard }); info = r.run; lock = r.locked; } catch { /* the questions below then name no images */ }
+  if (lock) { await fhAlert(`The experiment is locked (${lock.name}, ${lock.date}): its results cannot be changed.\n\nUnlock it in the FAST-HIPPOS window, or save it as a copy there, to save settings to the results.`); return; }
   const imgs = info ? info.images.map(i => i.name) : [], n = imgs.length;
   // the other images (of this run) with own settings: their own timing / response window stays theirs
   const owners = (sec) => Object.entries((info && info.image_settings) || {}).filter(([x, v]) => ![D.name, IMAGE_NAME].includes(x) && v[sec] && (!n || imgs.some(i => x === i || x.startsWith(i + " · ")))).map(([x]) => x);

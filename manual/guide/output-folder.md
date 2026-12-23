@@ -67,7 +67,8 @@ working as they are; analyzing such an image again writes it in the layout above
 
 The experiment folder holds one such folder per image, and adds `index.html` (the overview of all images),
 `experiment_summary.tsv` (its images table, with the label and the source of each image),
-`fast_hippos_experiment.json` (the images of the experiment in the window) and, after
+`fast_hippos_experiment.json` (the images of the experiment in the window), `fast_hippos_lock.json` when it is
+[locked](window.md#locking), and, after
 *Re-apply all series*, `experiment_log.txt`; see [A screen of many images](screen.md).
 
 !!! tip "Sharing"

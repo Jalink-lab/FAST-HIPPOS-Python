@@ -813,11 +813,11 @@ def experiment_info(path: str, settings: dict | None = None, job: Job | None = N
     """The samples (runs) in an experiment folder, and (with the page's settings) which of them were analyzed with
     other settings than those of the page ('differs': {sample: [settings]}; the own settings of single images and
     the settings that do not change the analysis, such as paths and display, are not compared)."""
-    from .experiment import comparable_settings, read_image_list, read_overview_data, run_folders
+    from .experiment import comparable_settings, lock_info, read_image_list, read_overview_data, run_folders
 
     folder = Path(path) if path else None
     if not folder or not folder.is_dir():
-        return {"exists": False, "samples": [], "index": False, "differs": {}, "saved": []}
+        return {"exists": False, "samples": [], "index": False, "differs": {}, "saved": [], "lock": None}
     if job is not None:
         job.roots.add(folder.resolve())
     page = comparable_settings(settings_from_plain(settings).to_dict()) if settings else None
@@ -846,14 +846,15 @@ def experiment_info(path: str, settings: dict | None = None, job: Job | None = N
             if keys:
                 differs[run.name] = keys
     return {"exists": True, "samples": samples, "index": (folder / "index.html").exists(), "differs": differs,
-            "saved": read_image_list(folder)}
+            "saved": read_image_list(folder), "lock": lock_info(folder)}
 
 
 def set_image_label(job: Job, experiment: str, name: str, label: str) -> None:
     """A new label for an analyzed image of the experiment: kept with its run and shown in the overview at once."""
-    from .experiment import run_folders, write_experiment_overview
+    from .experiment import check_unlocked, run_folders, write_experiment_overview
     from .pipeline import set_sample_label
 
+    check_unlocked(experiment)
     if job.state == "running":
         raise ValueError("An analysis is running: change the label when it has finished")
     folder = next((r for r in run_folders(Path(experiment)) if r.name == name), None)
@@ -871,8 +872,9 @@ def create_experiment(path: str) -> None:
 
 
 def save_image_list(path: str, images: list[dict]) -> None:
-    from .experiment import write_image_list
+    from .experiment import check_unlocked, write_image_list
 
+    check_unlocked(path)
     write_image_list(Path(path), images)
 
 
@@ -1002,10 +1004,13 @@ class Job:
         """Run (or re-apply) with these settings, in a subprocess. remember: settings of the page, kept for the next
         start of the GUI (None: leave them, e.g. for 'Apply to run' from a dashboard). experiment: re-apply to all
         samples of this experiment folder instead (cli experiment --reapply)."""
+        from .experiment import check_unlocked
+
         if self.state == "running":
             raise ValueError("A run is already in progress")
         settings_from_plain(settings)  # validate before starting
         out = Path(experiment or (settings["input"]["experiment"] if samples else settings["input"]["output"]))
+        check_unlocked(out)
         out.mkdir(parents=True, exist_ok=True)
         # the run itself writes fast_hippos_settings.toml into the output folder, after moving the previous run away
         STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1089,9 +1094,11 @@ def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: s
     import tomllib
 
     from .config import IMAGE_SETTINGS, _image_settings
+    from .experiment import check_unlocked
     from .pipeline import reapply_settings, run_image_settings
 
     out = _run_folder(Path(dashboard))
+    check_unlocked(out)
     (out / "screening_from_dashboard.toml").write_text(toml_text, encoding="utf-8")  # a record of what was applied
     changes = tomllib.loads(toml_text)
     removed = job.removed.get(_key(out), set())  # removed in the page since: they stay removed
@@ -1266,6 +1273,8 @@ def file_url(base: str, path: Path) -> str:
 
 
 def make_handler(token: str, job: Job, ctx: dict | None = None):
+    from .experiment import copy_experiment, lock_experiment, lock_of, unlock_experiment
+
     ctx = ctx if ctx is not None else {}
     updater = updates.Updater(STATE_DIR / "updates.json")
     cp_setup = cellpose_envs.CellposeSetup(STATE_DIR)
@@ -1307,6 +1316,10 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
         "output": lambda q: output_info(q.get("path", ""), job, q.get("settings")),
         "experiment": lambda q: experiment_info(q.get("path", ""), q.get("settings"), job),
         "experiment_create": lambda q: (create_experiment(q["path"]), experiment_info(q["path"], None, job))[1],
+        # a finished experiment: read-only, with a typed name (one shared account on the microscope computer)
+        "experiment_lock": lambda q: {"lock": lock_experiment(Path(q["path"]), q.get("name", ""), q.get("note", ""))},
+        "experiment_unlock": lambda q: (unlock_experiment(Path(q["path"])), {"ok": True})[1],
+        "experiment_copy": lambda q: (copy_experiment(Path(q["path"]), Path(q["to"])), {"ok": True})[1],
         "experiment_images": lambda q: (save_image_list(q["path"], q["images"]), {"ok": True})[1],
         "experiment_label": lambda q: (set_image_label(job, q["path"], q["name"], q.get("label") or ""), {"ok": True})[1],
         "load": lambda q: {"settings": load_toml(Path(q["path"]))},
@@ -1317,7 +1330,7 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
                           else start_reapply(job, q["settings"]) if q.get("reapply")
                           else job.start(q["settings"], False, remember=q["settings"], samples=q.get("samples"))},
         # the run that 'Apply to run' in a dashboard would process (<output>/<image>/dashboard.html)
-        "runinfo": lambda q: output_info(str(_run_folder(Path(q["dashboard"])))),
+        "runinfo": lambda q: output_info(str(_run_folder(Path(q["dashboard"])))) | {"locked": lock_of(_run_folder(Path(q["dashboard"])))},
         "apply": lambda q: {"run_id": apply_from_dashboard(job, q["dashboard"], q["toml"], q.get("manual_tsv"), q.get("image"),
                                                            q.get("scope", "all"), q.get("readout"), bool(q.get("timing")))},
         # the own settings of an image were removed in the page: a dashboard apply must not bring them back

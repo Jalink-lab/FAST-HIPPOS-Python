@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 SUMMARY_FILE = "experiment_summary.tsv"
 LOG_FILE = "experiment_log.txt"  # of the last "Re-apply all samples"
 IMAGES_FILE = "fast_hippos_experiment.json"  # the images of the experiment in the window, also those not analyzed yet
+LOCK_FILE = "fast_hippos_lock.json"  # a finished experiment: read-only (who locked it, and when)
 
 # settings that make no difference to how comparable the samples are (paths, output, display, .rgn files, ...)
 NOT_COMPARED = {
@@ -49,6 +50,66 @@ def run_folders(experiment: Path) -> list[Path]:
         return []
     return sorted((d for d in experiment.iterdir() if d.is_dir() and not d.name.startswith("_") and is_run_folder(d)),
                   key=lambda d: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", d.name.lower())])
+
+
+def lock_info(experiment: Path) -> dict | None:
+    """Who locked the experiment and when ({'name', 'date', 'note'}), or None when it is not locked."""
+    try:
+        data = json.loads((Path(experiment) / LOCK_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None if not (Path(experiment) / LOCK_FILE).exists() else {"name": "?", "date": "", "note": ""}
+    return {"name": str(data.get("name") or "?"), "date": str(data.get("date") or ""), "note": str(data.get("note") or "")}
+
+
+def lock_of(folder: Path) -> dict | None:
+    """The lock of the experiment that a folder is, or that it is a sample of (the folder of a run, or of a readout
+    inside it); None when it is not in a locked experiment."""
+    folder = Path(folder)
+    for f in [folder, *folder.parents][:3]:
+        if (f / LOCK_FILE).exists():
+            return lock_info(f)
+    return None
+
+
+def check_unlocked(folder: Path | str | None) -> None:
+    """Refuse to change the results of a locked experiment."""
+    lock = lock_of(Path(folder)) if folder else None
+    if lock:
+        raise ValueError(f"The experiment is locked ({lock['name']}, {lock['date']}): unlock it, or save it as a copy, to "
+                         "change its results")
+
+
+def lock_experiment(experiment: Path, name: str, note: str = "") -> dict:
+    """Lock a finished experiment: a typed name (one shared account on the microscope computer) and the date."""
+    import datetime
+
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("Type your name to lock the experiment")
+    if not Path(experiment).is_dir():
+        raise ValueError(f"No experiment folder {experiment}")
+    data = {"name": name[:80], "date": datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"), "note": (note or "").strip()[:300]}
+    (Path(experiment) / LOCK_FILE).write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return data
+
+
+def unlock_experiment(experiment: Path) -> None:
+    (Path(experiment) / LOCK_FILE).unlink(missing_ok=True)
+
+
+def copy_experiment(experiment: Path, target: Path) -> None:
+    """A copy of an experiment, not locked, to go on with (the previous runs of its samples are left out)."""
+    import shutil
+
+    experiment, target = Path(experiment).resolve(), Path(target).resolve()
+    if not experiment.is_dir():
+        raise ValueError(f"No experiment folder {experiment}")
+    if target == experiment or experiment in target.parents:
+        raise ValueError("Choose a folder outside the experiment for the copy")
+    if target.exists() and any(target.iterdir()):
+        raise ValueError(f"{target} is not empty: choose a new or empty folder for the copy")
+    shutil.copytree(experiment, target, dirs_exist_ok=True,
+                    ignore=lambda d, names: [n for n in names if n in (LOCK_FILE, "_previous_run")])
 
 
 def in_experiment(out: Path, experiment: Path | None) -> bool:
