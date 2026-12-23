@@ -45,8 +45,14 @@ One set of terms in window, overview, dashboard and manual:
 ## 3. Dashboard
 1. Image controls: buttons together, in one or two rows (agreed).
 2. *Apply* → **Save to results** (agreed).
-3. Image display (Sra; to check what is meant): see the red (additional) channel; intensity only; no grey in the
-   lifetime image; a more prominent label map (as in the Fiji version).
+3. Image display (Sra; agreed 2026-12-23). The raw data must be visible:
+   - the additional ("red") channel: already possible (*Show*: channel 2, or side by side);
+   - *Cells* menu gets **none** (intensity only, grey, no lifetime colours) and **labels** (each cell its own colour,
+     as the Fiji version), next to *lifetime image* and the cell values;
+   - no grey in the lifetime image: pixels without a lifetime are black there (the grey intensity is the *none* view);
+   - two FLIM readouts and an additional channel: channel 1 is always this readout, *Channel 2* chooses the other
+     readout or the additional channel (two of the three at a time).
+3a. Side by side: the viewer becomes wider than high (about 1.5 : 1) instead of square (Bram).
 4. Remove bad cells by hand (badly segmented, junk), from the image, traces or table (Sra).
 5. The band around the non-hits in the traces: say which cells it is made of (Sra: "all the cells?").
 6. Download the animated trace / time-lapse as a movie (Sra; to check).
