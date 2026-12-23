@@ -40,7 +40,7 @@ are not in it (Getting started, command line) open the online manual.
 
 ## The example
 
-- Folder: `C:/PythonProjects/FAST-HIPPOS/data/manual` (outside the project folder): `example_screen_1-3.tif`,
+- Folder: `C:/PythonProjects/FAST-HIPPOS-data/data/manual` (outside the project folder): `example_screen_1-3.tif`,
   `stage_positions.txt`, `example.toml` (with the local Cellpose environments), `example_settings.toml` (the public
   copy, in the release ZIP), `experiment/` (the output: the three images, each in a folder of its own).
 - The example experiment (`guide/screen.md`): `experiment/` in the same folder, made with
@@ -71,7 +71,7 @@ Recount with:
 
 ```python
 import pandas as pd
-d = [pd.read_csv(f"C:/PythonProjects/FAST-HIPPOS/data/manual/example_run/example_screen_{i}/cells.tsv", sep="\t") for i in (1, 2, 3)]
+d = [pd.read_csv(f"C:/PythonProjects/FAST-HIPPOS-data/data/manual/example_run/example_screen_{i}/cells.tsv", sep="\t") for i in (1, 2, 3)]
 print([len(x) for x in d], [int(x.hit.sum()) for x in d], sum(int((x.hit & (x.class_additional > 0)).sum()) for x in d))
 ```
 
@@ -101,7 +101,7 @@ header: restore them (`git checkout -- <file>`), so that commits only hold real 
 ## Refresh and check
 
 ```powershell
-C:\PythonProjects\FAST-HIPPOS\.venv\Scripts\python.exe tools/manual/refresh.py
+.venv\Scripts\python.exe tools/manual/refresh.py
 ```
 
 Re-applies the example, retakes all screenshots, regenerates the reference, rebuilds the demo and `manual-demo.zip`,
@@ -127,7 +127,7 @@ Is the published demo older than the last change to the dashboard or overview? C
 `git log -1 --format=%ci -- src/fast_hippos/templates/dashboard src/fast_hippos/templates/overview src/fast_hippos/templates/common`.
 
 1. Dashboard or overview templates changed: upload the new demo first:
-   `gh release upload example-data C:/PythonProjects/FAST-HIPPOS/data/manual/manual-demo.zip --clobber`
+   `gh release upload example-data C:/PythonProjects/FAST-HIPPOS-data/data/manual/manual-demo.zip --clobber`
 2. `example_settings.toml` or the images changed: rebuild `fast-hippos-example-data.zip` (folder
    `FAST-HIPPOS example/` with the three TIFFs, `stage_positions.txt`, `example_settings.toml`), upload it the same way,
    and update the release notes (`gh release edit example-data --notes-file …`).

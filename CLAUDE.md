@@ -8,14 +8,12 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
   `D:/ClaudeProjects/FAST-HIPPOS-Python` on others (until 2026-12-02 it was in surfdrive, whose sync
   client kept turning `.git` files into online-only placeholders and broke git). Keep the repository out of synced
   folders; GitHub is the synchronisation between computers. The old copy in surfdrive is not used any more.
-- On the computers with `C:/PythonProjects`, the uv environment is `C:/PythonProjects/FAST-HIPPOS/.venv` (with the example data in `C:/PythonProjects/FAST-HIPPOS/data`):
-  always `export UV_PROJECT_ENVIRONMENT=C:/PythonProjects/FAST-HIPPOS/.venv` before `uv` commands, or call
-  `C:/PythonProjects/FAST-HIPPOS/.venv/Scripts/python.exe` directly. FAST-HIPPOS is installed there as editable from
-  this folder. The file `.venv` in the project folder is a placeholder that stops uv from making a second
-  environment here: never delete it.
-- On the computers with `D:/ClaudeProjects`, the environment is a normal `.venv` in the project folder (there `.venv` is
-  not a placeholder and `UV_PROJECT_ENVIRONMENT` is not set), made with `uv sync --python 3.12 --group docs`; `uv` is
-  `D:/Software/FAST-HIPPOS/bin/uv.exe` (of the installed app). Example data: `D:/DataTemp_FH`.
+- The environment is a normal `.venv` in the project folder on every computer (on those with `C:/PythonProjects` since
+  2026-12-23; before, it was in `C:/PythonProjects/FAST-HIPPOS/.venv`), made with `uv sync --python 3.12 --group docs`;
+  FAST-HIPPOS is installed in it as editable. `UV_PROJECT_ENVIRONMENT` is not set. Call `.venv/Scripts/python.exe`.
+- On the computers with `C:/PythonProjects`: the example and test data are in `C:/PythonProjects/FAST-HIPPOS-data/data`.
+- On the computers with `D:/ClaudeProjects`: `uv` is `D:/Software/FAST-HIPPOS/bin/uv.exe` (of the installed app), and
+  the example data are in `D:/DataTemp_FH`.
 - Tests: `python -m pytest -q -p no:warnings` (~3 min); lint: `python -m ruff check src tests tools`.
 - The user's own window state is in `~/.fast_hippos` (last_settings.toml): back it up before testing the window, or
   use an isolated test window: `python tools/manual/gui_instance.py <example folder> 8766` (own home folder).
@@ -90,7 +88,7 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
 - Read `tools/manual/MAINTAINING.md` first. Every change to the window, dashboards or overviews is checked against
   the manual in the same piece of work (the update-manual skill).
 - Generated, never edit by hand: `manual/reference/settings.md`, `metrics.md` (gen_reference.py), help.json.
-- `python tools/manual/refresh.py` re-applies the example experiment (C:/PythonProjects/FAST-HIPPOS/data/manual),
+- `python tools/manual/refresh.py` re-applies the example experiment (C:/PythonProjects/FAST-HIPPOS-data/data/manual),
   retakes the screenshots, rebuilds the demo and the site (strict) and runs the manual tests. The demo ZIP goes to
   the `example-data` release (`gh release upload example-data <zip> --clobber`); upload it BEFORE pushing, so that
   the site build of the push takes the new demo.

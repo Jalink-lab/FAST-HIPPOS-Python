@@ -5,7 +5,7 @@ movie.json (timing, labels, colour range) and colorbar.png for the player of the
 which writes the label and the colour scale as text over the frames, so that they stay sharp; and a close-up of the
 screenshot experiment.png (screenshots.py) for the card of the experiment overview.
 
-    python tools/manual/make_landing_images.py [C:/PythonProjects/FAST-HIPPOS/data/manual]
+    python tools/manual/make_landing_images.py [C:/PythonProjects/FAST-HIPPOS-data/data/manual]
 
 The colours are made as the dashboard makes them (colour = lifetime through the colour scale, brightness =
 intensity), with the default spatial smoothing (3 x 3 px) and a time smoothing of ± 2 frames.
@@ -25,7 +25,7 @@ from fast_hippos.dashboard import _luts
 from fast_hippos.viewer_data import ViewerData
 
 OUT = Path(__file__).resolve().parents[2] / "manual" / "images"
-DEFAULT_EXAMPLE = Path("C:/PythonProjects/FAST-HIPPOS/data/manual")
+DEFAULT_EXAMPLE = Path("C:/PythonProjects/FAST-HIPPOS-data/data/manual")
 W, H = 480, 300  # the part of the image shown (pixels of the image)
 BRIGHT = 10 ** 0.45
 REVEAL = 12  # the hits are outlined from this frame on (the response is in by then)

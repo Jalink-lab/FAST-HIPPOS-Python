@@ -9,7 +9,7 @@
 4. rebuild the live demo (manual/demo) and its ZIP (manual-demo.zip in the example folder), for the release;
 5. build the site in strict mode (broken links, missing images) and run the manual tests.
 
-    python tools/manual/refresh.py [--example C:/PythonProjects/FAST-HIPPOS/data/manual] [--shots gui_ dash_scatter]
+    python tools/manual/refresh.py [--example C:/PythonProjects/FAST-HIPPOS-data/data/manual] [--shots gui_ dash_scatter]
                                    [--skip reapply,screenshots,demo]
 
 The example folder holds the example images, stage_positions.txt and example.toml (= example_settings.toml of the
@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools" / "manual"
-DEFAULT_EXAMPLE = Path("C:/PythonProjects/FAST-HIPPOS/data/manual")
+DEFAULT_EXAMPLE = Path("C:/PythonProjects/FAST-HIPPOS-data/data/manual")
 
 
 def step(title: str, cmd: list, cwd: Path = ROOT) -> None:

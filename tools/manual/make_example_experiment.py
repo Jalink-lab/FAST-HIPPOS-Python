@@ -1,14 +1,14 @@
 """The example of the user manual: every example image a sample of its own (as Run analysis in the window does),
 with the settings of example.toml and the labels 'library part 1-3', in the experiment folder <example>/experiment.
 
-    python tools/manual/make_example_experiment.py [C:/PythonProjects/FAST-HIPPOS/data/manual]"""
+    python tools/manual/make_example_experiment.py [C:/PythonProjects/FAST-HIPPOS-data/data/manual]"""
 
 import json
 import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_EXAMPLE = Path("C:/PythonProjects/FAST-HIPPOS/data/manual")
+DEFAULT_EXAMPLE = Path("C:/PythonProjects/FAST-HIPPOS-data/data/manual")
 LABELS = ["library part 1", "library part 2", "library part 3"]
 
 
