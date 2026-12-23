@@ -80,7 +80,7 @@ def check_inputs(settings: Settings, samples: bool = False, only: dict[str, list
             name = image_name(path, info, n_series)
             label = path.name if len(infos) == 1 else f"{path.name} ({info['name']})"
             if s_in.modality == Modality.TCSPC and info.get("flim") and not info.get("fits"):
-                problems.append(f"{path.name} ({info['name']}) holds FLIM data without a LAS X fit: fit it in LAS X and save "
+                problems.append(f"{path.name} ({info['name']}) holds FLIM data without a LAS X fit or FAST FLIM images: fit it in LAS X and save "
                                 "the file, or leave this image out (Input data).")
                 continue
             key = safe_name(name).lower()

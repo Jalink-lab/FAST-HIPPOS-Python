@@ -158,7 +158,7 @@ def run(settings: Settings, reapply: bool = False, experiment_overview: bool = T
                 images = [_stitch(Path(path), settings, out)]
             else:
                 images = iter_images(Path(path), settings.input.series, bidirectional, _reg_channels(settings),
-                                     settings.input.modality == Modality.TCSPC)
+                                     settings.input.modality == Modality.TCSPC, bidirectional_auto=p.bidirectional_axis)
             for image in images:
                 log.info("--- %s (file %d of %d: %s)", image.name, f, n_files, Path(path).name)
                 image = link_readout_file(image, settings)
@@ -711,7 +711,9 @@ def process_image(
     stitched = stage.parse_stitched_info(image.info)
     if stitched is not None and stitched.bidirectional is not None:
         log.info("Bidirectional phase correction: done per tile when stitching (%.2f px)", stitched.bidirectional)
-    elif settings.preprocess.correct_bidirectional:
+    elif settings.preprocess.correct_bidirectional or image.extra.get("bidirectional_scan"):
+        if not settings.preprocess.correct_bidirectional:
+            log.info("Bidirectional scanning (from the metadata): phase correction switched on")
         image.data, _ = preprocess.correct_bidirectional(image.data, reg_channels, settings.preprocess.bidirectional_axis)
     if settings.preprocess.correct_drift and image.n_frames > 1:
         p = settings.preprocess
@@ -721,6 +723,9 @@ def process_image(
     if readouts:
         log.info("%s: readout%s %s", "Linked fitted TIFFs" if s_in.readout_files else "LAS X fit", "s" if len(readouts) > 1 else "",
                  ", ".join(_describe_readout(r) for r in readouts))
+        if any(r.get("fast_flim") for r in readouts):
+            log.warning("This series has no LAS X fit: the values are the FAST FLIM of LAS X (the mean arrival time, about "
+                        "1 ns higher than fitted lifetimes; compare them only with other series without a fit)")
         values = [modalities.lif_fit(image.channel(r["photons"]), image.channel(r["weighted"])) for r in readouts]
     else:
         values = [modalities.compute(image, s_in, settings.fdflim)]
@@ -925,11 +930,13 @@ def link_readout_file(image: ImageData, settings: Settings) -> ImageData:
 
 
 def _readout_entry(r: dict) -> dict:
-    return {k: r[k] for k in ("name", "channel", "taus", "fixed", "detector", "emission_nm")}
+    return {k: r[k] for k in ("name", "channel", "taus", "fixed", "detector", "emission_nm")} | (
+        {"fast_flim": True} if r.get("fast_flim") else {})
 
 
 def _describe_readout(r: dict) -> str:
-    taus = " / ".join(f"{t:g}" for t in r["taus"]) + " ns" if r["fixed"] and r["taus"] else "free lifetimes"
+    taus = ("FAST FLIM, no fit" if r.get("fast_flim") else " / ".join(f"{t:g}" for t in r["taus"]) + " ns" if r["fixed"] and r["taus"]
+            else "free lifetimes")
     return f"{r['name']} (ch{r['channel']}, {taus})"
 
 

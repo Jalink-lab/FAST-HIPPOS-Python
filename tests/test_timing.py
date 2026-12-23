@@ -58,3 +58,10 @@ def test_an_incomplete_last_frame_is_found():
     assert incomplete_last_frame(data)
     data[-1, 1, 30, 5] = 3  # a partly scanned line, then nothing
     assert incomplete_last_frame(data)
+
+
+def test_a_trace_without_a_real_step_does_not_move_the_frame():
+    # the population mean of a readout that does not respond, with a slight downward drift at the start (as cAMP in
+    # the FAST FLIM of a real series): extrapolating the drift puts the frames before the stimulation "above" it
+    flat = np.array([3.690, 3.675, 3.667, 3.660, 3.668, 3.667, 3.670, 3.668, 3.666, 3.662, 3.658, 3.667, 3.636, 3.664])
+    assert events.onset(flat, 10) == 10

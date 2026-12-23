@@ -137,6 +137,7 @@ pre.log { margin: 0; height: 330px; overflow: auto; background: var(--panel2); b
 pre.log .w { color: var(--warn); } pre.log .e { color: var(--err); }
 .results { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .muted { color: var(--muted); }
+.warnline { color: var(--err); font-size: 12px; margin: 4px 0; }
 /* the top bar: Setup | Overview | Image; the overview and the dashboards are shown inside the window */
 .views { display: flex; gap: 2px 14px; align-items: center; flex-wrap: wrap; }
 .views button.v { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 7px 2px 5px; color: var(--muted); }
@@ -383,6 +384,7 @@ function fileMeta(f) {
   if (f.channels) parts.push(`${f.channels} ch`);
   if (f.pixel_size) parts.push(`${f.pixel_size} µm/px`);
   if (f.frame_interval) parts.push(`${(+f.frame_interval).toFixed(2)} s/frame`);
+  if (f.bidirectional) parts.push("bidirectional");
   if (f.size_mb != null) parts.push(f.size_mb >= 1000 ? `${(f.size_mb / 1000).toFixed(1)} GB` : `${f.size_mb} MB`);
   return esc(parts.join(" · ")) + (f.stitched ? ` <span class="chip ok">stitched · stage positions</span>`
     : f.positions ? ` <span class="chip ok">stage position</span>` : "");
@@ -666,6 +668,7 @@ function hintFor(f) {
   if (f.key === "screening.enabled" && ff.files.some(x => ["czi", "ome-tiff"].includes(x.format))) return `<span style="color:var(--warn)">Leica data only: not available for the .czi or OME-TIFF images in the list</span>`;
   if (f.key === "screening.stage_positions_file" && ff.positions) return "<b>the selected images carry their stage positions</b>";
   if (f.key === "input.modality" && ff.files.length && ["tcspc", "ratio"].includes(get(f.key)) && ff.channels < 2) return `<span style="color:var(--warn)">needs 2 channels, the images have ${ff.channels}</span>`;
+  if (f.key === "preprocess.correct_bidirectional" && !get(f.key) && ff.files.some(x => x.bidirectional)) return "<b>the metadata say bidirectional scanning: those series are corrected anyway</b>";
   if (f.key === "input.default_frame_interval" && ff.files.length && !ff.interval) return `<span style="color:var(--warn)">used: not all images have a frame interval</span>`;
   return "";
 }
@@ -1296,6 +1299,11 @@ function syncReadouts() {
     [S.input.tau1, S.input.tau2] = first.taus;
   } else if (!fitActive() && TAU_BEFORE) { [S.input.tau1, S.input.tau2] = TAU_BEFORE; TAU_BEFORE = null; }
 }
+// series with a LAS X fit next to series without one (FAST FLIM): their lifetimes differ by the instrument delay
+function mixedFits() {
+  const kinds = new Set(fitRows().map(r => rowFits(r)).filter(f => f && f.length && !f[0].linked).map(f => !!f[0].fast_flim));
+  return kinds.size > 1;
+}
 function readoutsHTML() {
   const fits = readoutFits(), rows = S.input.readouts || [], linked = fits.some(f => f.linked);
   const line = (r) => {
@@ -1306,8 +1314,8 @@ function readoutsHTML() {
       const tau = (k) => `<input type="number" min="0" step="0.01" data-ro="${r.channel}" data-rf="${k}" value="${r[k] ?? ""}" placeholder="${S.input[k]}" title="τ${k === "tau1" ? "₁" : "₂"} of the fit of ${f.what} (ns). Empty: as under Images (${S.input[k]} ns)">`;
       src = `<span class="src" title="The two readouts are the fitted TIFF of the image and the TIFF linked to it (＋ readout in the image list)">${esc(f.what)}</span>${tau("tau1")}${tau("tau2")}`;
     } else {
-      const what = [`ch${f.channel}`, f.detector, f.emission_nm ? f.emission_nm + " nm" : "", f.fixed && f.taus.length ? f.taus.map(t => t + "").join(" / ") + " ns" : `${f.taus.length} free lifetimes`].filter(Boolean).join(" · ");
-      src = `<span class="src wide" title="Read from the LAS X fit">${esc(what)}</span>`;
+      const what = [`ch${f.channel}`, f.detector, f.emission_nm ? f.emission_nm + " nm" : "", f.fast_flim ? "FAST FLIM, not fitted" : f.fixed && f.taus.length ? f.taus.map(t => t + "").join(" / ") + " ns" : `${f.taus.length} free lifetimes`].filter(Boolean).join(" · ");
+      src = `<span class="src wide" title="${f.fast_flim ? "No LAS X fit: the FAST FLIM of LAS X, the mean arrival time (about 1 ns above fitted lifetimes)" : "Read from the LAS X fit"}">${esc(what)}</span>`;
     }
     return `<div class="rorow${linked ? " linked" : ""}"><input type="checkbox" data-ro="${r.channel}" data-rf="use" ${r.use ? "checked" : ""} title="Analyze this readout">`
       + `<input type="text" data-ro="${r.channel}" data-rf="name" value="${esc(r.name)}" placeholder="name, e.g. cAMP" title="The name of this readout: in the dashboards, the tables and the hit criteria">`
@@ -1323,6 +1331,7 @@ function readoutsHTML() {
   const head = linked ? "<span>File</span><span>τ₁ (ns)</span><span>τ₂ (ns)</span>" : "<span>From the LAS X fit</span>";
   return `<div class="ro"><div class="rorow head${linked ? " linked" : ""}"><span></span><span>Name</span>${head}<span>Stim. frame</span><span>Cal. frame</span></div>${rows.map(line).join("")}`
     + rows.filter(r => r.gates && fits.some(f => f.channel === r.channel)).map(gates).join("")
+    + (mixedFits() ? `<div class="warnline">Some series have a LAS X fit and some do not (FAST FLIM, about 1 ns higher): their values cannot be compared. Fit them all in LAS X, or none.</div>` : "")
     + `<div class="muted" style="font-size:11.5px">The readouts are equal: they share the cells (found in all of them together, or as set under Cell segmentation), the timing and the hits. A hit criterion can use a value of any of them.</div></div>`;
 }
 function editReadout(el) {

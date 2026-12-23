@@ -145,7 +145,10 @@ def onset(trace: np.ndarray, frame: int) -> int:
     within the rise. The second derivative peaks where the rise bends most, which with a gradual rise can be a frame
     or two after it started. Steps back while the frame before lies clearly (ONSET_SIGMAS) above the baseline: a
     straight line through the frames before the rise (so that a slow drift does not count), with the robust spread
-    of the frames around it as noise; and at least ONSET_FRACTION of the step at the detected frame. Needs at least 4 baseline frames; else the frame stays."""
+    of the frames around it as noise; and at least ONSET_FRACTION of the step at the detected frame. Only in a trace
+    with a clear step at the frame (twice that limit), and only over frames that rise towards it, so that a trace that
+    does not respond (another readout) or drifts does not move the frame. Needs at least 4 baseline frames; else the
+    frame stays."""
     a = np.asarray(trace, dtype=float)
     base_end = frame - ONSET_MAX_BACK if frame - ONSET_MAX_BACK >= 4 else frame - 1
     t = np.arange(base_end)
@@ -156,12 +159,12 @@ def onset(trace: np.ndarray, frame: int) -> int:
     resid = a[:base_end][ok] - (slope * t[ok] + offset)
     sigma = 1.4826 * float(np.median(np.abs(resid - np.median(resid))))
     step = a[frame] - (slope * frame + offset) if np.isfinite(a[frame]) else np.nan
-    if not sigma > 0 or not step > 0:
+    if not sigma > 0 or not step > 2 * ONSET_SIGMAS * sigma:
         return frame
     limit = max(ONSET_SIGMAS * sigma, ONSET_FRACTION * step)
     f = frame
     while f - 1 >= base_end and frame - (f - 1) <= ONSET_MAX_BACK and np.isfinite(a[f - 1]) \
-            and a[f - 1] - (slope * (f - 1) + offset) > limit:
+            and a[f - 1] - (slope * (f - 1) + offset) > limit and a[f - 1] < a[f]:
         f -= 1
     return f
 

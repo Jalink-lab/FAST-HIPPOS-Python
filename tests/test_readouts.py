@@ -34,7 +34,7 @@ def two_readouts(monkeypatch, tmp_path, order=(1, 2)):
     file = save_tiff(make_timelapse(seed=3, n_frames=T)[0], tmp_path / "image.tif")
     original = pipeline.iter_images
 
-    def with_fit(path, series=None, bidirectional=None, channels=None, flim_fit=False):
+    def with_fit(path, series=None, bidirectional=None, channels=None, flim_fit=False, bidirectional_auto=None):
         for image in original(path, series, bidirectional, channels):
             photons = image.data[:, :1].astype(np.float32) + 1
             t, rng = np.arange(T), np.random.default_rng(1)

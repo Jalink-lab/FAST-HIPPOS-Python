@@ -289,7 +289,8 @@ TIPS: dict[str, str] = {
     # ---- pre-processing
     "preprocess.correct_bidirectional": "With bidirectional scanning, the lines scanned forward and backward can be "
         "slightly shifted, which makes edges look jagged. This measures the shift and corrects it. For tile folders "
-        "and .lif tile scans, one shift is measured over all tiles and applied to each tile before stitching.",
+        "and .lif tile scans, one shift is measured over all tiles and applied to each tile before stitching. A .lif series "
+        "whose metadata say it was scanned bidirectionally is corrected also when this is off (the log says so).",
     "preprocess.bidirectional_axis": "Direction of the shift between forward and backward scan lines: along y when "
         "the fast scan direction is vertical in the image (Leica Stellaris), along x when it is horizontal. A "
         "property of the microscope.",
@@ -738,6 +739,7 @@ def inspect_file(path: Path) -> dict:
         shown = [i for i in infos if not i.get("hidden")] or infos  # (not the parts of a FLIM analysis)
         first = {k: v for k, v in shown[0].items() if k not in ("name", "fits", "flim", "hidden")}
         out |= first
+        out["bidirectional"] = any(i.get("bidirectional") for i in shown)  # (scanned so, from the metadata: corrected)
         if len(shown) > 1:
             out |= {"series": len(shown), "channels": min(i["channels"] for i in shown), "frames": min(i["frames"] for i in shown)}
         if has_series(path):  # every series or scene becomes a sample of its own

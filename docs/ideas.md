@@ -12,6 +12,11 @@ From handwritten notes (Bram, a colleague, Sra) and the discussion of 2026-12-23
   list when there is one chunk, with the visiting order in hits.tsv).
 - Step 4 done: Lock… / Unlock… / Save as a copy… (fast_hippos_lock.json; the server refuses runs, re-applies, labels,
   series changes and Save to results); ✕ takes an experiment off the recent list; *remove unticked new* series.
+- Step 5 done: an unfitted FLIM series in a .lif uses LAS X's FAST FLIM images (FLIM/Intensity and FLIM/Fast Flim,
+  float ns: no conversion needed; about 1 ns above the fit); the "−1 and /255" of exported FAST FLIM TIFFs is still
+  **to check** (no such file here). Bidirectional scanning from ATLConfocalSettingDefinition ScanDirectionX (2 =
+  bidirectional) of the image itself (not the autofocus block); corrected per tile or per image. The onset no longer
+  moves the frame for a readout without a real step (found with FAST FLIM: 10 → 6).
 
 ## Done
 - FLIM channels are equal (folders, overview rows, screening in every dashboard) — 0.1.0b9.dev0.

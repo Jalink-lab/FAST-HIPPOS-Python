@@ -30,7 +30,15 @@ A Leica `.lif` holds the FLIM fit that you made in LAS X, so you do not have to 
 - FAST-HIPPOS reads LAS X's photon counts and mean photon arrival time per pixel. That image is the photon-weighted mean
   of the lifetimes of the components, so it works for a fit with any number of components.
 - The lifetimes **τ₁** and **τ₂** are read from the file and greyed out in the window.
-- An image with FLIM data **that was not fitted** in LAS X starts unticked. Fit it in LAS X and save the file first.
+- An image with FLIM data **that was not fitted** in LAS X is analyzed with the **FAST FLIM** images that LAS X makes
+  of every FLIM series: per pixel the photons and the mean arrival time, without a fit. The FLIM readouts table says
+  *FAST FLIM, not fitted*, and the log warns. The mean arrival time includes the delay of the instrument response, so
+  it is about 1 ns higher than fitted lifetimes (in a test series: 3.6 against 2.7 ns for cAMP); the responses are
+  similar. Do not compare series with and without a fit in one experiment: the FLIM readouts table warns when both are
+  in the list. For lifetimes that can be compared with other work, fit the series in LAS X and save the file.
+- A series that the metadata say was **scanned bidirectionally** is corrected for the phase offset between the scan
+  directions, also when *Correct bidirectional scanning phase* is off; the Series table shows *bidirectional* and the
+  log says so.
 
 ### Several FLIM readouts { #flim-readouts }
 
