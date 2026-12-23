@@ -8,7 +8,8 @@ TIFF images, figures of the plots and movies of the time-lapse.
 
 **Export** in the top bar of the window opens a page with the analyzed series of the current experiment. Tick the
 series and what to make, and click **Export**. The files go to the folder `export` inside the experiment folder, or
-to another folder (*Change…*). A file of the same name is replaced. A [locked](window.md#locking) experiment can be
+to another folder (*Change…*), in a folder per series. A file of the same name is replaced. With several FLIM
+readouts, the name of a TIFF starts with that of its readout, as in the table; with one readout it does not. A [locked](window.md#locking) experiment can be
 exported too: its results do not change.
 
 | Choice | Gives |

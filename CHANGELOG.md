@@ -4,7 +4,58 @@ The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers 
 
 ## 0.1.0b9
 
-Several FLIM readouts of an image (e.g. cAMP and calcium) are equal: no readout comes before the others.
+An Export page with an Excel workbook, figures and movies; a dashboard that shows the raw data and lets you exclude
+cells; experiments that can be locked; and several FLIM readouts of an image (e.g. cAMP and calcium) that are equal.
+
+**Export**
+
+- **Export page** in the window: an **Excel workbook** of the chosen series (series, cells, hits, and the traces of
+  every readout, a row per cell), and the lifetime time-lapse, the intensity projection and the kymographs as TIFF.
+  Also from the command line: `fast-hippos-cli export`.
+- **⤓ on every plot** of the dashboard and the overviews saves it as a figure: PNG, or SVG to edit in Illustrator or
+  Inkscape. The default is set on the Export page; Shift+click gives the other format.
+- **🎞 Movie** of the time-lapse in the dashboard: the image, the traces growing over time, or both side by side, as
+  MP4, GIF or TIFF stack.
+- **Fewer files** per analysis: the weighted-lifetime, intensity-projection and kymograph TIFFs are no longer written
+  (the Export page makes them when needed), and there is one `.rgn` file and hit list when they fit in one, with the
+  visiting order in `hits.tsv`.
+
+**Dashboard**
+
+- **Cells: none** shows the intensity only (the raw data, in grey), **labels** a colour per cell. The grey colour scale
+  for the lifetime is gone: the brightness already shows the intensity.
+- **Side by side** is wider (3 : 2); the image controls are in two rows.
+- **Traces, Color**: all cells, hits and non-hits, hits only, or non-hits only.
+- **Shift+drag in the traces** selects every trace that passes through the area; a drawn area stays visible, dashed.
+- **Exclude cells** that die or drift out of the image: they are no hit, are left out of the statistics and the
+  overview, and stay in the files, marked. *Include* undoes it.
+- **Timing** is a panel of its own. **▦ Grid** switches the grid lines of all plots off and on.
+- *Apply* is now **Save to results**; *Hits from: criteria | my selection*. A dashboard made by another version says so.
+
+**Window**
+
+- Pages **Analysis | Experiment overview | Dashboard | Export | Preferences**, with **← back**; the help is docked at
+  the side and stays open.
+- Clearer words: *Series*, *Input data*, *Data type* (the types that do not fit greyed out, with the reason), τ₁ and
+  τ₂ side by side; explanations behind the **?**.
+- **Lock…** a finished experiment (with your name): it can be viewed and exported, but its results do not change.
+  *Save as a copy…* to try other settings. **✕** takes an experiment off the list; *remove unticked new* removes series
+  of another experiment in the same `.lif`.
+- *Run analysis* says which series are new and which are replaced; a re-apply warns about changed settings that only
+  a new analysis uses.
+- **Minimum cell diameter** in µm instead of a minimum area in pixels (older settings files still work).
+
+**Analysis**
+
+- **The stimulation frame** is the start of the rise, also when the rise takes several frames.
+- **An incomplete last frame** (acquisition stopped while scanning) is left out by itself.
+- **Find cells in** all readouts together or in one readout.
+- **Unfitted FLIM in a `.lif`** uses the FAST FLIM images of LAS X.
+- **Bidirectional scanning** is read from the metadata of a `.lif` and corrected by itself.
+
+**Equal readouts**
+
+Several FLIM readouts of an image are equal: no readout comes before the others.
 
 - **The overview shows every readout**: a row per readout, and a *Readout* switch for one of them or all together.
 - **Cells are found in all readouts together**, so also those that are bright in only one of them.

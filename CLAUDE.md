@@ -43,7 +43,8 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
   file names left out). Status bar at the bottom (run state, Stop, version); a system notice + tone when a run ends
   while the window is not in front. Explanations of settings are behind a ? (popover `#tipPop`, from TIPS); hover texts
   are one line (`tests/test_page_text.py`, also no alert/confirm/prompt).
-- One window: the window (templates/gui.html) has a top bar Setup | Overview | Image | Preferences (the current image =
+- One window: the window (templates/gui.html) has a top bar Analysis | Experiment overview | Dashboard | Export |
+  Preferences, with ← back (the current series =
   `S.input.output`, marked in the table, shown and re-applied) and shows the overview and
   the last three dashboards in frames, served by the GUI server; the pages stay stand-alone files
   (templates/common/base.js: `SHELL` hands links to the window). Purple theme (tokens in common/base.css and
@@ -53,6 +54,7 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
   and tiles (viewer_data.additional8). Screening off (`D.screening.enabled`/`SCR.on`) = no hits anywhere.
 - Measure dashboard speed before/after changes (Playwright + Edge, load time and frames/s at 1:1 full screen);
   the in-app browser does not draw while the app window is behind another window: use headless Playwright then.
+- Export (0.1.0b9): `export.py` (Excel workbook without openpyxl, TIFFs recomputed via `pipeline.prepare_values`; the Export page, CLI `export`); figures from `templates/common/figure.js` (Canvas-to-SVG recorder, the ⤓ buttons); movies from `templates/dashboard/movie.js` (MP4 via WebCodecs, GIF, TIFF). Formats are window prefs (`FH_GUI.prefs`).
 - Context help: `templates/help.json` is made from the manual by `tools/manual/make_help.py`; the pages' ? buttons
   point at `<page>#<anchor>` (data-help attributes, `CARD_HELP` in gui.html). `tests/test_help.py` fails when
   help.json is stale or a ? points at a heading that is gone.
