@@ -49,7 +49,8 @@ One set of terms in window, overview, dashboard and manual:
    - the additional ("red") channel: already possible (*Show*: channel 2, or side by side);
    - *Cells* menu gets **none** (intensity only, grey, no lifetime colours) and **labels** (each cell its own colour,
      as the Fiji version), next to *lifetime image* and the cell values;
-   - no grey in the lifetime image: pixels without a lifetime are black there (the grey intensity is the *none* view);
+   - no **grey LUT** for the lifetime (*LUT* menu): the brightness already shows the intensity in grey, so grey
+     lifetime colours mix the two up. The grey LUT stays for channel 2 (the additional channel);
    - two FLIM readouts and an additional channel: channel 1 is always this readout, *Channel 2* chooses the other
      readout or the additional channel (two of the three at a time).
 3a. Side by side: the viewer becomes wider than high (about 1.5 : 1) instead of square (Bram).
