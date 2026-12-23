@@ -1,0 +1,88 @@
+# Ideas and feedback (December 2026)
+
+From handwritten notes (Bram, a colleague, Sra) and the discussion of 2026-12-23. Status: **done**, **agreed**,
+**to check** (find out first), **later**. Remove an item when it is done and in the CHANGELOG.
+
+## Done
+- FLIM channels are equal (folders, overview rows, screening in every dashboard) — 0.1.0b9.dev0.
+- Dashboard: one Readout control (was a list and a ⇄ button).
+- Window: select all / unselect all; "Experiment folder".
+
+## 1. Words (agreed)
+One set of terms in window, overview, dashboard and manual:
+- **Experiment folder**: analyzed time-lapses compared with each other (keep "experiment"; no "collection").
+- **Series** in the window (column *Image* → *Series*); "time-lapse" in the manual. One TIFF, .lif series or .czi scene.
+- **Readout**: one FLIM channel of a series.
+- **Data type** instead of *Image type*.
+- **Experiment overview** instead of *Overview*.
+- Pages: *Analysis | Experiment overview | Preferences* (not *Data*: that page also has the settings and Run).
+- Images card → **Input data**.
+- Hits and selection: say clearly what each is (Sra: "both seem confusing names").
+- "Output": say what the program writes (output folder) and what the user downloads from a dashboard.
+
+## 2. Window (agreed)
+1. Page buttons always at the same place, the current page marked.
+2. **← Back** to where you came from (browser back does the same); links that open a dashboard say so (↗).
+3. Help panel docked at the side: the page gets narrower instead of covered; stays open.
+4. Explanations under fields → behind the field's **?**; only warnings stay.
+5. Data type: all choices shown, those that do not fit the files greyed out, the reason in the tooltip.
+6. τ₁ and τ₂ side by side.
+7. Cellpose: the status chip is a button to Preferences → Cellpose; the text with links, the text under the model and
+   the Cellpose version under advanced go.
+8. Minimum cell size: under advanced, as a **diameter in µm** (as the Cellpose diameter); pixels when the pixel
+   size is unknown.
+9. Stimulation and calibration: a card of its own, not in Screening.
+10. Run confirmation: says what happens (N series analyzed, M replaced, where); Cancel / Run.
+11. Experiment menu: ✕ takes an experiment off the list (the folder stays).
+12. A series can be removed from the Input data table (✕): several experiments from one .lif.
+13. Ticking *Screening* unfolds its card (Sra).
+14. *Rise time fraction*: move (Sra) — to the metrics part of Screening, advanced.
+15. Where to load a settings file (.toml) is not found (Sra): make *Open…* findable, mention it in Getting started.
+16. Adding data could be more intuitive (Sra): drag and drop of files onto Input data.
+17. Changing segmentation settings and then *Re-apply*: re-apply keeps the segmentation. **Warn** when settings changed
+    that only a new analysis uses (Sra).
+
+## 3. Dashboard
+1. Image controls: buttons together, in one or two rows (agreed).
+2. *Apply* → **Save to results** (agreed).
+3. Image display (Sra; to check what is meant): see the red (additional) channel; intensity only; no grey in the
+   lifetime image; a more prominent label map (as in the Fiji version).
+4. Remove bad cells by hand (badly segmented, junk), from the image, traces or table (Sra).
+5. The band around the non-hits in the traces: say which cells it is made of (Sra: "all the cells?").
+6. Download the animated trace / time-lapse as a movie (Sra; to check).
+7. Choose what is saved (Sra; large: the output folder is also the input of re-apply and the overview).
+
+## 4. Analysis
+1. **Stimulation frame** (agreed): the timing is mostly a matter of definition, but the stimulation frame must not lie
+   within the rise. After detection, step back to the last frame in the baseline band of the population mean. Per
+   series, on its own trace: also with one series and no replicates; a trace without a clear stimulation stays
+   baseline-only. Test: MelJuso Rep1–3 + Cos7, a single image, the synthetic data.
+2. **Remove last frame** automatically: an incomplete last frame has empty lines at the bottom; drop it, say so in
+   the log; the setting stays as an override (agreed).
+3. **Unfitted FLIM in a .lif**: no PTU for now (Bram has the document). Use FAST FLIM (one component). Exported
+   FAST FLIM needs conversion to real lifetimes ("−1 and /255"): **to check** against `modalities.fast_flim`
+   (now ps × 1e-3) and against what a .lif holds for an unfitted series.
+4. **Bidirectional scanning**: detect from the metadata only; if found, switch the correction on and say so in the
+   window and the log. **To check**: which metadata field, and how this relates to the tile phase correction in
+   `stitch.py`.
+
+## 5. Ways of working
+1. Manual page "How to organise experiments": what an experiment is, *⚠ other settings*, adding old data.
+2. **Lock an experiment** (agreed): whoever finishes it locks it with a typed name and date (the confocal computer has
+   one shared account, so no login names). Locked = read-only: view, overview, export; no run, re-apply or Save to
+   results. *Save as a copy* or a deliberate *Unlock* (shows who locked it and when).
+
+## 6. Installation and website (Sra)
+1. "Try it in your browser" on the website is misleading: it is an example of the results → "See an example".
+2. A clear "Get started".
+3. Cellpose 3 or 4: which one, how to get it.
+4. Own Python environment / GPU: say that the GPU is used when there is one (and recent enough), otherwise the CPU
+   (slower).
+
+## Order
+1. Words and window clean-up (1, 2.4–2.8, 2.10, 2.13–2.15, 3.1–3.2) with the manual.
+2. Back button, page buttons, docked help (2.1–2.3).
+3. Stimulation frame and last frame (4.1–4.2).
+4. Lock, remove rows/experiments, warning on re-apply (5.2, 2.11–2.12, 2.17).
+5. FAST FLIM for unfitted series, bidirectional detection (4.3–4.4).
+6. The rest of the dashboard (3.3–3.7) and the website (6).
