@@ -23,14 +23,14 @@
     lasts until the end of the movie; the calibration gate is not used.
 
 ??? question "The stimulation or the calibration was not found, or found at the wrong frame"
-    Open the dashboard of the image, drag *S* and *C* to the right frames, and click *↻ Apply* (these settings
-    for this image) or *↻ Apply as own timing*. See
+    Open the dashboard of the image, drag *S* and *C* to the right frames, and click *↻ Save to results* (these settings
+    for this image) or *↻ Save as own timing*. See
     [Settings for single images](../guide/own-settings.md). If detection fails often, lower the *Detection threshold*
     (*Stimulation and calibration → Advanced settings*), or set the frames in the window.
 
 ??? question "Too many or too few cells"
     Check the outlines in the dashboard. With Cellpose, set the *Cell diameter* (in pixels) instead of 0, or try
-    another model. *Minimum cell size* removes debris; the advanced settings also filter on circularity and
+    another model. *Minimum cell diameter* (advanced) removes debris; the advanced settings also filter on circularity and
     intensity.
 
 ??? question "Many cells are not valid, or there are no hits at all"
@@ -45,12 +45,12 @@
 
 ??? question "The positions of the .rgn file don't land on the cells in the LAS X Navigator"
     Microscopes differ in how their stage axes relate to the Navigator. Change *.rgn: swap stage X and Y*,
-    *.rgn: invert X* or *.rgn: invert Y* (*Screening → Advanced settings*) and click *Re-apply all images*; see
+    *.rgn: invert X* or *.rgn: invert Y* (*Screening → Advanced settings*) and click *Re-apply all series*; see
     [stage coordinates and the .rgn frame](../guide/microscope.md#stage-coordinates-and-the-rgn-frame).
 
 ??? question "I changed the criteria in the dashboard, but the .rgn files did not change"
-    Changes in a dashboard only affect that page until you click *↻ Apply* (or *↻ Apply as own timing*), or
-    save the hits with *Hits → .rgn*. The Apply buttons only appear in dashboards opened from the FAST-HIPPOS window.
+    Changes in a dashboard only affect that page until you click *↻ Save to results* (or *↻ Save as own timing*), or
+    save the hits with *Hits → .rgn*. The Save buttons only appear in dashboards opened from the FAST-HIPPOS window.
 
 ??? question "Can I analyze images with different protocols?"
     Yes. Every image is analyzed on its own. Leave the stimulation frames on automatic, or give single images

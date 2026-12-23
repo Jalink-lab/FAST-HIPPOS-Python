@@ -150,12 +150,12 @@
         <div class="row"><button id="route" title="Calculate the stage route through the hits with the current settings; shown in the image when 'show in image' is on">Compute route</button><span id="routeinfo" class="muted"></span><label title="Draw the route of the .rgn files over the image"><input id="vroute2" type="checkbox"> show in image</label></div>
         <div class="row exports"><button id="hitsrgn" title="Download the stage positions of the hits as .rgn files for LAS X (one file per chunk)">Hits → .rgn</button><button id="hitstsv" title="Download the hit list as a table (TSV, opens in Excel)">Hits → TSV</button>
           <button id="scrtoml" title="Download these screening settings as a .toml file, for other images or a later analysis">Settings → TOML</button>
-          <button id="scrapply" hidden title="Re-apply this image with these settings (seconds: segmentation and traces are kept); the window takes them over">↻ Apply</button>
-          <button id="scrapplyimg" hidden title="Keep this timing and response window as this image's own, also when all images are re-applied">↻ Apply as own timing</button></div>
+          <button id="scrapply" hidden title="Redo the hit list, .rgn files and dashboard of this series with these settings (seconds); the window takes them over">↻ Save to results</button>
+          <button id="scrapplyimg" hidden title="Keep this timing and response window as this series' own, also when all series are re-applied">↻ Save as own timing</button></div>
         <div class="muted applymsg" id="applymsg"></div>
       </div>
       <div class="card crits">
-        <h3 data-help="guide/choosing-hits#hit-criteria">Hits from <span class="seg" id="hitsrc"><button data-v="criteria" title="Hits are the valid cells that meet the criteria below">criteria</button><button data-v="selection" title="Hits are cells you picked by hand (with the selection tools)">selection</button></span>
+        <h3 data-help="guide/choosing-hits#hit-criteria">Hits from <span class="seg" id="hitsrc"><button data-v="criteria" title="Hits are the valid cells that meet the criteria below">criteria</button><button data-v="selection" title="Hits are the cells you picked by hand (with the selection tools)">my selection</button></span>
           <span class="hint"><span class="pill and">AND</span> required · <span class="pill or">OR</span> at least one of these</span><span class="sp"></span><button id="addcrit" title="Add a condition that hits must meet">+ criterion</button></h3>
         <div id="manualbox" class="manual"><span id="manlabel">Hits chosen by hand:</span> <b id="mancount"></b>
           <button id="usesel" title="Make the currently selected cells the hits">Use selection</button><button id="addsel" title="Add the currently selected cells to the hits">Add selection</button><button id="remsel" title="Take the currently selected cells out of the hits">Remove selection</button><button id="clearmanual" title="Remove all hand-picked hits">Clear</button><span id="manmsg" class="muted"></span></div>

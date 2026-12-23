@@ -56,10 +56,10 @@ for the settings on the left and the *Run* card on the right.
 log and the results on the right.</figcaption>
 </figure>
 
-## 2. Images
+## 2. Input data
 
 <figure markdown>
-![The Images card](../images/gui_images.png){ .shot width="560" }
+![The Input data card](../images/gui_images.png){ .shot width="560" }
 </figure>
 
 <ol class="callouts" markdown>
@@ -69,7 +69,7 @@ the images proposes a folder *FAST-HIPPOS* next to them, which is all you need f
 <li markdown>Click **Add images…** and choose the three `example_screen_*.tif` files. Every image gets a row with a tick box, its name (its folder in the experiment folder), its size, frames,
 channels, pixel size and frame interval as read from the file, and an optional label, e.g. the
 condition. All three are ticked: they are all analyzed.</li>
-<li markdown>*Image type*: **Fitted TCSPC data / TauSeparation**, with τ₁ = **0.6** and τ₂ = **3.4** ns: the lifetimes of
+<li markdown>*Data type*: **Fitted TCSPC data / TauSeparation**, with τ₁ = **0.6** and τ₂ = **3.4** ns: the lifetimes of
 the two components of the fit.</li>
 <li markdown>*Additional channel*: **channel 3**, the marker. FAST-HIPPOS measures its intensity in every cell.</li>
 </ol>
@@ -139,10 +139,10 @@ number of cells, the frames where the stimulation and calibration were found, th
 takes about a minute for the three images. The very first time, Cellpose
 first downloads its model (internet needed), which adds a minute.
 
-When it is done, the buttons under the log (or **Overview** and **Image** in the bar at the top) open
+When it is done, the buttons under the log (or **Experiment overview** and **Dashboard** in the bar at the top) open
 the results in the window:
 
-- **Overview**: the three images together, see [the overview](../guide/overview.md) and
+- **Experiment overview**: the three images together, see [the overview](../guide/overview.md) and
   [a screen of many images](../guide/screen.md).
 - **Dashboard: example_screen_1** etc.: one image in detail, see [the dashboard](../guide/dashboard.md).
 - **Open its folder**: the folder of the image in the file explorer.

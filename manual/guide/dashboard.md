@@ -2,7 +2,7 @@
 
 Every image gets a dashboard: one page with the image, the traces of all cells, their values and the screening, all
 linked. It is a single file, `dashboard.html` in the folder of the image inside the experiment folder (its frames are files
-of their own next to it, in `frames/`). In the FAST-HIPPOS window, **Image** in the top bar opens it (its menu chooses
+of their own next to it, in `frames/`). In the FAST-HIPPOS window, **Dashboard** in the top bar opens it (its menu chooses
 the image). It needs no internet, no server and no FAST-HIPPOS: open it in any browser, or send the folder of the
 image (with `frames/` and `tiles/`) to a colleague.
 
@@ -48,7 +48,7 @@ The pane at the bottom of the page shows how the hits are chosen, and lets you c
 classification on the additional channel, the hit criteria and the output. Every change takes effect at once in all
 views. The **screen for hits** switch in the title bar of the pane turns the screening on or off. Off means no hits:
 no hit counter, no hit colours, and the hit exports are disabled; the cells, traces and values are all still there.
-Switching it on tries the criteria that are set. *↻ Apply* then saves the screening as on. This has its own page: [Choosing the hits](choosing-hits.md). The pane starts folded: open it with ▸ (switching
+Switching it on tries the criteria that are set. *↻ Save to results* then saves the screening as on. This has its own page: [Choosing the hits](choosing-hits.md). The pane starts folded: open it with ▸ (switching
 the screening on also opens it).
 
 ### Image
@@ -189,7 +189,7 @@ the valid cells. *Select hits* (++h++) selects the hits.
 ## The dashboard remembers
 
 Each dashboard remembers its display settings: colours, ranges, plot choices, scatter axes. After a reload, for
-instance when new results arrive after *↻ Apply*, it also keeps the frame, zoom and selection.
+instance when new results arrive after *↻ Save to results*, it also keeps the frame, zoom and selection.
 
 ## Keys
 

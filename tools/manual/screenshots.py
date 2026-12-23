@@ -50,7 +50,7 @@ def gui_shots(page: Page, url: str, want) -> Path:
         save(page, "gui")
     # the status bar stays at the bottom of the window (it is fixed): in the shot of a card it would cover the card
     page.add_style_tag(content="#statusbar { display: none; }")
-    for name, title in (("gui_images", "Images"), ("gui_segmentation", "Cell segmentation"),
+    for name, title in (("gui_images", "Input data"), ("gui_segmentation", "Cell segmentation"),
                         ("gui_stimulation", "Stimulation and calibration"), ("gui_screening", "Screening"),
                         ("gui_display", "Display and output"), ("gui_run", "Run")):
         if want(name):
@@ -156,7 +156,7 @@ def experiment_shots(page: Page, url: str, example: Path, want) -> None:
     page.add_style_tag(content="#statusbar { display: none; }")
     page.evaluate("window.scrollTo(0, 0)")
     if want("gui_experiment"):
-        save(card(page, "Images"), "gui_experiment")
+        save(card(page, "Input data"), "gui_experiment")
     if want("gui_run_experiment"):
         save(card(page, "Run"), "gui_run_experiment")
     if want("gui_experiment_differs"):  # another criterion in the window than the samples were analyzed with

@@ -170,6 +170,13 @@ def circularity(labels: np.ndarray) -> np.ndarray:
     return circ
 
 
+def min_area(settings: SegmentationSettings, pixel_size: float) -> float:
+    """The smallest cell area in pixels: that of a circle of the minimum diameter (µm, at this pixel size), and at
+    least the area in pixels of settings files of before 0.1.0b9 (min_cell_size)."""
+    d = (settings.min_cell_diameter or 0.0) / (pixel_size or 1.0)
+    return max(np.pi * d * d / 4.0, float(settings.min_cell_size or 0))
+
+
 def filter_labels(
     labels: np.ndarray, intensity: np.ndarray, min_size: int, max_circularity: float, min_intensity: float
 ) -> np.ndarray:

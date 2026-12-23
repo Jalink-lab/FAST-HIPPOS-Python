@@ -79,6 +79,8 @@ One set of terms in window, overview, dashboard and manual:
    drawn in the traces plot (shown too), and every trace that passes through it (partly) is selected.
 9. A dashboard made by an older version says so ("re-apply to update"): the readout control looked unchanged in
    dashboards that were not made again.
+10. **Grid lines** in the plots can be switched off (Bram): one setting in Preferences of the dashboards and overviews
+   (remembered), for all plots.
 
 ## 4. Analysis
 1. **Stimulation frame** (agreed): the timing is mostly a matter of definition, but the stimulation frame must not lie

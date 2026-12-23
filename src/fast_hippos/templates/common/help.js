@@ -46,11 +46,20 @@ const HELP = (() => {
     }
     el("hpOnline").href = load().site + p.path + "/" + (anchor ? "#" + anchor : "");
     panel.classList.add("open");
+    if (!document.documentElement.classList.contains("fh-help-docked")) { document.documentElement.classList.add("fh-help-docked"); window.dispatchEvent(new Event("resize")); }
+    remember(p.path + (anchor ? "#" + anchor : ""));
     body.querySelectorAll("section.cur").forEach((s) => s.classList.remove("cur"));
     const sec = anchor && [...body.querySelectorAll("section[data-a]")].find((s) => s.dataset.a === anchor);
     if (sec) { sec.classList.add("cur"); body.scrollTop = sec.offsetTop - body.offsetTop - 6; } else body.scrollTop = 0;
   }
-  const close = () => panel && panel.classList.remove("open");
+  // the panel stays open (also after a reload of the page) until it is closed
+  const KEY = "fh-help-open:" + location.pathname;
+  const remember = (t) => { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch { /* no storage */ } };
+  const close = () => {
+    if (!panel) return;
+    panel.classList.remove("open"); document.documentElement.classList.remove("fh-help-docked"); remember("");
+    window.dispatchEvent(new Event("resize"));  // (plots and images take the width back)
+  };
   const isOpen = () => !!panel && panel.classList.contains("open");
 
   // the section of the panel or card under the mouse (or with the focus), else the page's home
@@ -84,6 +93,8 @@ const HELP = (() => {
 
   function init() {
     buttons();
+    let again = null; try { again = sessionStorage.getItem(KEY); } catch { /* no storage */ }
+    if (again) open(again);
     const hb = el("helpBtn");
     if (hb) hb.onclick = () => isOpen() ? close() : open(document.body.dataset.helpHome);
     document.addEventListener("mouseover", (e) => { hoverEl = e.target; }, true);

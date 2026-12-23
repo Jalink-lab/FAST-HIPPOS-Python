@@ -55,7 +55,7 @@ def two_readouts(monkeypatch, tmp_path, order=(1, 2)):
     s.input.readouts = [{1: ReadoutSettings("cAMP", 1), 2: ReadoutSettings("Calcium", 2)}[k] for k in order]
     s.segmentation.method = "threshold"
     s.segmentation.diameter = 18
-    s.segmentation.min_cell_size = 30
+    s.segmentation.min_cell_diameter = 3
     s.screening.enabled = True
     s.screening.criteria = [Criterion("Calcium.peak_response", ">", 0.2), Criterion("cAMP.mean_response", ">", 0.1, logic="AND")]
     return s, [{"file": str(file), "series": None, "name": "image", "label": None}], tmp_path / "screen" / "image"
@@ -244,7 +244,7 @@ def test_two_linked_fitted_tiffs_are_two_readouts(tmp_path):
     s.input.readouts = [ReadoutSettings("cAMP", 1), ReadoutSettings("Calcium", 2, tau1=0.5, tau2=2.8)]
     s.segmentation.method = "threshold"
     s.segmentation.diameter = 18
-    s.segmentation.min_cell_size = 30
+    s.segmentation.min_cell_diameter = 3
     s.screening.enabled = False
     assert Settings.from_dict(tomllib.loads(gui.to_toml(s.to_dict()))).input.readout_files == s.input.readout_files  # (paths as keys)
     assert check_inputs(s, True) == []

@@ -56,7 +56,7 @@ in the order of the images, separated by spaces, tabs, commas or new lines (it r
 images); or the `.lif` file with the positions (used only for images without positions of their own).
 
 Images without stage positions are still analyzed and screened, but their hits get no `.rgn` file; the window warns
-about this before the run. A stage positions file is only read by *Run analysis*, not by *Re-apply this image*.
+about this before the run. A stage positions file is only read by *Run analysis*, not by *Re-apply this series*.
 
 ### Stage coordinates and the .rgn frame
 
@@ -83,7 +83,7 @@ version.</figcaption>
 | *.rgn: invert X* | mirrored left–right |
 | *.rgn: invert Y* | mirrored top–bottom |
 
-*Re-apply this image* uses changed settings: the `.rgn` files are written again, without a new segmentation.
+*Re-apply this series* uses changed settings: the `.rgn` files are written again, without a new segmentation.
 
 !!! tip "Hit positions on the nucleus"
     By default a hit position is the centre of the cell. With a *Nuclei classifier* (*Cell segmentation → Advanced*),

@@ -51,10 +51,10 @@ def check_inputs(settings: Settings, samples: bool = False, only: dict[str, list
     s_in, seg, ev = settings.input, settings.segmentation, settings.events
     problems: list[str] = []
     if not s_in.files:
-        problems.append("No images selected (Images).")
+        problems.append("No images selected (Input data).")
     if s_in.experiment and Path(s_in.output).resolve() == Path(s_in.experiment).resolve():
         problems.append("The output folder is the experiment folder: give each sample its own output folder inside it "
-                        "(Images).")
+                        "(Input data).")
     positions_file = settings.screening.stage_positions_file
     lif = Path(positions_file) if positions_file and Path(positions_file).suffix.lower() == ".lif" else None
     folders: dict[str, str] = {}  # result folder (lower case) -> the image that gets it
@@ -81,12 +81,12 @@ def check_inputs(settings: Settings, samples: bool = False, only: dict[str, list
             label = path.name if len(infos) == 1 else f"{path.name} ({info['name']})"
             if s_in.modality == Modality.TCSPC and info.get("flim") and not info.get("fits"):
                 problems.append(f"{path.name} ({info['name']}) holds FLIM data without a LAS X fit: fit it in LAS X and save "
-                                "the file, or leave this image out (Images).")
+                                "the file, or leave this image out (Input data).")
                 continue
             key = safe_name(name).lower()
             if key in folders and not samples:
                 problems.append(f"{label} and {folders[key]} would share the result folder '{safe_name(name)}': rename one "
-                                "of them (Images).")
+                                "of them (Input data).")
             folders.setdefault(key, label)
             n_images += 1
             problems += _check_image(label, info, settings.for_image(name), own="events" in settings.image.get(name, {}))
@@ -130,16 +130,16 @@ def _check_readouts(settings: Settings) -> list[str]:
     names = [r.name.strip() or f"ch{r.channel}" for r in used]
     for name in dict.fromkeys(names):
         if [safe_name(n).lower() for n in names].count(safe_name(name).lower()) > 1:
-            problems.append(f"Two FLIM readouts are named {name}: give each its own name (Images).")
+            problems.append(f"Two FLIM readouts are named {name}: give each its own name (Input data).")
             break
     for r, name in zip(used, names, strict=True):
         if "." in name:
-            problems.append(f"The name of a FLIM readout cannot have a point in it: {name} (Images).")
+            problems.append(f"The name of a FLIM readout cannot have a point in it: {name} (Input data).")
         stim = r.stimulation_frame if r.stimulation_frame is not None else ev.stimulation_frame
         cal = r.calibration_frame if r.calibration_frame is not None else ev.calibration_frame
         own = r.stimulation_frame is not None or r.calibration_frame is not None
         if own and not ev.baseline_only and not ev.no_calibration and stim is not None and cal is not None and cal <= stim:
-            problems.append(f"The calibration frame ({cal}) must come after the stimulation frame ({stim}) (readout {name}, Images).")
+            problems.append(f"The calibration frame ({cal}) must come after the stimulation frame ({stim}) (readout {name}, Input data).")
     if used and sc.enabled and not sc.manual_hits:
         asked = {m.rpartition(".")[0] for c in sc.criteria for m in (c.metric, c.metric2) if m and "." in m}
         for name in sorted(asked - set(names)):
@@ -155,9 +155,9 @@ def _check_readout_file(path: Path, info: dict, settings: Settings) -> list[str]
     if linked is None:
         return []
     other = Path(linked)
-    where = f"the readout linked to {path.name} (Images)"
+    where = f"the readout linked to {path.name} (Input data)"
     if path.suffix.lower() not in (".tif", ".tiff"):
-        return [f"Only a fitted TIFF can have a readout file linked to it, not {path.name} (Images)."]
+        return [f"Only a fitted TIFF can have a readout file linked to it, not {path.name} (Input data)."]
     if not other.exists():
         return [f"Readout file not found: {other}, {where}."]
     try:
@@ -186,9 +186,9 @@ def _check_image(name: str, info: dict, settings: Settings, own: bool = False) -
         out.append(f"{have}, but the first FLIM / ratio channel is set to {c} (Images, advanced).")
     elif s_in.modality in TWO_CHANNELS and c + 1 > n_ch:
         out.append(f"{have}, but '{s_in.modality}' needs channel {c + 1} for {TWO_CHANNELS[s_in.modality]} "
-                   f"(the channel after the first FLIM channel {c}) (Images: image type).")
+                   f"(the channel after the first FLIM channel {c}) (Input data: data type).")
     if s_in.additional_channel is not None and not 1 <= s_in.additional_channel <= n_ch:
-        out.append(f"{have}, but the additional channel is set to {s_in.additional_channel} (Images: additional channel).")
+        out.append(f"{have}, but the additional channel is set to {s_in.additional_channel} (Input data: additional channel).")
     if seg.channel is not None and not 1 <= seg.channel <= n_ch:
         out.append(f"{have}, but the segmentation channel is set to {seg.channel} (Cell segmentation, advanced).")
     frames = n_fr - (1 if s_in.remove_last_frame and n_fr > 1 else 0)

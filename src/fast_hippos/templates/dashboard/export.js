@@ -156,10 +156,10 @@ async function applyTo(scope) {
     if (!lines.length && !eventsTouched) { fhAlert("Nothing to apply to this image only: change its stimulation frames (Timing) or its response window first."); return; }
     if (alone) {
       if (!await fhConfirm(`Make these settings the own settings of ${IMAGE_NAME}?\n\n${lines.map(l => "  • " + l).join("\n")}\n\n`
-          + `They are kept when all images are re-applied with the settings of the window. Criteria, quality gates and the other screening settings are not changed by this (use Apply for those).\n\n${aloneNote}`, { ok: "Apply as own timing" })) return;
+          + `They are kept when all images are re-applied with the settings of the window. Criteria, quality gates and the other screening settings are not changed by this (use Save to results for those).\n\n${aloneNote}`, { ok: "Save as own timing" })) return;
     } else if (!await fhConfirm(`Use these settings for ${IMAGE_NAME} only?\n\n${lines.map(l => "  • " + l).join("\n")}\n\nThe other images keep their settings. `
-        + `Criteria, quality gates and the other screening settings are not changed by this (use 'Apply to all images' for those). `
-        + `Because the hit list and the .rgn files cover all images, ${all} are re-applied (segmentation and traces are kept); this dashboard reloads when it is done.\n\nContinue?`, { ok: "Apply to this image" })) return;
+        + `Criteria, quality gates and the other screening settings are not changed by this (use Save to results for those). `
+        + `Because the hit list and the .rgn files cover all images, ${all} are re-applied (segmentation and traces are kept); this dashboard reloads when it is done.\n\nContinue?`, { ok: "Save for this series" })) return;
     toml = ownToml(own);
   } else {
     const e = SCR.events, p = SCR.params, p0 = D.screen.params, mine = (D.own_settings && D.own_settings.screening) || {}, touched = timingTouched();
@@ -175,11 +175,11 @@ async function applyTo(scope) {
       + (ownWindow.length ? `\nImages that keep their own response window: ${ownWindow.join(", ")}.` : "");
     if (alone) {
       const t = !touched ? "The stimulation and calibration frames stay as they are." : `Timing: ${describeTiming(timingSettings())}.`;
-      if (!await fhConfirm(`Apply these screening settings to ${IMAGE_NAME}?\n\n  • ${hitsLine}\n  • ${t}${ownLines}\n\nIts screening, hit list, .rgn files and dashboard are made again. ${aloneNote}`, { ok: "Apply" })) return;
+      if (!await fhConfirm(`Save these screening settings to the results of ${IMAGE_NAME}?\n\n  • ${hitsLine}\n  • ${t}${ownLines}\n\nIts screening, hit list, .rgn files and dashboard are made again. ${aloneNote}`, { ok: "Save to results" })) return;
     } else if (!await fhConfirm(`Use these screening settings for ${all} of this output folder${info ? ` (run of ${info.started})` : ""}?` + (n ? `\n\n${list}` : "")
         + `\n\n${timing}` + (ownLines ? `\n${ownLines}` : "") + windowNote
         + "\n\nFor every image, stimulation detection, screening, hit lists, .rgn files and the dashboard are redone; segmentation and traces are kept. "
-        + "This dashboard reloads when it is done.\n\nContinue?", { ok: "Apply to all images" })) return;
+        + "This dashboard reloads when it is done.\n\nContinue?", { ok: "Save for all series" })) return;
     ({ toml, manual } = screeningToml());
   }
   const msg = $("applymsg"), btns = [$("scrapply"), $("scrapplyimg")];
@@ -191,7 +191,7 @@ async function applyTo(scope) {
     let st; try { st = await guiApi("status", { since: 0 }); } catch { setTimeout(poll, 1500); return; }
     if (st.run_id !== run) { msg.textContent = "another run started"; btns.forEach(b => { b.disabled = false; }); return; }
     const last = st.lines.filter(l => / (INFO|WARNING|ERROR) /.test(l)).pop() || "";
-    if (st.state === "running") { msg.textContent = "applying… " + last.replace(/^\S+ +\S+ +/, ""); setTimeout(poll, 800); return; }
+    if (st.state === "running") { msg.textContent = "saving… " + last.replace(/^\S+ +\S+ +/, ""); setTimeout(poll, 800); return; }
     if (st.state === "done") { msg.textContent = "done, reloading…"; location.reload(); return; }
     msg.textContent = `${st.state}: ${st.lines.slice(-1)[0] || ""}`; btns.forEach(b => { b.disabled = false; });
   };

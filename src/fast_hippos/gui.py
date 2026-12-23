@@ -83,7 +83,7 @@ SCATTER_AXES = {"value_at_frame": "lifetime (or ratio) at the current frame",
 # Settings that are not listed here are shown in the advanced tab with a generated label.
 FIELDS: dict[str, dict] = {
     # ---- input
-    "input.files": {"label": "Images", "widget": "files",
+    "input.files": {"label": "Series", "widget": "files",
         "help": "Time-lapse images: .tif (ImageJ hyperstack), OME-TIFF, Leica .lif, Zeiss .czi (beta), or a folder of "
         "tiles exported from LAS X (stitched by the stage positions of the tiles). Each image, and each series or scene "
         "of a file, is analyzed in a folder of its own; Run analysis analyzes the ticked ones one after the other."},
@@ -97,7 +97,7 @@ FIELDS: dict[str, dict] = {
     "input.sample_label": {"label": "Sample label", "wide": True, "show": {"input.experiment": {"set": True}},
         "placeholder": "e.g. the condition or library of this image",
         "help": "Shown in the experiment overview, to tell or group the samples"},
-    "input.modality": {"label": "Image type", "choices": {
+    "input.modality": {"label": "Data type", "choices": {
         "tcspc": "Fitted TCSPC data / TauSeparation (2 lifetime components)", "fast_flim": "Fast FLIM",
         "tau_contrast": "TauContrast", "fd_flim": "Frequency-domain FLIM", "ratio": "Ratio imaging (2 channels)",
         "intensity": "Intensity only"}},
@@ -137,13 +137,16 @@ FIELDS: dict[str, dict] = {
         "help": "0 = automatic (Cellpose 3 models; 20 px for Threshold + watershed). Setting it is faster."},
     "segmentation.labelmap": {"label": "Label image", "widget": "file",
         "show": {"segmentation.method": ["labelmap"]}},
-    "segmentation.min_cell_size": {"label": "Minimum cell size (px)"},
+    "segmentation.min_cell_diameter": {"label": "Minimum cell diameter (µm)",
+        "help": "Smaller objects are removed; in pixels when the pixel size is unknown"},
+    "segmentation.min_cell_size": {"label": "Minimum cell area (px, older settings)",
+        "show": {"segmentation.min_cell_size": {"set": True}}, "placeholder": "off"},
     "segmentation.use_gpu": {"label": "Use the graphics card (GPU) for Cellpose"},
     "segmentation.cellpose3_python": {"label": "Cellpose 3 environment (python.exe)", "widget": "python",
         "help": "Empty: the one installed with FAST-HIPPOS"},
     "segmentation.cellpose4_python": {"label": "Cellpose 4 environment (python.exe)", "widget": "python",
         "help": "Empty: the one installed with FAST-HIPPOS"},
-    "segmentation.cellpose_version": {"label": "Cellpose version", "show": CELLPOSE,
+    "segmentation.cellpose_version": {"label": "Cellpose version", "show": {**CELLPOSE, "segmentation.cellpose_version": {"set": True}},
         "help": "Empty = 4 for cpsam, else 3"},
     "segmentation.flow_threshold": {"label": "Flow threshold", "show": CELLPOSE},
     "segmentation.cellprob_threshold": {"label": "Cell probability threshold", "show": CELLPOSE},
@@ -307,14 +310,20 @@ TIPS: dict[str, str] = {
         "cells (0 = 20 px).",
     "segmentation.labelmap": "An image in which every cell has its own number (0 = background), with the same size "
         "as the analyzed image.",
-    "segmentation.min_cell_size": "Objects smaller than this (pixels) are removed: debris, fragments and noise.",
+    "segmentation.min_cell_diameter": "Objects smaller than a round cell of this diameter are removed: debris, "
+        "fragments and noise. The area of an object is compared with that of a circle of this diameter, so that "
+        "elongated cells are judged by their size, not their width. In µm; when the pixel size of an image is unknown, "
+        "in pixels.",
+    "segmentation.min_cell_size": "Settings files of before 0.1.0b9 gave the smallest cell as an area in pixels. Such a "
+        "file still uses it, next to the minimum diameter; empty it to use only the diameter.",
     "segmentation.use_gpu": "Run Cellpose on the graphics card, which is much faster. Switch it off only when the "
         "GPU causes problems.",
     "segmentation.cellpose3_python": "Python of a separate environment with Cellpose 3, used when Cellpose 3 is not "
         "installed alongside FAST-HIPPOS. The status line shows whether it works.",
     "segmentation.cellpose4_python": "Python of a separate environment with Cellpose 4, used when Cellpose 4 is not "
         "installed alongside FAST-HIPPOS. The status line shows whether it works.",
-    "segmentation.cellpose_version": "Force Cellpose 3 or 4. Empty = 4 for the cpsam model, 3 for the others.",
+    "segmentation.cellpose_version": "Force Cellpose 3 or 4 (only shown when a settings file sets it). Empty = 4 for "
+        "the cpsam model, 3 for the others.",
     "segmentation.flow_threshold": "Cellpose quality check of the cell shapes. Lower = stricter: fewer, cleaner "
         "cells. Higher = more cells, including less regular ones. Cellpose's own default is 0.4; here 1.0 (lenient).",
     "segmentation.cellprob_threshold": "How certain Cellpose must be that a pixel belongs to a cell. Lower (e.g. -2) "
@@ -466,7 +475,7 @@ FD = {"input.modality": ["fd_flim"]}
 PREFERENCES = ["segmentation.cellpose3_python", "segmentation.cellpose4_python", "segmentation.use_gpu"]
 PER_SAMPLE = ["input.output", "input.sample_label", "input.readout_files"]  # (readout_files: from the image list)
 LAYOUT = [
-    {"title": "Images", "basic": ["input.experiment", "input.files", "input.readouts", "input.modality", "input.tau1", "input.tau2",
+    {"title": "Input data", "basic": ["input.experiment", "input.files", "input.readouts", "input.modality", "input.tau1", "input.tau2",
                                   "input.additional_channel"],
      "advanced": [
          ("Channels and metadata", ["input.intensity_channel", "input.series", "|", "input.pixel_size",
@@ -478,13 +487,14 @@ LAYOUT = [
                                     "|", "fdflim.tau_ref", "fdflim.lifetime_from"], FD),
      ]},
     {"title": "Cell segmentation", "basic": ["segmentation.method", "segmentation.cellpose_model", "segmentation.diameter",
-                                             "segmentation.labelmap", "segmentation.min_cell_size"],
+                                             "segmentation.labelmap"],
      "advanced": [
          ("Cellpose", ["segmentation.cellpose_version", "|", "segmentation.flow_threshold",
                        "segmentation.cellprob_threshold"], CELLPOSE),
          ("Image used for segmentation", ["segmentation.channel", "segmentation.gamma", "|", "segmentation.start_frame",
                                           "segmentation.end_frame"]),
-         ("Cell filters", ["segmentation.max_circularity", "segmentation.min_cell_intensity"]),
+         ("Cell filters", ["segmentation.min_cell_diameter", "segmentation.max_circularity", "segmentation.min_cell_intensity",
+                           "segmentation.min_cell_size"]),
          ("Hit positions on the nuclei", ["segmentation.classifier", "|", "segmentation.classifier_class",
                                           "segmentation.position_erosion"]),
      ]},
@@ -495,9 +505,9 @@ LAYOUT = [
      ]},
     {"title": "Screening", "basic": ["screening.enabled", "screening.criteria", "screening.classify_additional_channel"],
      "advanced": [
-         ("Criteria", ["screening.logic", "screening.rise_time_fraction"]),
-         ("Response window", ["screening.response_window", "|", "screening.response_window_anchor",
-                              "screening.response_window_margin"]),
+         ("Criteria", ["screening.logic"]),
+         ("Response window and rise time", ["screening.response_window", "|", "screening.response_window_anchor",
+                                            "screening.response_window_margin", "|", "screening.rise_time_fraction"]),
          ("Quality gates", ["screening.baseline_calibration_diff", "screening.max_baseline_deviation"]),
          ("Additional channel", ["screening.additional_channel_metric", "screening.classification_threshold"]),
          ("Hit list", ["screening.sort_by", "screening.sort_descending", "|", "screening.manual_hits"]),
@@ -824,8 +834,9 @@ def experiment_info(path: str, settings: dict | None = None, job: Job | None = N
                         "hits": sum({im.get("of"): im.get("n_hits") or 0 for im in images}.values()) if overview.get("screening") else None})
         if page is not None:
             theirs = comparable_settings(used)
-            keys = [k for k in dict.fromkeys([*page, *theirs])
-                    if json.dumps(page.get(k), sort_keys=True, default=str) != json.dumps(theirs.get(k), sort_keys=True, default=str)]
+            # (a setting that an earlier version did not have is not compared: it did not exist then)
+            keys = [k for k in dict.fromkeys([*page, *theirs]) if k in theirs
+                    and json.dumps(page.get(k), sort_keys=True, default=str) != json.dumps(theirs.get(k), sort_keys=True, default=str)]
             if keys:
                 differs[run.name] = keys
     return {"exists": True, "samples": samples, "index": (folder / "index.html").exists(), "differs": differs,

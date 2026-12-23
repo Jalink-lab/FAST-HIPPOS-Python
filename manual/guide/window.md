@@ -9,7 +9,7 @@ shortcut opens the running window again; the old one closes itself, so that ther
 ![The FAST-HIPPOS window](../images/gui.png){ .shot }
 </figure>
 
-The settings are on the left, in cards that follow the steps of the analysis: **Images**, **Cell segmentation**,
+The settings are on the left, in cards that follow the steps of the analysis: **Input data**, **Cell segmentation**,
 **Stimulation and calibration**, **Screening** and **Display and output**. The **Run** card on the right checks the
 settings, starts the analysis, shows its progress and opens the results.
 
@@ -17,12 +17,13 @@ settings, starts the analysis, shows its progress and opens the results.
 
 **Everything in one window.** The bar at the top switches between the pages of FAST-HIPPOS:
 
-- **Setup**: the settings and the Run card (this page);
-- **Overview**: the [overview of the experiment](overview.md), which compares all analyzed images
+- **←** goes back to the page shown before (also ++alt+left++);
+- **Analysis**: the settings and the Run card (this page);
+- **Experiment overview**: the [overview of the experiment](overview.md), which compares all analyzed series
   ([A screen of many images](screen.md#the-experiment-overview));
-- **Image**: the [dashboard](dashboard.md) of the **current image**, the one marked in the Images table. While a
-  dashboard is shown, a menu next to it switches to another analyzed image. The dashboards of the last two images stay
-  open, so that you can switch back at once;
+- **Dashboard**: the [dashboard](dashboard.md) of the **current series**, the one marked in the Series table. The menu
+  next to it switches to another analyzed series. The dashboards of the last two series stay open, so that you can
+  switch back at once;
 - **Preferences**: the settings of this computer rather than of an analysis: which Cellpose is used and the graphics
   card, the window, updates, and a problem report (see [Preferences](preferences.md)).
 
@@ -31,19 +32,20 @@ an analysis runs, with its progress and *■ Stop*, and shows the version of FAS
 the window is not in front, FAST-HIPPOS gives a notice of the system and a short tone (the first time, the browser asks
 whether FAST-HIPPOS may show notices).
 
-Below it, on the Setup page, is **the experiment** you work in; see [The experiment](#the-experiment).
+The buttons of the bar stay in the same place on every page. Below it, on the Analysis page, is **the experiment** you
+work in; see [The experiment](#the-experiment).
 
-Links in the overviews (an image, a cell) open the page in the window, and ++alt+left++ (the browser's back) goes
-back. ↗ opens the page shown in a tab of its own, for instance to see two pages side by side; ++ctrl++ + click on a
+Links in the overviews (a series, a cell) open the page in the window, and **←** goes back. ↗ opens the page shown in a tab of its own, for instance to see two pages side by side; ++ctrl++ + click on a
 link does the same. The pages themselves stay single files in the experiment folder, which open in any browser.
 
 **The ? explains it.** The **?** next to a setting explains what it does and when to change it, and names it as it is
-written in settings files; *More in the manual* opens the part of this manual about it. The same texts are collected
+written in settings files (under a setting only warnings about the series in the list are written); *More in the manual* opens the part of this manual about it. The same texts are collected
 in [All settings](../reference/settings.md). Pointing at a button says in a few words what it does.
 
-**The manual in the window.** *? Help* opens this manual in a panel on the right. The **?** behind the title of a
-card opens the part about that card; ++question++ or ++f1++ opens the part about the card under the mouse. The
-dashboards and the overviews have the same help.
+**The manual in the window.** *? Help* opens this manual in a panel on the right. The page gets narrower, so that the
+panel covers nothing, and the panel stays open while you work, until you close it (✕, ++esc++ or *? Help*). The **?**
+behind the title of a card opens the part about that card; ++question++ or ++f1++ opens the part about the card under
+the mouse. The dashboards and the overviews have the same help.
 
 **Basic and advanced settings.** Each card shows the settings that a typical run needs. All others are under
 *Advanced settings* at the bottom of the card, grouped under subheadings. When advanced settings differ from the
@@ -64,7 +66,7 @@ folded, and also the light or dark look (◐).
 ## The experiment
 
 Everything you analyze belongs to an experiment: a folder with one folder per image, and an overview that compares
-them. The bar *Experiment folder* at the top of the Setup page shows the open experiment:
+them. The bar *Experiment folder* at the top of the Analysis page shows the open experiment:
 
 - the **menu** lists your recent experiments, and switches between them;
 - **New…** starts one in an empty folder, **Open…** opens an existing one, **Show folder** shows it in the file explorer.
@@ -73,37 +75,40 @@ them. The bar *Experiment folder* at the top of the Setup page shows the open ex
 open, the window proposes a folder *FAST-HIPPOS* next to the images. Press *Use this folder* and **▶ Run analysis**. Screening is
 off by default. With a single image, its dashboard opens when the analysis is done.
 
-An experiment remembers its images, also those not analyzed yet, so the Images table is complete when you open it
+An experiment remembers its images, also those not analyzed yet, so the Series table is complete when you open it
 again. Experiments made with an earlier version open as they are.
 
 ## The cards
 
-### Images
+### Input data
 
-The images to analyze and where the results go. Every image is analyzed in a run of its own, with the settings of
-the window, and gets its own folder, hit list and `.rgn` files in the experiment folder. With one image you have an
-experiment of one image.
+The series to analyze and where the results go. A **series** is one time-lapse: a `.tif`, one series of a `.lif`, one
+scene of a `.czi`, or a stitched tile folder. Every series is analyzed in a run of its own, with the settings of the
+window, and gets its own folder, hit list and `.rgn` files in the experiment folder. With one series you have an
+experiment of one series.
 
 - **Add images…**: time-lapse `.tif` files (ImageJ hyperstacks), OME-TIFF, Leica `.lif` or Zeiss `.czi` files (see
-  [Image formats](formats.md)). Every series or scene of a file is an image of its own, with a tick box in its row:
-  untick the ones you want to leave out. *select all*, *unselect all* and *select all new* (only the images without
+  [Image formats](formats.md)). Every series or scene of a file gets a row of its own, with a tick box:
+  untick the ones you want to leave out. *select all*, *unselect all* and *select all new* (only the series without
   results) above the table tick or untick them all at once.
 - **Add tile folder…**: a folder of tiles exported from LAS X, which FAST-HIPPOS stitches by their stage positions into
   one image; see [Back to the microscope](microscope.md#tile-scans).
-- **The Images table** has one row for every image of the experiment: a **tick box**, its name (also the name of its
+- **The Series table** has one row for every series of the experiment: a **tick box**, its name (also the name of its
   folder), what was read from the file (size, frames, channels, pixel size, frame interval, stage positions), an
   optional **label**, e.g. the condition, its **status** (*new*, *✓ analyzed*, *⚠ other settings*, *analyze again*)
-  and its hits. **Open** shows its dashboard. Clicking an analyzed row makes it the **current image**, which *Re-apply
-  this image* redoes.
+  and its hits. **Open** shows its dashboard. Clicking an analyzed row makes it the **current series**, which *Re-apply
+  screening* redoes.
 - New images are ticked; analyzed images are not. Tick an analyzed image to analyze it again, which replaces its
-  results. **▶ Run analysis (n images)** analyzes the ticked rows one after the other and then updates the overview,
-  so when you add one new image and run, only that image is analyzed. A label can be changed at any time, also of an
+  results. **▶ Run analysis** first says which series are new and which are analyzed again (their results are
+  replaced), then analyzes the ticked rows one after the other and updates the overview, so when you add one new
+  series and run, only that series is analyzed. A label can be changed at any time, also of an
   analyzed image, without analyzing it again. **✕** removes an image that has no results from the experiment.
 - **FLIM readouts**: for a `.lif` with a LAS X fit, one row per FLIM channel, e.g. cAMP and calcium, measured in the
   same cells; the lifetimes are read from the file. The readouts share the stimulation and calibration frames, unless a
   frame is filled in here. See [Several FLIM readouts](formats.md#flim-readouts).
-- **Image type**: what the pixel values mean, and so how the value per cell is computed: two-component TCSPC fits
-  (with τ₁ and τ₂), Fast FLIM, TauContrast, frequency-domain FLIM, ratio imaging, or intensity only.
+- **Data type**: what the pixel values mean, and so how the value per cell is computed: two-component TCSPC fits
+  (with τ₁ and τ₂ side by side), Fast FLIM, TauContrast, frequency-domain FLIM, ratio imaging, or intensity only.
+  Types that do not fit the series in the list (e.g. ratio imaging with one channel) are greyed out, with the reason.
 - **Additional channel**: optionally a channel whose intensity is measured per cell, e.g. a transfection marker.
   The cells can then be split into positive and negative cells.
 
@@ -112,18 +117,20 @@ experiment of one image.
 How the cells are found, in a projection of the time-lapse:
 
 - **Cellpose** with a model: `cyto3` or `nuclei` (Cellpose 3), `cpsam` (Cellpose 4, Cellpose-SAM), or a model of your
-  own. A label shows the Cellpose version and whether the GPU is used, or what is wrong.
+  own. A button under the model shows the Cellpose version and whether the GPU is used, or what is wrong; it opens
+  [Preferences → Cellpose on this computer](preferences.md#cellpose-on-this-computer).
 - **Existing label image**: a segmentation made elsewhere, e.g. in Fiji, with one number per cell.
 - **Threshold + watershed**: a classical segmentation, without Cellpose. It uses an automatic (Otsu) threshold on
   the projection and the *Cell diameter* to split touching cells (0 = 20 px). Dim cells next to bright ones can be
   missed: then set *Gamma before segmentation* (advanced) to e.g. 0.5.
 
-*Cell diameter* 0 lets Cellpose estimate it. Small objects can be removed with *Minimum cell size*; the advanced
-settings also filter on circularity and intensity, and choose which frames are projected.
+*Cell diameter* 0 lets Cellpose estimate it. The advanced settings remove small objects (*Minimum cell diameter*, in
+µm: objects with a smaller area than a circle of this diameter), filter on circularity and intensity, and choose which
+frames are projected. Settings files of before version 0.1.0b9 gave the smallest cell as an area in pixels; such a
+file shows and uses *Minimum cell area (px, older settings)* as well.
 
 Which Cellpose installation is used, and whether it runs on the graphics card, is a setting of the computer: see
-[Preferences → Cellpose on this computer](preferences.md#cellpose-on-this-computer). The link under the model goes
-there.
+[Preferences → Cellpose on this computer](preferences.md#cellpose-on-this-computer).
 
 ### Stimulation and calibration
 
@@ -167,31 +174,34 @@ analysis and disable *Run analysis*: no images, frames beyond the end of the mov
 stimulation, Cellpose not found. Orange warnings point out surprises: images without stage positions get no `.rgn`
 files, an image already has results (it will be replaced), Cellpose will run without GPU.
 
-**▶ Run analysis (n images)** analyzes the ticked images, one after the other: segmentation,
-traces, stimulation detection, screening, dashboards; then it updates the experiment overview. If ticked images
-already have results, FAST-HIPPOS first tells you which will be replaced.
+**▶ Run analysis** analyzes the ticked series, one after the other: segmentation, traces, stimulation detection,
+screening, dashboards; then it updates the experiment overview. It first says which series are new and which are
+analyzed again (their results are replaced).
 
-**↻ Re-apply this image** redoes only the part after the segmentation and the traces (stimulation detection,
-screening, hit lists, `.rgn` files, dashboards) for the current image (marked in the Images table),
-with the current settings. It takes seconds instead of minutes. Use it after changing screening settings.
+**↻ Re-apply this series** redoes only the part after the segmentation and the traces (stimulation detection,
+screening, hit lists, `.rgn` files, dashboards) for the current series (marked in the Series table),
+with the current settings. It takes seconds instead of minutes. Use it after changing screening settings. Settings
+that only a new analysis uses (the segmentation, the input) are not used by a re-apply: when such a setting differs
+from that of the series, the question before the re-apply names it.
 
 **■ Stop** stops a running analysis; the results of the previous run are then kept.
 
 The card also warns when some images of the [experiment](screen.md) were analyzed with other settings than those
-in the window. **↻ Re-apply all images** re-applies the settings of the window to every image of the experiment.
+in the window. **↻ Re-apply all series** re-applies the settings of the window to every series of the experiment.
 [Own settings of single images](own-settings.md) are kept only for the images of the experiment and for the
 current image.
 
 The **log** shows the progress. When the analysis is done, the buttons below it open the *Dashboard* of the image(s)
-(*Dashboard: <image>*), the folder of the image (*Open its folder*) and the *Overview* of the experiment, all in the
+(*Dashboard: <image>*), the folder of the image (*Open its folder*) and the *Experiment overview*, all in the
 window (as the top bar does) or in the file explorer.
 
 ## Settings files
 
 FAST-HIPPOS remembers the settings of the window (after every change, and the settings applied from a
 dashboard), and starts with them next time. Every run also saves its settings in the
-folder of the image (`fast_hippos_settings.toml`). The line **Analysis settings** at the top of the Setup page has
-three buttons: **Open…** loads such a file, **Save…** saves the current settings, and **Defaults** goes back to the
+folder of the series (`fast_hippos_settings.toml`). The line **Analysis settings** at the top of the Analysis page has
+three buttons: **Open settings file…** loads such a file, **Save settings file…** saves the current settings, and
+**Defaults** goes back to the
 default settings (the images and the experiment folder stay). Next to them it says where the settings came from. The
 [Preferences](preferences.md) are not part of a settings file: they stay as they are when you open a file or go back
 to the defaults. Settings files can also be used on the [command line](../reference/command-line.md).

@@ -116,7 +116,8 @@ class SegmentationSettings:
     gamma: float | None = None  # e.g. 0.5 for contrast enhancement before segmentation
     start_frame: int | None = None  # projection range (0-based, inclusive); None = all
     end_frame: int | None = None
-    min_cell_size: int = 50  # pixels
+    min_cell_diameter: float = 8.0  # µm (pixels when the pixel size is unknown): smaller objects are removed
+    min_cell_size: int | None = None  # pixels (area); settings files of before 0.1.0b9 (then 50), used next to the diameter
     max_circularity: float = 1.0  # 4*pi*A/P^2; 1.0 = no filtering
     min_cell_intensity: float = 0.0
     # Hit position refinement (replaces the Labkit step): a pixel classifier trained with

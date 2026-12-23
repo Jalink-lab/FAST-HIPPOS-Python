@@ -1,7 +1,7 @@
 # The output folder
 
 All results go into the **experiment folder** that you choose in the *Images* card. Every image gets a folder of its
-own in it, named as in the Images table: **one image folder holds one run** of one image, with its hit list and `.rgn`
+own in it, named as in the Series table: **one image folder holds one run** of one image, with its hit list and `.rgn`
 files. The experiment folder itself holds the overview of all images, which may come from different input folders. (A run of several images in one folder, with
 one combined hit list, can still be made with a settings file on the
 [command line](../reference/command-line.md).)
@@ -64,7 +64,7 @@ working as they are; analyzing such an image again writes it in the layout above
 The experiment folder holds one such folder per image, and adds `index.html` (the overview of all images),
 `experiment_summary.tsv` (its images table, with the label and the source of each image),
 `fast_hippos_experiment.json` (the images of the experiment in the window) and, after
-*Re-apply all images*, `experiment_log.txt`; see [A screen of many images](screen.md).
+*Re-apply all series*, `experiment_log.txt`; see [A screen of many images](screen.md).
 
 !!! tip "Sharing"
     The overview and the dashboards work without FAST-HIPPOS. The frames of a dashboard are files of their own, in
@@ -84,13 +84,13 @@ To go back to the previous run after a stopped run: delete the partial results o
 listed above), and move the contents of `_previous_run` back into the image folder. Do this before
 the next complete run, which deletes `_previous_run` (the window reminds you).
 
-**Re-apply this image** keeps the segmentation and the traces of the current image, and redoes the rest with the
+**Re-apply this series** keeps the segmentation and the traces of the current image, and redoes the rest with the
 current settings: stimulation detection, screening, hit lists, `.rgn` files, overview and dashboard. It takes
 seconds. It always processes the image *as analyzed*, also when the settings in the window have changed since; the
-window warns when they differ. **Re-apply all images** does this for every image of the experiment.
+window warns when they differ. **Re-apply all series** does this for every image of the experiment.
 
 What a re-apply can change: the stimulation and calibration, the screening, the hit lists and `.rgn` files, and the
 display settings. What only a new run changes: the images, the segmentation, the traces, and a few settings that are
 needed while measuring (the size of the dashboards, the stage positions file).
 
-The *↻ Apply* buttons in the dashboards do a re-apply too; see [Choosing the hits](choosing-hits.md#apply-the-settings).
+The *↻ Save to results* buttons in the dashboards do a re-apply too; see [Choosing the hits](choosing-hits.md#save-to-results).

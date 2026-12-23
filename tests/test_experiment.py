@@ -31,7 +31,7 @@ def experiment(tmp_path_factory):
         s.input.sample_label = f"condition {name[-1]}"
         s.segmentation.method = "threshold"
         s.segmentation.diameter = 18
-        s.segmentation.min_cell_size = 30
+        s.segmentation.min_cell_diameter = 3
         s.screening.enabled = True
         s.screening.criteria = [Criterion("peak_response", ">", threshold)]
         run(s)
@@ -192,7 +192,7 @@ def test_run_samples_makes_every_image_a_sample(tmp_path):
     s.input.experiment = tmp_path / "screen"
     s.segmentation.method = "threshold"
     s.segmentation.diameter = 18
-    s.segmentation.min_cell_size = 30
+    s.segmentation.min_cell_diameter = 3
     assert [x["name"] for x in sample_list(s)] == ["plate 1", "plate 2"]
     samples = [{"file": str(files[0]), "series": None, "name": "first", "label": "control"},
                {"file": str(files[1]), "series": None, "name": "second", "label": None}]
@@ -213,7 +213,7 @@ def _flat_experiment(tmp_path):
     s.input.experiment = tmp_path / "screen"
     s.segmentation.method = "threshold"
     s.segmentation.diameter = 18
-    s.segmentation.min_cell_size = 30
+    s.segmentation.min_cell_diameter = 3
     samples = [{"file": str(file), "series": None, "name": "first", "label": "control"}]
     assert run_samples(s, samples) == []
     return s, samples, tmp_path / "screen"
@@ -263,7 +263,7 @@ def test_the_previous_layout_still_works(tmp_path):
         s.input.experiment = exp
         s.segmentation.method = "threshold"
         s.segmentation.diameter = 18
-        s.segmentation.min_cell_size = 30
+        s.segmentation.min_cell_diameter = 3
         run(s)
     assert (exp / "p1" / "p1" / "dashboard.html").exists()
     assert [i["folder"] for i in run_info(exp / "p1")["images"]] == ["p1"]

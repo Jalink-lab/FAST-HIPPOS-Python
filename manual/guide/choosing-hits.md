@@ -11,12 +11,12 @@ hits.</figcaption>
 </figure>
 
 Hits are chosen per image: the criteria, the sorting and the `.rgn` files belong to the image of the dashboard
-(use *Re-apply all images* in the window to give all images the same criteria; see
+(use *Re-apply all series* in the window to give all images the same criteria; see
 [A screen of many images](screen.md#are-the-samples-comparable)).
 
 The **screen for hits** switch in the title bar of the pane turns all of this on or off. Off means no hits anywhere:
 the dashboard has no hit counter, hit colours or hit exports, and the overviews show no hits for the image. Switching
-it on tries the criteria that are set; *↻ Apply* then saves the screening as on.
+it on tries the criteria that are set; *↻ Save to results* then saves the screening as on.
 
 A cell is a hit when it
 
@@ -137,8 +137,8 @@ In the criteria list a gate can be switched between AND and OR and between *insi
 *show in scatter* sets the plot to its two values. To change its shape, remove it and draw a new one. A gate keeps the
 axes it was drawn on: drawn on a log axis, its edges are straight on that log axis (and look curved on a linear one).
 
-Unlike the hits chosen by hand, a gate is a setting, in the units of the two values: *↻ Apply* uses it for this image,
-the window takes it over for the next images, and *Re-apply all images* uses it for every image of the experiment. In
+Unlike the hits chosen by hand, a gate is a setting, in the units of the two values: *↻ Save to results* uses it for this image,
+the window takes it over for the next images, and *Re-apply all series* uses it for every image of the experiment. In
 the window (*Screening*) a gate is listed with the other criteria, where it can be switched or removed; it is drawn in
 a dashboard.
 
@@ -152,7 +152,7 @@ image or the scatter plot, or the table), then:
 
 The first change starts from the hits of the criteria and switches *Hits from* to *selection*; switching back to
 *criteria* gives the hits of the criteria again. The selection is cleared after each change, so that the new hits show
-in pink (selected cells are drawn as the selection). *↻ Apply* makes the hits chosen by hand those of the image (its hit
+in pink (selected cells are drawn as the selection). *↻ Save to results* makes the hits chosen by hand those of the image (its hit
 list and `.rgn` files), and its dashboard opens with them.
 
 The hits chosen by hand are a list of cells of this image: they do not carry over to other images, and the window
@@ -170,24 +170,24 @@ does not use them for the images it analyzes next.
   for the current hits; *show in image* draws it.
 - **Hits → .rgn**, **Hits → TSV**: save the current hits of this image (not when screening is off). **Settings → TOML**: save these settings.
 
-## Apply the settings
+## Save to results
 
-What you change in a dashboard first only affects that dashboard. To make it count, use one of the two **Apply**
-buttons. They are only there when the dashboard was opened from the FAST-HIPPOS window (with *Dashboard*, the
-*Image* menu or via an overview), because FAST-HIPPOS itself does the work.
+What you change in a dashboard first only affects that dashboard. To make it count, use one of the two **Save**
+buttons. They are only there when the dashboard was opened from the FAST-HIPPOS window (with *Dashboard* in the
+bar at the top, its menu, or via an overview), because FAST-HIPPOS itself does the work.
 
-**↻ Apply** uses these screening settings for this image. FAST-HIPPOS redoes the screening, the hit list and the
+**↻ Save to results** uses these screening settings for this image. FAST-HIPPOS redoes the screening, the hit list and the
 `.rgn` files with their route, the overview of the experiment and the dashboard. The segmentation and the traces are
 kept, so it takes seconds. The FAST-HIPPOS window takes the settings over, so that the next images are analyzed with
-them. Other images are not changed; to give them the same settings, use *Re-apply all images* in the window.
+them. Other images are not changed; to give them the same settings, use *Re-apply all series* in the window.
 
-**↻ Apply as own timing** makes the timing set here (the stimulation and calibration frames and the response window)
+**↻ Save as own timing** makes the timing set here (the stimulation and calibration frames and the response window)
 this image's own, for instance when its stimulation was missed or started later. The settings of the window stay as
 they are, and the own timing is kept when all images are re-applied. See
 [Settings for single images](own-settings.md).
 
 After applying, the dashboard reloads with the new results, and the FAST-HIPPOS window shows the new settings, so
-that a later *Re-apply this image* or *Run analysis* uses them too.
+that a later *Re-apply this series* or *Run analysis* uses them too.
 
 !!! tip "Changed your mind?"
     *Reset* (top right of the Screening pane) brings back the settings with which the dashboard was made.

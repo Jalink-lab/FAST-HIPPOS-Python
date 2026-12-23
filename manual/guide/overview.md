@@ -2,7 +2,7 @@
 
 The overview compares all analyzed images of the **experiment** ([A screen of many images](screen.md)). Did the cells
 respond? Are there images with few cells, or without calibration? Where are the hits? It is `index.html` in the
-experiment folder; in the FAST-HIPPOS window it is **Overview** in the bar at the top. Like the dashboards it is a
+experiment folder; in the FAST-HIPPOS window it is **Experiment overview** in the bar at the top. Like the dashboards it is a
 single file that works in any browser. Images from different input folders are compared in the same overview.
 
 Every image folder also holds an `index.html` with the overview of that image alone (and of the other images of its
@@ -134,7 +134,7 @@ in it, their position and the value of the hit criterion. Click a row to open th
 | *Hits → .rgn per image* | one `.rgn` file per selected image, in the visiting order of its hits |
 | *Hits → .rgn, selected images together* | one route through the hits of all selected images (only for images of one run, so not in the experiment overview) |
 | *Hits → TSV* | the hits of the selected images as a table |
-| *Images table → TSV* | the images table as shown, with the QC flags |
+| *Series table → TSV* | the images table as shown, with the QC flags |
 | *Cells → TSV* | the values of the cells of the selected images |
 | *Curve fits → TSV* | the [curve fits](#curve-fits) of the scatter plot: function, parameters with standard errors, R² and n per image |
 

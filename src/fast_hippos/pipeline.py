@@ -740,7 +740,8 @@ def process_image(
     # cell intensities as a mean per frame (in the units of the image), not the sum over the projected frames
     n_proj = len(range(n_frames)[slice(s_seg.start_frame or 0, None if s_seg.end_frame is None else s_seg.end_frame + 1)])
     mean_projs = [p / max(1, n_proj) for p in projections]
-    labels = segmentation.filter_labels(labels, sum(mean_projs), s_seg.min_cell_size, s_seg.max_circularity, s_seg.min_cell_intensity)
+    min_area = segmentation.min_area(s_seg, pixel_size)
+    labels = segmentation.filter_labels(labels, sum(mean_projs), min_area, s_seg.max_circularity, s_seg.min_cell_intensity)
     n = int(labels.max())
     log.info("%d cells", n)
     if n == 0:

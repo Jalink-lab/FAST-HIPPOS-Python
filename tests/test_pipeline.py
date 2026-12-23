@@ -125,7 +125,7 @@ def test_full_run(tmp_path, synthetic):
     settings.input.additional_channel = 3
     settings.segmentation.method = "threshold"
     settings.segmentation.diameter = 18
-    settings.segmentation.min_cell_size = 30
+    settings.segmentation.min_cell_diameter = 3
     settings.screening.enabled = True
     settings.screening.criteria = [Criterion("peak_response", ">", 0.2)]
     settings.screening.stage_positions_file = positions

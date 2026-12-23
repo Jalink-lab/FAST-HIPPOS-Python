@@ -1,7 +1,7 @@
 # Image formats
 
 FAST-HIPPOS reads time-lapse images from several file formats. Add them with **Add images…** in the
-[Images card](window.md#images). A file with several images (series or scenes) gets one row per image in the Images
+[Input data card](window.md#input-data). A file with several images (series or scenes) gets one row per image in the Images
 list, and every row is analyzed in a folder of its own.
 
 | Format | Extensions | Several images in a file | Pixel size and frame interval | Screening |
@@ -24,7 +24,7 @@ full (segmentation, traces, metrics, dashboards and overviews), but without hits
 ## FLIM data in a .lif file { #flim-in-lif }
 
 A Leica `.lif` holds the FLIM fit that you made in LAS X, so you do not have to export TIFFs. Add the `.lif` with
-**Add images…**, with the image type *Fitted TCSPC data / TauSeparation*:
+**Add images…**, with the data type *Fitted TCSPC data / TauSeparation*:
 
 - Every image of the file gets one row. The parts of its FLIM analysis (phasor, decay and fit maps) are not listed.
 - FAST-HIPPOS reads LAS X's photon counts and mean photon arrival time per pixel. That image is the photon-weighted mean
@@ -79,7 +79,7 @@ them again.
 When the two FLIM channels of an image were fitted and exported as two TIFFs (for instance `plate1_cAMP.tif` and
 `plate1_Ca.tif`), link them, so that they are analyzed as two readouts of one image:
 
-1. Choose the image type *Fitted TCSPC data / TauSeparation* and add the first TIFF with **Add images…**.
+1. Choose the data type *Fitted TCSPC data / TauSeparation* and add the first TIFF with **Add images…**.
 2. Click **＋ readout** in its row and choose the other TIFF. The row then shows *＋ readout:* with its name; ✕ removes
    the link.
 3. In the **FLIM readouts** table, name both readouts and give each its **τ₁** and **τ₂**. A TIFF does not store the
@@ -99,8 +99,8 @@ the TIFFs of every image of the experiment that has two readouts; the experiment
 
 !!! warning "Not yet tested on real Zeiss files"
     CZI reading has been tested on files written with Zeiss's own library, not yet on time-lapses from a Zeiss
-    microscope. Check the pixel size and frame interval shown in the Images table. If the frame interval is missing, set
-    *Default frame interval* in the advanced settings of the Images card.
+    microscope. Check the pixel size and frame interval shown in the Series table. If the frame interval is missing, set
+    *Default frame interval* in the advanced settings of the Input data card.
 
 ## OME-TIFF
 

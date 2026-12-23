@@ -17,10 +17,10 @@ same for all images that you compare.
 
 ## Give an image its own settings
 
-1. Open the dashboard of the image from the FAST-HIPPOS window (**Open** in its row of the Images table, or via an overview).
+1. Open the dashboard of the image from the FAST-HIPPOS window (**Open** in its row of the Series table, or via an overview).
 2. In the Screening pane, correct the timing: drag *S* and *C*, or type the frames. Change the response window if
    needed.
-3. Click **↻ Apply as own timing**.
+3. Click **↻ Save as own timing**.
 
 FAST-HIPPOS shows exactly what will become the image's own settings, e.g. *stimulation frame 7, calibration frame 22*.
 After you confirm, it re-applies the image (its hit list, `.rgn` files and the experiment overview), and the
@@ -48,16 +48,16 @@ for …* ticked under *Timing*, the frames only count for the readout of that da
 In the FAST-HIPPOS window, click ✕ next to the image under *Stimulation and calibration*, and then *Re-apply this
 image* (or *Run analysis*). The image then uses the settings of the window again.
 
-## How they combine with *Apply*
+## How they combine with *Save to results*
 
-**↻ Apply** uses the screening settings of the dashboard for this image (see
-[Choosing the hits](choosing-hits.md#apply-the-settings)). From the dashboard of an image with its own settings:
+**↻ Save to results** uses the screening settings of the dashboard for this image (see
+[Choosing the hits](choosing-hits.md#save-to-results)). From the dashboard of an image with its own settings:
 
 - If you changed the timing there, that timing replaces the own timing of this image, and becomes the timing of the
-  window (use *Apply as own timing* to keep it for this image only).
+  window (use *Save as own timing* to keep it for this image only).
 - Its own response window stays, unless you changed the response window there.
 
-**↻ Re-apply all images** (Run card) keeps the own settings of every image.
+**↻ Re-apply all series** (Run card) keeps the own settings of every image.
 
 ## Images of the same name
 

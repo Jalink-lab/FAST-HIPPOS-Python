@@ -111,6 +111,9 @@ main { display: grid; grid-template-columns: minmax(0, 940px) 700px; justify-con
 .file .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .file .bad { color: var(--err); }
 .chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 11.5px; color: var(--muted); }
+button.chip { background: var(--panel2); cursor: pointer; padding: 1px 9px; } button.chip:hover { border-color: var(--accent); }
+/* two short fields in one cell of the grid (τ₁ and τ₂) */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .chip.ok { color: var(--ok); border-color: var(--ok); } .chip.warn { color: var(--warn); border-color: var(--warn); }
 .crit { display: grid; grid-template-columns: 56px minmax(150px, 1.4fr) 76px minmax(60px, .6fr) minmax(60px, .6fr) 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .pill { border-radius: 999px; font-size: 11.5px; font-weight: 700; padding: 2px 0; }
@@ -139,7 +142,8 @@ pre.log .w { color: var(--warn); } pre.log .e { color: var(--err); }
 .views button.v { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 7px 2px 5px; color: var(--muted); }
 .views button.v:hover:not(:disabled) { color: var(--text); }
 .views button.v.on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
-.views select { max-width: 240px; padding: 4px 6px; }
+.views select { width: 240px; padding: 4px 6px; }
+.views button.back { padding: 2px 9px; font-size: 15px; line-height: 1.2; }
 #viewPages { display: none; } body.pages #viewPages { display: block; } body.pages main, body.prefs main { display: none; }
 #prefsPage { display: none; max-width: 940px; margin: 0 auto; padding: 0 16px 24px; } body.prefs #prefsPage { display: block; }
 #prefsPage .pbody { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; } #prefsPage .pbody p { margin: 0; }
@@ -210,10 +214,11 @@ body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: no
 <header data-help-scope="guide/window">
   <span class="brand"><img class="logo" src="__FH_LOGO__" alt="">FAST-HIPPOS</span>
   <nav class="views" id="views" data-help-scope="guide/window#finding-your-way">
-    <button class="v on" data-view="setup" title="The settings, the checks and running the analysis">Setup</button>
-    <button class="v" data-view="overview" title="The overview of the experiment: all analyzed images compared">Overview</button>
-    <button class="v" data-view="image" title="The dashboard of the current image: cells, traces, kymograph and the screening">Image</button>
-    <select id="selImage" title="Go to the dashboard of another analyzed image of the experiment"></select>
+    <button id="navBack" class="back" disabled title="Back to the page you came from (Alt+←)">←</button>
+    <button class="v on" data-view="setup" title="The settings, the checks and running the analysis">Analysis</button>
+    <button class="v" data-view="overview" title="The overview of the experiment: all analyzed series compared">Experiment overview</button>
+    <button class="v" data-view="image" title="The dashboard of the current series: cells, traces, kymograph and the screening">Dashboard</button>
+    <select id="selImage" title="Go to the dashboard of another analyzed series of the experiment"></select>
     <button class="v" data-view="prefs" title="Settings of this computer: Cellpose, the window, updates, a problem report">Preferences</button>
   </nav>
   <span class="sp"></span>
@@ -237,8 +242,8 @@ body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: no
 <main>
   <section>
     <div class="tabs"><span class="setfile" data-help-scope="guide/window#settings-files"><b>Analysis settings</b>
-      <button class="small" id="bOpen" title="Load the analysis settings from a .toml file (e.g. fast_hippos_settings.toml of a run)">Open…</button>
-      <button class="small" id="bSave" title="Save the analysis settings as a .toml file">Save…</button>
+      <button class="small" id="bOpen" title="Load the analysis settings from a .toml file (e.g. fast_hippos_settings.toml of a run)">Open settings file…</button>
+      <button class="small" id="bSave" title="Save the analysis settings as a .toml file">Save settings file…</button>
       <button class="small" id="bReset" title="All analysis settings back to the defaults (experiment and images stay)">Defaults</button>
       <span class="muted" id="from"></span></span>
       <span class="sp"></span><label class="switch" title="Open the advanced settings of all sections at once"><input type="checkbox" id="advAll"> Show all advanced settings</label><span class="note" id="advNote"></span>
@@ -250,8 +255,8 @@ body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: no
       <ul class="checks" id="checks"></ul>
       <div class="runbtns">
         <button class="primary" id="bRun" title="Analyze the ticked images with these settings (the checks above must show no errors)">▶ Run analysis</button>
-        <button id="bReapply" title="Redo screening and dashboards of the current image from its saved results, without segmentation (seconds)">↻ Re-apply screening</button>
-        <button id="bReapplyAll" hidden title="">↻ Re-apply all images</button>
+        <button id="bReapply" title="Redo screening and dashboards of the current series from its saved results, without segmentation (seconds)">↻ Re-apply screening</button>
+        <button id="bReapplyAll" hidden title="">↻ Re-apply all series</button>
         <button id="bStop" disabled title="Stop the running analysis. Results of images that were already finished are kept.">■ Stop</button>
       </div>
       <div><span class="state" id="state">Ready</span> <span class="muted" id="stateInfo"></span></div>
@@ -394,12 +399,14 @@ async function checkCellpose() {
 function cpStatus() {
   if (S.segmentation.method !== "cellpose") return "";
   const v = cpVersion(), r = CP[`${v}|${cpPython()}`];
-  if (!r) { setTimeout(checkCellpose); return `<span class="chip">checking Cellpose…</span>`; }
-  if (r.pending) return `<span class="chip">checking Cellpose ${v}…</span>`;
-  if (r.error || !r.cellpose) return `<span class="chip warn">Cellpose ${v} not found${cpPython() ? "" : ": choose or install it below"}</span>`;
+  // a button: Preferences, Cellpose on this computer (which environments are used, the graphics card)
+  const chip = (cls, text) => `<button class="chip ${cls}" data-goprefs title="Cellpose on this computer: its environments and the graphics card (Preferences)">${text}</button>`;
+  if (!r) { setTimeout(checkCellpose); return chip("", "checking Cellpose…"); }
+  if (r.pending) return chip("", `checking Cellpose ${v}…`);
+  if (r.error || !r.cellpose) return chip("warn", `Cellpose ${v} not found: choose or install it in Preferences`);
   const major = +r.cellpose.split(".")[0];
-  if (major !== v) return `<span class="chip warn">environment has Cellpose ${esc(r.cellpose)}, model needs ${v}</span>`;
-  return `<span class="chip ok">Cellpose ${esc(r.cellpose)} · ${r.gpu ? "GPU " + esc(r.gpu) : "CPU only"}</span>`;
+  if (major !== v) return chip("warn", `environment has Cellpose ${esc(r.cellpose)}, model needs ${v}`);
+  return chip("ok", `Cellpose ${esc(r.cellpose)} · ${r.gpu ? "GPU " + esc(r.gpu) : "CPU only"}`);
 }
 
 // ---------------------------------------------------------------- Cellpose on this computer: use, install or choose
@@ -563,7 +570,8 @@ function widget(f) {
     case "int": return num("1");
     case "float": return num("any");
     case "boolselect": return `<select id="${id}">${Object.entries(f.choices).map(([k, l]) => `<option value="${k}" ${String(!!v) === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-    case "select": return `<select id="${id}">${Object.entries(f.choices).map(([k, l]) => `<option value="${esc(k)}" ${same(k, v) || (f.num && +k === +v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+    case "select": return `<select id="${id}">${Object.entries(f.choices).map(([k, l]) => { const off = choiceOff(f, k);
+      return `<option value="${esc(k)}" ${same(k, v) || (f.num && +k === +v) ? "selected" : ""}${off && !same(k, v) ? ` disabled title="${esc(off)}"` : ""}>${esc(l)}${off ? " — " + esc(off) : ""}</option>`; }).join("")}</select>`;
     case "frame": {
       const ff = fileFacts(), max = Number.isFinite(ff.frames) ? ff.frames - 1 : "";
       return `<div class="row"><input id="${id}" type="number" step="1" min="0" max="${max}" value="${v ?? ""}" placeholder="automatic" data-num="int"><span class="muted">${max !== "" ? "0–" + max : ""}</span></div>`;
@@ -581,7 +589,7 @@ function widget(f) {
       return `<div class="row"><select id="${id}">${Object.entries(CP_MODELS).map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("")}
         <option value="__custom" ${custom ? "selected" : ""}>custom model file…</option></select></div>
         ${custom ? `<div class="row"><input id="${id}_path" type="text" value="${esc(v)}"><button class="small" data-browse="${f.key}" data-kind="file" title="Choose a model file you trained yourself">Browse…</button></div>` : ""}
-        <div class="row">${cpStatus()}<button class="link" data-goprefs title="Which Cellpose environments are used, and the graphics card">Cellpose on this computer (Preferences)</button></div>`;
+        <div class="row">${cpStatus()}</div>`;
     }
     case "pair": {
       const [a, b] = v || ["", ""];
@@ -626,10 +634,18 @@ function fieldHTMLRaw(f) {
   // the explanation is behind a ? next to the label (a click opens it), with the name of the setting in settings files
   const q = `<button class="hq" type="button" data-tip="${esc(f.key)}" aria-label="Explain ${esc(f.label)}">?</button>`;
   const label = `<label for="f_${f.key.replace(".", "_")}">${esc(f.label)}${q}</label>`;
-  const hint = hintFor(f);
-  const help = (f.help || hint) ? `<div class="help">${esc(f.help || "")}${hint ? (f.help ? " · " : "") + hint : ""}</div>` : "";
+  const hint = hintFor(f);  // (the explanation of the field is behind its ?; under it only what concerns the images)
+  const help = hint ? `<div class="help">${hint}</div>` : "";
   return f.kind === "bool" ? `<div class="${cls}" data-key="${f.key}">${widget(f)}${label}${help ? `<span class="help">${help}</span>` : ""}</div>`
     : `<div class="${cls}" data-key="${f.key}">${label}${widget(f)}${help}</div>`;
+}
+// a choice of a setting that does not fit the series in the list: greyed out, with the reason (only the data type now)
+const TWO_CHANNEL_TYPES = ["tcspc", "fast_flim", "tau_contrast", "ratio"];
+function choiceOff(f, k) {
+  if (f.key !== "input.modality") return "";
+  const ff = fileFacts(); if (!ff.files.length) return "";
+  if (TWO_CHANNEL_TYPES.includes(k) && ff.channels < 2 && !(k === "tcspc" && fitRows().some(r => rowFits(r)))) return `needs 2 channels, the series have ${ff.channels}`;
+  return "";
 }
 // context-dependent hints, derived from the selected images
 function hintFor(f) {
@@ -646,7 +662,7 @@ function openTip(btn) {
   const f = FIELD[btn.dataset.tip], pop = $("tipPop"); if (!f) return;
   if (!pop.hidden && pop.dataset.key === f.key) { pop.hidden = true; return; }
   const card = btn.closest("[data-card-title]"), more = card ? CARD_HELP[card.dataset.cardTitle] : btn.closest("#prefsPage") ? "guide/preferences" : "";
-  const text = f.tip || f.help || "";
+  const text = [f.tip, f.help && !(f.tip || "").includes(f.help) ? f.help : ""].filter(Boolean).join("\n\n");
   pop.innerHTML = text.split(/\n\s*\n/).map(s => `<p>${esc(s)}</p>`).join("")
     + `<div class="key">In a settings file: <code>${esc(f.key)}</code>${more ? ` · <a data-more="${esc(more)}">More in the manual</a>` : ""}</div>`;
   pop.dataset.key = f.key; pop.hidden = false;
@@ -669,15 +685,26 @@ const openAdv = new Set();
 // folded sections (titles); kept in ~/.fast_hippos like the theme, sent along with the page
 let FOLDED;
 try { FOLDED = new Set(JSON.parse(document.getElementById("fh-prefs").textContent).folded || []); } catch { FOLDED = new Set(); }
+if (FOLDED.delete("Images")) FOLDED.add("Input data");  // (the card was called Images before 0.1.0b9)
 function applyFold() {
   document.querySelectorAll("[data-card-title]").forEach(c => c.classList.toggle("folded", FOLDED.has(c.dataset.cardTitle)));
   const b = $("bFoldAll"); if (b && SCHEMA) b.textContent = SCHEMA.layout.every(c => FOLDED.has(c.title)) ? "Unfold all" : "Fold all";
 }
 // the part of the manual about each card (its ? button)
-const CARD_HELP = { "Images": "guide/window#images", "Cell segmentation": "guide/window#cell-segmentation",
+const CARD_HELP = { "Input data": "guide/window#input-data", "Cell segmentation": "guide/window#cell-segmentation",
   "Stimulation and calibration": "guide/window#stimulation-and-calibration", "Screening": "guide/window#screening",
   "Display and output": "guide/window#display-and-output" };
-const HUES = { "Images": 212, "Cell segmentation": 175, "Stimulation and calibration": 32, "Screening": 330, "Display and output": 262 };
+const HUES = { "Input data": 212, "Cell segmentation": 175, "Stimulation and calibration": 32, "Screening": 330, "Display and output": 262 };
+// fields that share one cell of the grid, side by side
+const DUOS = [["input.tau1", "input.tau2"]];
+function duos(fs) {
+  const out = [];
+  for (const f of fs) {
+    const d = DUOS.find(p => p[1] === f.key), prev = out[out.length - 1];
+    if (d && prev && prev.length === 1 && prev[0].key === d[0]) prev.push(f); else out.push([f]);
+  }
+  return out;
+}
 function render() {
   syncFiles();
   pruneOwnSettings();
@@ -693,7 +720,7 @@ function render() {
     const changed = subs.flatMap(a => a.fs).filter(isChanged).length, open = ADV_ALL || openAdv.has(card.title);
     if (!open) hidden += changed;
     html += `<div class="card" style="--h:${HUES[card.title] ?? 212}" data-card-title="${esc(card.title)}"><h2 class="toggle" data-fold="${esc(card.title)}" data-help="${CARD_HELP[card.title] || "guide/window#the-cards"}" title="Click to fold or unfold this section"><span class="fold">▾</span>${esc(card.title)}</h2>` +
-      (basic.length ? `<div class="body">${basic.map(fieldHTML).join("")}</div>` : `<div class="note">${esc(card.note || "")}</div>`) +
+      (basic.length ? `<div class="body">${duos(basic).map(g => g.length > 1 ? `<div class="duo">${g.map(fieldHTML).join("")}</div>` : fieldHTML(g[0])).join("")}</div>` : `<div class="note">${esc(card.note || "")}</div>`) +
       (card.title === "Stimulation and calibration" ? imageSettingsHTML() : "") +
       "";
     if (subs.length) {
@@ -770,7 +797,16 @@ function metricTipW(key) {
 function bulletList(names, max = 12) {
   return names.slice(0, max).map(n => "  • " + n).join("\n") + (names.length > max ? `\n  … and ${names.length - max} more` : "");
 }
-function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
+function plural(n, word) { return `${n} ${word}${n === 1 || word === "series" ? "" : "s"}`; }
+// settings of the window that differ from those of these analyzed series but that a re-apply does not use: they need a
+// new analysis (segmentation, the input, …); a re-apply only redoes the timing, the screening and the display
+function notReapplied(names) {
+  const x = experimentState(), keys = new Set();
+  for (const n of names) for (const k of ((x && x.differs) || {})[n] || []) if (!/^(events|screening|display)\./.test(k)) keys.add(k);
+  return [...keys].map(k => (FIELD[k] && FIELD[k].label) || k);
+}
+const reapplyWarning = (names) => { const ks = notReapplied(names);
+  return ks.length ? `\n\n⚠ Changed in this window, but not used by a re-apply (only Run analysis uses them): ${ks.join(", ")}.` : ""; };
 function runDiffersFromList(o) {  // did that run analyze other files than the ticked images?
   const norm = (p) => String(p).replace(/ \(series \d+\)$/, "").replace(/[\\/]+$/, "").replace(/\\/g, "/").toLowerCase();
   const list = new Set((S.input.files || []).map(norm));
@@ -781,13 +817,13 @@ function runDiffersFromList(o) {  // did that run analyze other files than the t
 // buttons for the results in the output folder (of this run or an earlier one)
 function renderResults() {
   const o = outputState(), el = $("results");
-  const xs = experimentState(), expBtn = xs && xs.index ? `<div class="grp">The experiment:</div><button class="primary" data-go="overview" title="The overview of the experiment: all analyzed images compared">Overview</button>` : "";
+  const xs = experimentState(), expBtn = xs && xs.index ? `<div class="grp">The experiment:</div><button class="primary" data-go="overview" title="The overview of the experiment: all analyzed series compared">Experiment overview</button>` : "";
   renderNav();
   if (JOB.state === "running" || !o || !o.images.length) { el.innerHTML = JOB.state !== "running" ? expBtn : ""; return; }
   const links = [];
   for (const d of o.images) links.push(`<button data-go="image" data-image="${esc(d)}" title="Interactive dashboard of this image: cells, traces, kymograph and hits">Dashboard: ${esc(d === "." ? baseName(S.input.output) : d)}</button>`);
   links.push(`<button data-open="${esc(S.input.output)}" title="Open the folder in the file explorer">Open its folder</button>`);
-  el.innerHTML = `<div class="grp">The current image${inExperiment(S.input.output) ? ` (${esc(baseName(S.input.output))})` : ""}:</div>` + links.join("") + expBtn;
+  el.innerHTML = `<div class="grp">The current series${inExperiment(S.input.output) ? ` (${esc(baseName(S.input.output))})` : ""}:</div>` + links.join("") + expBtn;
 }
 // the samples (runs) in the experiment folder, and which were analyzed with other settings than this window
 const EXPS = {}, XLAST = {};
@@ -833,12 +869,12 @@ function checks() {
   const rows = sampleRows();
   if (!S.input.experiment) add("err", "Add the images to analyze (Images), or open an experiment", true);
   else if (!sampleRows(true).length) add("err", "Add the images to analyze (Images)", true);
-  else if (!rows.length) add("info", "No image is ticked: add a new image, or tick one to analyze it again");
+  else if (!rows.length) add("info", "No series is ticked: add a new one, or tick one to analyze it again");
   const dup = rows.map(r => r.name.toLowerCase()).filter((n, i, a) => a.indexOf(n) !== i);
   if (dup.length) add("err", `Two images have the same name (${dup.join(", ")}): give each its own name`, true);
   const o = outputState(), imgs = runImages(o);
   if (imgs.length) {
-    add("info", `The current image (${imgs.map(i => i.name).join(", ")}) was analyzed on ${o.run.started}; Re-apply this image redoes its screening.`);
+    add("info", `The current series (${imgs.map(i => i.name).join(", ")}) was analyzed on ${o.run.started}; Re-apply this series redoes its screening.`);
     if (imageSettingsDiffer(o)) add("warn", `The run in the output folder has other own settings for ${differingImages(o).join(", ")} `
       + "than this window: Re-apply screening uses the ones listed under Stimulation and calibration");
     const normPath = (p) => p ? String(p).replace(/\\/g, "/").toLowerCase() : "";
@@ -857,10 +893,10 @@ function checks() {
       const nameOf = (k) => (FIELD[k] ? FIELD[k].label : k);
       for (const [n, ks] of diff) { const g = `${ks.slice(0, 4).map(nameOf).join(", ")}${ks.length > 4 ? ", …" : ""}`; (groups[g] = groups[g] || []).push(n); }
       const all = diff.length === x.samples.length && Object.keys(groups).length === 1;
-      if (diff.length) add("warn", (all ? `All ${plural(diff.length, "image")} of the experiment were analyzed with other settings than this window: ${Object.keys(groups)[0]}`
-        : `${plural(diff.length, "image")} of the experiment ${diff.length === 1 ? "was" : "were"} analyzed with other settings than this window: `
+      if (diff.length) add("warn", (all ? `All ${plural(diff.length, "series")} of the experiment were analyzed with other settings than this window: ${Object.keys(groups)[0]}`
+        : `${plural(diff.length, "series")} of the experiment ${diff.length === 1 ? "was" : "were"} analyzed with other settings than this window: `
           + Object.entries(groups).map(([g, ns]) => `${ns.join(", ")} (${g})`).join("; "))
-        + ". Re-apply all images makes their stimulation, screening and display settings the same; other settings only change by analyzing that image again");
+        + ". Re-apply all series makes their stimulation, screening and display settings the same; other settings only change by analyzing that image again");
     }
   }
   if (S.segmentation.method === "cellpose") {
@@ -889,10 +925,10 @@ function renderChecks() {
   $("bRun").disabled = blocked || wait; $("bReapply").disabled = blockedReapply || !imgs.length || wait || !S.input.output;
   $("bRun").title = wait ? "Wait: the output folder is being read and the images are being checked"
     : "Analyze the ticked images, one after the other: segmentation, traces, screening and dashboards. The checks above must show no errors.";
-  const nr = sampleRows().length; $("bRun").textContent = `▶ Run analysis (${plural(nr, "image")})`; if (!nr) $("bRun").disabled = true;
-  const what = "↻ Re-apply this image";
+  const nr = sampleRows().length; $("bRun").textContent = `▶ Run analysis (${plural(nr, "series")})`; if (!nr) $("bRun").disabled = true;
+  const what = "↻ Re-apply this series";
   $("bReapply").textContent = what;
-  $("bReapply").title = imgs.length ? `Redo stimulation detection, screening and dashboards for the ${plural(imgs.length, "image")} of the run in the `
+  $("bReapply").title = imgs.length ? `Redo stimulation detection, screening and dashboards for the ${plural(imgs.length, "series")} of the run in the `
     + `output folder (${imgs.map(i => i.name).join(", ")}), with the stimulation, screening and display settings of this window. `
     + "Segmentation and traces of that run are kept (seconds instead of minutes). Dashboard size and tiles "
     + "and the stage positions file only change with a new run."
@@ -901,7 +937,7 @@ function renderChecks() {
   const x = S.input.experiment ? experimentState() : null, n = x ? x.samples.length : 0;
   renderNav();
   $("bReapplyAll").hidden = !n; $("bReapplyAll").disabled = blockedReapply || !n;
-  $("bReapplyAll").textContent = `↻ Re-apply all images (${n})`;
+  $("bReapplyAll").textContent = `↻ Re-apply all series (${n})`;
   $("bReapplyAll").title = n ? `Redo stimulation detection, screening and dashboards for every image of the experiment (${x.samples.map(s => s.name).join(", ")}), `
     + "with the stimulation, screening and display settings of this window; each image keeps its own segmentation and traces, "
     + "and the own settings of its single images. Then the experiment overview is updated once." : "";
@@ -935,8 +971,9 @@ document.addEventListener("change", (e) => {
     render(); return;
   }
   if (el.closest("[data-key]")) {
-    const before = S.input.modality; readInput(el);
+    const before = S.input.modality, screening = S.screening.enabled; readInput(el);
     if (S.input.modality !== before) gatesForImageType(before);
+    if (S.screening.enabled && !screening && FOLDED.delete("Screening")) api("prefs", { folded: [...FOLDED] }).catch(() => {});
     render();
   }
 });
@@ -1072,17 +1109,17 @@ async function start(reapply) {
   const own = Object.entries(S.image || {}), dropped = Object.keys((o.run && o.run.image_settings) || {}).filter(x => !(x in (S.image || {})));
   const ownNote = (own.length ? `\n\nOwn settings of single images (Stimulation and calibration) are used for:\n${bulletList(own.map(([x, v]) => `${x}: ${ownText(v)}`))}` : "")
     + (reapply && dropped.length ? `\n\nThe own settings of the run are removed for: ${dropped.join(", ")} (they then use the settings of this window).` : "");
-  if (reapply && !await fhConfirm(`Re-apply screening to the ${plural(imgs.length, "image")} of the run of ${o.run.started} in\n${folder}:\n\n`
+  if (reapply && !await fhConfirm(`Re-apply screening to the ${plural(imgs.length, "series")} of the run of ${o.run.started} in\n${folder}:\n\n`
       + bulletList(names) + "\n\nSegmentation and traces of that run are kept. The stimulation, screening and display settings of this "
       + "window are used (except the dashboard size and tiles and the stage positions file, which only change "
-      + "with a new run); all other settings (images, segmentation, …) stay those of the run." + ownNote + "\n\nContinue?", { ok: "Re-apply" })) return;
+      + "with a new run); all other settings (images, segmentation, …) stay those of the run." + reapplyWarning([baseName(folder)]) + ownNote + "\n\nContinue?", { ok: "Re-apply" })) return;
   if (!reapply && plan.blocked.length) { fhAlert("Not started:\n\n" + plan.blocked.join("\n\n")); return; }
   if (!reapply && (plan.folders.length || plan.files.length) && !await fhConfirm(`The output folder\n${folder}\nholds the results of `
       + (o.run ? `the run of ${o.run.started}` : "an earlier run") + ". Running the analysis first moves them into the subfolder "
       + "_previous_run, which is deleted when the new run is complete (and kept if it does not finish):\n\n"
       + (o.run && o.run.previous_run && o.run.complete === false ? "Note: the run in the folder did not finish, and _previous_run holds the complete run before it. "
         + "That one is deleted when the new run is complete: move it back first to keep it.\n\n" : "")
-      + (names.length ? `Results of ${plural(names.length, "image")}:\n${bulletList(names)}\n\n` : "")
+      + (names.length ? `Results of ${plural(names.length, "series")}:\n${bulletList(names)}\n\n` : "")
       + (plan.files.length ? `Files of that run:\n${bulletList(plan.files, 20)}\n\n` : "")
       + `Then it analyzes:\n${bulletList((S.input.files || []).map(fileName))}\n\nNothing else in the folder is touched.` + ownNote + "\n\nContinue?", { ok: "Run the analysis" })) return;
   else if (!reapply && !(plan.folders.length || plan.files.length) && own.length && !await fhConfirm(`Run the analysis?${ownNote}\n\nContinue?`, { ok: "Run the analysis" })) return;
@@ -1096,10 +1133,11 @@ let OPEN_AFTER = false;
 async function startSamples() {
   const rows = sampleRows(), x = experimentState();
   const again = rows.filter(r => ((x && x.samples) || []).some(s => sameName(s.name, r.name))).map(r => r.name);
-  if (!await fhConfirm(`Analyze ${plural(rows.length, "image")} in\n${S.input.experiment}:\n\n`
-      + bulletList(rows.map(r => r.name + (r.label ? ` (${r.label})` : "")), 20)
-      + (again.length ? `\n\nThese have results already, which are replaced (kept in _previous_run in their folder until the new run is complete):\n${bulletList(again, 20)}` : "")
-      + "\n\nEach image is analyzed in a run of its own, then the experiment overview is updated.\n\nContinue?", { ok: "Analyze" })) return;
+  const named = (r) => r.name + (r.label ? ` (${r.label})` : ""), fresh = rows.filter(r => !again.includes(r.name));
+  if (!await fhConfirm(`Analyze ${plural(rows.length, "series")} with the settings of this window?`
+      + (fresh.length ? `\n\nNew:\n${bulletList(fresh.map(named), 20)}` : "")
+      + (again.length ? `\n\nAnalyzed again: their results are replaced (the old ones stay in _previous_run in their folder until the new ones are complete):\n${bulletList(rows.filter(r => again.includes(r.name)).map(named), 20)}` : "")
+      + `\n\nThe results go to a folder per series in ${S.input.experiment}; then the experiment overview is updated.`, { ok: "Run analysis" })) return;
   const samples = rows.map(r => ({ file: r.file, series: r.series, name: r.name, label: r.label || null, readout_file: (isTiff(r.file) && r.readout) || null }));
   const before = S.input.output; S.input.output = joinP(S.input.experiment, rows[rows.length - 1].name);  // shown afterwards
   OPEN_AFTER = sampleRows(true).length === 1;  // an experiment of one image: its dashboard when it is done
@@ -1115,12 +1153,13 @@ $("bReapplyAll").onclick = async () => {
   let x; try { x = await api("experiment", { path: S.input.experiment, settings: S }); } catch (e) { toast(e.message, 6000); return; }
   if (!x.samples.length) { toast("No analyzed images in the experiment folder", 5000); return; }
   const otherType = Object.entries(x.differs || {}).filter(([, ks]) => ks.includes("input.modality")).map(([n]) => n);
-  if (!await fhConfirm(`Re-apply all ${plural(x.samples.length, "image")} of the experiment in\n${S.input.experiment}:\n\n`
+  if (!await fhConfirm(`Re-apply all ${plural(x.samples.length, "series")} of the experiment in\n${S.input.experiment}:\n\n`
       + bulletList(x.samples.map(s => s.name + (s.label ? ` (${s.label})` : "")), 20) + "\n\nThe stimulation, screening and display settings "
       + "of this window are used for every image (except the dashboard size and tiles and the stage positions file, "
       + "which only change with a new run). Each image keeps its own segmentation and traces, its label and the "
       + "own settings of its single images. Then the experiment overview is updated."
-      + (otherType.length ? `\n\nOf another image type than this window: ${otherType.join(", ")}. They keep their quality gates, hit criteria and colour range (in the units of their values).` : "")
+      + (otherType.length ? `\n\nOf another data type than this window: ${otherType.join(", ")}. They keep their quality gates, hit criteria and colour range (in the units of their values).` : "")
+      + reapplyWarning(x.samples.map(s => s.name))
       + "\n\nContinue?", { ok: "Re-apply" })) return;
   let r; try { r = await api("run", { settings: S, experiment: true }); } catch (e) { toast(e.message, 6000); return; }
   JOB = { n: 0, state: "running", run_id: r.run_id }; $("log").innerHTML = ""; $("results").innerHTML = "";
@@ -1128,11 +1167,11 @@ $("bReapplyAll").onclick = async () => {
 $("bReapply").onclick = () => start(true);
 $("bStop").onclick = () => api("stop");
 // ---------------------------------------------------------------- one tab: the top bar and the pages inside the window
-// Setup is this page. Overview (of the experiment: all images) and Image (the dashboard of the current image) show the
+// Setup is this page. Overview (of the experiment: all images) and Image (the dashboard of the current series) show the
 // pages in the folders in frames, served by FAST-HIPPOS (the files themselves stay pages of their own). Links between
 // those pages stay in the window (templates/common/base.js: SHELL -> FH_SHELL.open).
-// The Images table holds every image of the experiment; the current image (S.input.output: its folder, marked in the
-// table) is the one shown under Image and re-applied by 'Re-apply this image'.
+// The Images table holds every image of the experiment; the current series (S.input.output: its folder, marked in the
+// table) is the one shown under Image and re-applied by 'Re-apply this series'.
 const VIEW = { cur: "setup", image: "", want: null };
 const normP = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
 const joinP = (a, b) => { const sp = String(a).includes("\\") ? "\\" : "/"; return String(a).replace(/[\\/]+$/, "") + sp + b; };
@@ -1309,7 +1348,7 @@ async function addImages(paths, opts = {}) {
     });
   }
   if (added) saveImages();
-  if (again && !opts.adopting) toast(`${plural(again, "image")} already in this experiment: not added again`, 4000);
+  if (again && !opts.adopting) toast(`${plural(again, "series")} already in this experiment: not added again`, 4000);
   render();
 }
 function imagesHTML() {
@@ -1317,12 +1356,12 @@ function imagesHTML() {
   const nNew = rows.filter(r => !r.has).length;
   const tools = `<div class="itools"><button data-browse="input.files" data-kind="files" title="Add .tif, OME-TIFF, .lif or .czi files (several at once); every series or scene becomes a row">Add images…</button>`
     + `<button data-browse="input.files" data-kind="tiles" title="A folder with one TIFF per tile, exported from LAS X: stitched by the stage positions of the tiles">Add tile folder…</button><span class="sp"></span>`
-    + (off ? `<span class="muted">add images to start, or choose an experiment above</span>` : !rows.length ? `<span class="muted">no images yet</span>`
+    + (off ? `<span class="muted">add images to start, or choose an experiment above</span>` : !rows.length ? `<span class="muted">no series yet</span>`
       : (nNew ? `<button class="link" data-tick="new" title="Select the images that have no results yet, and only those">select all new</button>` : "")
-        + `<button class="link" data-tick="all" title="Select all images: those with results are analyzed again">select all</button>`
-        + `<button class="link" data-tick="none" title="Unselect all images">unselect all</button>`) + `</div>`;
+        + `<button class="link" data-tick="all" title="Select all series: those with results are analyzed again">select all</button>`
+        + `<button class="link" data-tick="none" title="Unselect all series">unselect all</button>`) + `</div>`;
   if (!rows.length) return `<div class="files">${tools}</div>`;
-  const head = `<div class="irow head"><span></span><span>Image</span><span>Label</span><span>Status</span><span style="text-align:right">Hits</span><span></span><span></span></div>`;
+  const head = `<div class="irow head"><span></span><span>Series</span><span>Label</span><span>Status</span><span style="text-align:right">Hits</span><span></span><span></span></div>`;
   const state = (r) => {
     if (r.has && r.use) return ["again", "analyze again", "Its results are replaced by Run analysis"];
     if (r.has && (x.differs || {})[r.name]) return ["differs", "⚠ other settings", "Analyzed with other settings than this window: " + x.differs[r.name].slice(0, 5).map(k => FIELD[k] ? FIELD[k].label : k).join(", ")];
@@ -1340,7 +1379,7 @@ function imagesHTML() {
       : r.readout ? `<span class="linkro" title="Another readout of this image: ${esc(r.readout)}">＋ readout: ${esc(baseName(r.readout))} <button class="link" data-rounlink="${esc(r.key)}" title="Remove the link: the image becomes a single readout again">✕</button></span>`
       : `<span class="linkro"><button class="link" data-rolink="${esc(r.key)}" title="Link another fitted TIFF of this image (e.g. the calcium fit): another readout of the same cells">＋ readout</button></span>`;
     return `<div class="irow${r.use ? "" : " skip"}${r.has ? " done" : ""}${isCur ? " current" : ""}" ${r.has ? `data-pick="${esc(r.name)}"` : ""}>`
-      + `<input type="checkbox" data-rkey="${esc(r.key)}" data-field="use" ${r.use ? "checked" : ""} ${r.file ? "" : "disabled"} title="${r.has ? "Tick to analyze this image again (its results are replaced)" : "Analyze this image (untick to leave it out)"}">`
+      + `<input type="checkbox" data-rkey="${esc(r.key)}" data-field="use" ${r.use ? "checked" : ""} ${r.file ? "" : "disabled"} title="${r.has ? "Tick to analyze this series again (its results are replaced)" : "Analyze this image (untick to leave it out)"}">`
       + `<span class="nm">${name}<span class="src" title="${esc(r.file || "")}">${esc(where)}${meta}</span>${link}</span>`
       + `<input type="text" data-rkey="${esc(r.key)}" data-field="label" value="${esc(r.label)}" placeholder="label (optional)" title="E.g. the condition: shown in the overview, to tell or group the images">`
       + `<span class="st ${cls}" title="${esc(tip)}">${esc(text)}</span>`
@@ -1400,7 +1439,7 @@ async function openRow(name) {
   const pages = row.sample.images || [];  // (several readouts: the one that was shown last)
   if (await chooseImage(row.name)) { VIEW.want = { view: "image", image: pages.includes(VIEW.image) ? VIEW.image : pages[0] || "." }; renderNav(); }
 }
-document.addEventListener("click", (e) => {  // a click on an analyzed row makes it the current image
+document.addEventListener("click", (e) => {  // a click on an analyzed row makes it the current series
   const row = e.target.closest && e.target.closest(".irow[data-pick]");
   if (row && !e.target.closest("input, button")) chooseImage(row.dataset.pick);
 });
@@ -1417,7 +1456,7 @@ function renderExpBar() {
   const sel = $("expSel"); if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
   sel.value = cur; $("expShow").disabled = !cur;
   const rows = sampleRows(true), n = rows.filter(r => r.has).length, t = rows.filter(r => r.use).length;
-  $("expInfo").textContent = cur ? `${plural(rows.length, "image")} · ${n} analyzed · ${t} to analyze` : "";
+  $("expInfo").textContent = cur ? `${plural(rows.length, "series")} · ${n} analyzed · ${t} to analyze` : "";
 }
 function keepImages(next) {  // settings from a file or the defaults: the experiment and its images stay
   for (const k of ["experiment", "files", "output"]) next.input[k] = S.input[k];
@@ -1455,12 +1494,12 @@ $("expOpen").onclick = async () => {
   if (!x.samples.length && !x.saved.length && !await fhConfirm(`${r}\n\nThis folder holds no FAST-HIPPOS experiment yet. Use it as a new experiment?`, { ok: "Use as new experiment" })) return;
   openExperiment(r, { create: true });
 };
-// the own settings of single images belong to images: only those of the images in the list and of the current image
+// the own settings of single images belong to images: only those of the images in the list and of the current series
 // are kept (the run of an image keeps its own in its folder)
 function pruneOwnSettings() {
   if (!S || !S.image || !Object.keys(S.image).length) return;
   if (S.input.experiment && (IMGS_FOR !== S.input.experiment || !XLAST[S.input.experiment])) return;  // its images are not known yet
-  const o = outputState(); if (S.input.output && o === null) return;  // the current image is being read
+  const o = outputState(); if (S.input.output && o === null) return;  // the current series is being read
   const keep = new Set(runImages(o).map(i => i.name.toLowerCase()));
   for (const r of sampleRows(true)) {
     const stem = baseName(r.file).replace(/\.[^.]*$/, "");  // as Path.stem
@@ -1486,14 +1525,14 @@ function renderNav() {
   const t = viewTargets(), o = outputState(), x = S.input.experiment ? experimentState() : null;
   const btn = (v) => document.querySelector(`#views [data-view="${v}"]`);
   btn("overview").disabled = !t.overview; btn("image").disabled = !t.image;
-  // every image of the experiment, with its label and hits; picking one makes it the current image
+  // every image of the experiment, with its label and hits; picking one makes it the current series
   const sel = $("selImage"), opts = [], cur = inExperiment(S.input.output) ? baseName(S.input.output) : "";
   for (const s of analyzed()) for (const f of (s.images && s.images.length ? s.images : [s.name])) {
     const multi = s.images && s.images.length > 1;
     opts.push(`<option value="${esc(s.name + "|" + f)}">${esc(multi ? `${f} · ${s.name}` : s.name)}${s.label ? " · " + esc(s.label) : ""}${s.hits != null ? ` · ${plural(s.hits, "hit")}` : ""}</option>`);
   }
   const value = cur && VIEW.image ? `${cur}|${VIEW.image}` : "";
-  if (!opts.some(op => op.includes(`value="${esc(value)}"`))) opts.unshift(`<option value="">${!x ? "(choose an experiment folder)" : opts.length ? "(choose an image)" : "(no analyzed images yet)"}</option>`);
+  if (!opts.some(op => op.includes(`value="${esc(value)}"`))) opts.unshift(`<option value="">${!x ? "(choose an experiment folder)" : opts.length ? "(choose a series)" : "(no analyzed series yet)"}</option>`);
   const html = opts.join(""); if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
   sel.value = opts.some(op => op.includes(`value="${esc(value)}"`)) ? value : "";
   if (VIEW.want && t[VIEW.want.view]) { const w = VIEW.want; VIEW.want = null; show(w.view, w); }
@@ -1547,12 +1586,18 @@ function show(view, opts = {}) {
   const cur = inExperiment(S.input.output) ? baseName(S.input.output) : "";
   document.title = view === "setup" ? "FAST-HIPPOS" : view === "prefs" ? "Preferences · FAST-HIPPOS" : `${view === "image" ? cur : baseName(S.input.experiment)} · FAST-HIPPOS`;
   const hash = "#" + view + (view === "image" ? "/" + encodeURIComponent(cur) + "/" + encodeURIComponent(VIEW.image) : "");
-  if (!opts.fromHistory && location.hash !== hash) history.pushState({ view, image: VIEW.image, sample: cur }, "", hash);
+  const st = history.state || {}, same = st.view === view && (view !== "image" || (st.image === VIEW.image && st.sample === cur));
+  if (!opts.fromHistory && !same && location.hash !== hash) history.pushState({ view, image: VIEW.image, sample: cur, n: ((history.state && history.state.n) || 0) + 1 }, "", hash);
+  backState();
 }
+// ← goes back to the page shown before (the browser history of the window; the app window has no back button)
+const backState = () => { $("navBack").disabled = !(history.state && history.state.n > 0); };
+$("navBack").onclick = () => history.back();
 addEventListener("popstate", async (e) => {
   const st = e.state || { view: "setup" };
   if (st.sample && !sameName(st.sample, baseName(S.input.output || ""))) await chooseImage(st.sample);
   show(st.view, { image: st.image, fromHistory: true });
+  backState();
 });
 addEventListener("resize", () => document.documentElement.style.setProperty("--hdr", document.querySelector("header").offsetHeight + "px"));
 document.querySelectorAll("#views [data-view]").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
@@ -1562,7 +1607,7 @@ $("selImage").onchange = async (e) => {
   renderNav();
 };
 $("popOut").onclick = () => { const fr = shownFrame(); if (fr && fr.dataset.url) window.open(fr.dataset.url, "_blank"); };
-// make an analyzed image of the experiment the current one (shown, and re-applied by 'Re-apply this image'); the own
+// make an analyzed image of the experiment the current one (shown, and re-applied by 'Re-apply this series'); the own
 // settings of its images come along, so that re-applying keeps them.
 async function chooseImage(name) {
   const out = joinP(S.input.experiment, name);
@@ -1784,7 +1829,7 @@ addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?token=" + enco
   setSettings(init.settings);
   if (S.input.experiment) await openExperiment(String(S.input.experiment), { startup: true });
   const h = location.hash.slice(1).split("/").map(decodeURIComponent);  // the view in the address (#overview, #image/<name>/<folder>)
-  history.replaceState({ view: "setup" }, "", location.pathname);
+  history.replaceState({ view: "setup", n: 0 }, "", location.pathname); backState();
   if (h[0] === "prefs") show("prefs");
   else if (VIEWS.includes(h[0])) { if (h[0] === "image" && h[1] && S.input.experiment) await chooseImage(h[1]); VIEW.want = { view: h[0], image: h[2] || "" }; }
   const st = await api("status"); JOB = { n: 0, state: st.state, run_id: st.run_id };

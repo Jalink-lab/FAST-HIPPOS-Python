@@ -24,21 +24,21 @@ image you have an experiment of one image, and its overview is just short.
 Images do not have to come from one folder: the experiment overview compares images from different input folders, and
 its *Source* column says where each was read from.
 
-The Images table holds **every image of the experiment**. An analyzed image is **unticked** and says *✓ analyzed*; tick
+The Series table holds **every image of the experiment**. An analyzed image is **unticked** and says *✓ analyzed*; tick
 it to analyze it again, which replaces its results (its old results wait in `_previous_run` until the new run is
 complete). The experiment remembers its images, names, labels and ticks.
 
 <figure markdown>
-![The Images card with an experiment folder](../images/gui_experiment.png){ .shot width="560" }
+![The Input data card with an experiment folder](../images/gui_experiment.png){ .shot width="560" }
 </figure>
 
-The bar at the top of the window shows where you are: **Setup**, **Overview** (the overview of the whole experiment)
-and **Image** (the dashboard of one image). **Open** in a row of the Images table shows that dashboard and makes it the
-**current image**, which *Re-apply this image* redoes. The dashboards of the last two images stay open, so you can
-switch back at once.
+The bar at the top of the window shows where you are: **Analysis**, **Experiment overview** (the overview of the whole
+experiment) and **Dashboard** (the dashboard of one series); **←** goes back to the page before. **Open** in a row of
+the Series table shows that dashboard and makes it the **current series**, which *Re-apply this series* redoes. The
+dashboards of the last two series stay open, so you can switch back at once.
 
 Every run (and every re-apply) of an image updates the overview of the experiment: `index.html` in the experiment
-folder. **Overview** in the bar at the top shows it.
+folder. **Experiment overview** in the bar at the top shows it.
 
 ```text
 ADRB2 screen\                  ← the experiment folder
@@ -104,13 +104,13 @@ display settings (except *Time smoothing* and *Time smoothing across S and C*), 
 hand-picked hits, and the [settings of single images](own-settings.md), which are deliberate differences. When the
 hit criteria differ, the *Cells* panel draws no threshold lines.
 
-**↻ Re-apply all images** (in the Run card, next to *Re-apply this image*) makes them the same: it re-applies the
+**↻ Re-apply all series** (in the Run card, next to *Re-apply this series*) makes them the same: it re-applies the
 stimulation, screening and display settings of the window to every image, one after the other, and then updates the
 experiment overview once. Each image keeps its own segmentation and traces, its label, its hand-picked hits and its
 own settings; an image of another type (e.g. ratio data among lifetime images) also keeps its quality gates, hit
 criteria and colour range, which are in the units of its values. It takes seconds per image. An image that cannot be
 re-applied keeps its earlier results and settings; the experiment overview names it, and `experiment_log.txt` says
-why. Settings that only a new run changes (segmentation, traces, image type, …) can only be made the same by
+why. Settings that only a new run changes (segmentation, traces, data type, …) can only be made the same by
 analyzing the image again.
 
 <figure markdown>

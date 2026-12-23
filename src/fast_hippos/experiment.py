@@ -28,7 +28,8 @@ IMAGES_FILE = "fast_hippos_experiment.json"  # the images of the experiment in t
 # settings that make no difference to how comparable the samples are (paths, output, display, .rgn files, ...)
 NOT_COMPARED = {
     "input": {"files", "output", "experiment", "sample_label", "series", "readout_files"},
-    "segmentation": {"cellpose3_python", "cellpose4_python", "use_gpu"},
+    # min_cell_size: the smallest cell in pixels of settings files of before 0.1.0b9 (now min_cell_diameter, in µm)
+    "segmentation": {"cellpose3_python", "cellpose4_python", "use_gpu", "min_cell_size"},
     "screening": {"stage_positions_file", "n_tiles", "tile_overlap", "max_hits_per_rgn", "optimize_path",
                   "max_optimization_time", "random_seed", "rgn_swap_xy", "rgn_invert_x", "rgn_invert_y",
                   "sort_by", "sort_descending", "manual_hits"},
