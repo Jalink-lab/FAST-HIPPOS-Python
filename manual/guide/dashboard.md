@@ -20,7 +20,8 @@ screening is off). Below it: the lookup table (colour scales, and single colours
 cyan, magenta or yellow, for an [overlay](#image)) and the lifetime range of the images, which cells are shown, and how
 to select (box or lasso). *Files ▾* lists the files of the image and its run: tables, `.rgn`
 files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
-overview of the experiment, ◐ switches between light and dark.
+overview of the experiment, *▦ Grid* shows or hides the grid lines of the plots (in all dashboards and overviews),
+◐ switches between light and dark.
 
 An image with two [FLIM readouts](formats.md#flim-readouts) has *Readout* in the top bar, with the names of both
 (*cAMP | Calcium*); the one of this page is marked. A click on the other one (or ++r++) switches to the dashboard of
@@ -36,16 +37,21 @@ The time-lapse is played with the **T** slider under the image (see [Image](#ima
 the cell is highlighted (yellow, or orange in the light theme) everywhere, and the *Cell* card shows it in detail.
 
 **Select** cells by clicking; ++ctrl++ + click adds or removes a cell. ++shift++ + drag selects a box or a free-hand
-lasso in the image and the scatter plot (*Select* in the top bar chooses which), a range of columns in the kymograph,
-or a range of lifetimes in the distribution; with ++ctrl++ the cells are added to the selection. The selection is
-outlined in all views, and with two or more cells selected the other traces turn dim grey. ++esc++ clears it.
+lasso in the image, the traces and the scatter plot (*Select* in the top bar chooses which), a range of columns in
+the kymograph, or a range of lifetimes in the distribution; with ++ctrl++ the cells are added to the selection. The
+selection is outlined in all views, and with two or more cells selected the other traces turn dim grey. The box or
+lasso drawn in the image or the traces stays as a dashed line until the selection changes. ++esc++ clears it.
+
+In the traces, every trace that passes through the box or lasso, also partly, is selected: for instance all cells
+that are still high after the calibration, or the outliers in the first frames.
 
 ## The panels
 
 ### Screening
 
-The pane at the bottom of the page shows how the hits are chosen, and lets you change it: the timing, the quality gates, the
-classification on the additional channel, the hit criteria and the output. Every change takes effect at once in all
+The pane at the bottom of the page shows how the hits are chosen, and lets you change it: the quality gates, the
+classification on the additional channel, the hit criteria and the output. The timing, which the hits depend on as
+well, has a panel of its own above it (see [Timing](#timing)). Every change takes effect at once in all
 views. The **screen for hits** switch in the title bar of the pane turns the screening on or off. Off means no hits:
 no hit counter, no hit colours, and the hit exports are disabled; the cells, traces and values are all still there.
 Switching it on tries the criteria that are set. *↻ Save to results* then saves the screening as on. This has its own page: [Choosing the hits](choosing-hits.md). The pane starts folded: open it with ▸ (switching
@@ -75,15 +81,21 @@ any outlines.
   then says so at the bottom right. Neither changes the values of the cells. For
   intensity images the spatial smoothing is greyed out: their colours are the intensity itself. The window sets how both start
   (*Display and output → Advanced settings → Smoothing*).
-- *Cells* colours the cells by a value instead, for instance their response, so that you see where the responders
-  are. *Intensity* plays the intensity as a movie, or shows its projection.
+- *Cells* chooses what the cells show:
+    - **lifetime image** (the start): the lifetime in the colours of the *LUT*, as described above;
+    - **none: intensity only**: the intensity in grey, without any lifetime colours, to see the raw data;
+    - **labels: a colour per cell**: every cell its own colour over the grey intensity, to check the segmentation;
+    - a value of the cells, for instance their response, so that you see where the responders are.
+
+    *Intensity* plays the intensity as a movie, or shows its projection.
 - *Show* (++a++ goes through the choices) shows a second channel next to the lifetime: the additional channel, or
   the lifetime of the other [FLIM readout](formats.md#flim-readouts) of the image. The choices are the lifetime, the
   second channel, **overlay** and **side by side**:
     - **overlay** adds both channels in one image. It works best with single colours: choose for instance *green* as
       the *LUT* in the top bar and *magenta* as *Colour 2*, so that places where both are bright show white.
     - **side by side** shows each channel in its own half, with the same view: zooming, panning, outlines and the
-      selection go together, and a crosshair in the other half shows the point under the mouse.
+      selection go together, and a crosshair in the other half shows the point under the mouse. The image panel is
+      then 1.5 times as wide as it is high, and the Traces panel next to it narrower.
     - Under the image, *Channel 2* chooses the second channel (when there are both), *Colour 2* its colours,
       *Range 2* the lifetime range of the other readout, and *Brightness 2* its brightness.
     - In a single colour, a lifetime goes from black (the minimum) to the full colour (the maximum), times the
@@ -103,31 +115,44 @@ part.
 
 The lifetime over time, next to the image. *View* chooses how: every cell its own line (**lines**, ++l++, the start),
 the median of each group with bands that hold 50 % and 80 % of the cells (**bands**, ++b++), or a density map
-(**density**, ++d++). *Color* (++c++) gives every cell its own colour (**per cell**, the start) or colours the hits pink
-and the other cells grey (**hits**). The coloured backgrounds mark the baseline (blue), the response (orange) and the
-calibration (green).
+(**density**, ++d++). *Color* (++c++) chooses which traces are drawn, and how:
+
+- **all cells** (the start): every cell its own colour;
+- **hits and non-hits**: the hits pink and the other cells grey (in the bands view: a band for each);
+- **hits only** or **non-hits only**: only that group.
+
+The choices with hits are greyed out when screening is off. The text next to the title names the bands of the
+bands view. The coloured backgrounds mark the baseline (blue), the response (orange) and the calibration (green).
 
 - **lines**: with many cells the lines are thin and partly transparent, so that the bundle stays readable and the
   page stays fast.
 - **density**: for every frame a histogram of the cells over the lifetime axis, in the colours of the *LUT* of the
   top bar; each frame is scaled to its own fullest bin, so that it shows the shape of the distribution at that time.
-  *Bins* sets the number of lifetime bins (25, 50 or 100): fewer bins give a smoother picture. With *Color: hits*
-  the hits are drawn on top in pink: as lines when there are at most 50, otherwise as the outlines of their 50 %
+  *Bins* sets the number of lifetime bins (25, 50 or 100): fewer bins give a smoother picture. With *Color: hits and
+  non-hits* the hits are drawn on top in pink: as lines when there are at most 50, otherwise as the outlines of their 50 %
   (solid) and 80 % (dashed) range.
 - Selected cells are drawn as the view draws the cells: as lines in the lines and density views (the other traces
   then turn dim grey), as a band of their own in the bands view.
 
 - The vertical line is the current frame: drag it (or press beside the traces and drag) to go through the time-lapse.
-  Clicking a trace selects its cell.
+  Clicking a trace selects its cell; ++shift++ + drag selects all traces in a box or lasso (see
+  [Everything is linked](#everything-is-linked)).
 - **Time smoothing** averages the traces over ± this number of frames, for noisy data; *Show* (++s++) switches
   between the raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits
-  (it is also under *Screening → Timing*, see [Choosing the hits](choosing-hits.md#timing)), and for the image (see
+  (it is also in the [Timing](#timing) panel), and for the image (see
   [Image](#image)).
 - **not across S and C** (on by default) smooths the baseline, the response and the calibration each on their own,
   so that the steps at the stimulation and the calibration stay sharp. A step often takes two or three frames: those
   frames are found from the median of all cells (until it has made 95 % of the step) and are not smoothed at all.
   Untick it for a plain moving mean over all frames.
 - ⤢ (++shift+t++) shows the traces full-screen.
+
+### Timing
+
+The time line of the experiment above the Screening pane: the median of all cells, with the baseline, the response
+and the calibration. Drag the *S* (stimulation) and *C* (calibration) markers to change those frames, or click to go
+to a frame. The fields under it set the frames, the response window and the time smoothing; every change takes effect
+at once in all views and in the hits. See [Choosing the hits → Timing](choosing-hits.md#timing).
 
 ### Kymograph
 
@@ -176,6 +201,12 @@ value and whether it passes (✓). This is the place to see *why* a cell is, or 
 All cells with all their values, by their names (hover a header for its meaning and its column in `cells.tsv`; all of them are listed in [Cell values](../reference/metrics.md)). Click a column header to sort. *Rows* shows all cells, the hits, the selection or
 the valid cells. *Select hits* (++h++) selects the hits.
 
+**Exclude** takes the selected cells out, for instance cells that died, moved out of the image or were badly
+segmented: they are no longer valid, so they are not hits and do not count in the statistics. **Include** puts
+selected cells back. The number of excluded cells is shown next to the buttons. *↻ Save to results* (in the
+Screening pane) keeps them: they are written to `excluded_cells.tsv` in the folder of the image, and a re-apply of the
+image keeps them out (see [The output folder](output-folder.md)).
+
 ## Exports
 
 | Button | Gives |
@@ -190,6 +221,10 @@ the valid cells. *Select hits* (++h++) selects the hits.
 
 Each dashboard remembers its display settings: colours, ranges, plot choices, scatter axes. After a reload, for
 instance when new results arrive after *↻ Save to results*, it also keeps the frame, zoom and selection.
+
+A dashboard holds the code of the version of FAST-HIPPOS that made it. When the FAST-HIPPOS window opens a dashboard
+made by another version, a note at the top says so: re-apply the image (*↻ Re-apply this series* in the window) to see
+it as the current version makes it.
 
 ## Keys
 
@@ -210,7 +245,7 @@ The keys work wherever you clicked last, except while typing in a text or number
 | ++shift+f++ | image full screen |
 | ++r++ | switch to the other FLIM readout (same frame, zoom and selection) |
 | ++l++ ++b++ ++d++ | traces: lines, bands, density |
-| ++c++ | traces: colour per cell or hits |
+| ++c++ | traces: all cells, or hits and non-hits |
 | ++s++ | traces: raw or smoothed (with time smoothing on) |
 | ++shift+t++ | traces full screen |
 | ++h++ | select the hits |

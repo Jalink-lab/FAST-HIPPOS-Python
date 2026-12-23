@@ -1,16 +1,20 @@
 // ---------------------------------------------------------------- traces: lines, quantile bands or density
 const TP = new Plot([$("trb"), $("trs"), $("trh")], { l: 50, r: 12, t: 12, b: 32 });
 const yRange = () => [S.dmin, S.dmax];
-// colour 'hits': non-hits grey and hits fuchsia, in all three views; 'per cell': cell colours (lines) or blue
+// Color: 'cell' all cells (a colour per cell in the lines view, one band of all of them); 'hit' hits and non-hits (hits
+// fuchsia, the others grey, in all three views); 'hits' or 'nonhits': only that group. Without screening: all cells.
+const tcolNow = () => (SCR.on ? S.tcol : "cell");
+const inColor = (i) => { const c = tcolNow(); return c === "hits" ? !!HIT[i] : c === "nonhits" ? !HIT[i] : true; };
+const traceShown = (i) => visible(i) && inColor(i);
 function groupsForBands() {
-  const vis = []; for (let i = 0; i < N; i++) if (visible(i)) vis.push(i);
-  if (S.tcol === "hit") {
+  const vis = []; for (let i = 0; i < N; i++) if (traceShown(i)) vis.push(i);
+  if (tcolNow() !== "cell") {
     const hits = vis.filter(i => HIT[i]), rest = vis.filter(i => !HIT[i]), groups = [];
     if (rest.length) groups.push({ ids: rest, color: css("--trace-gray-solid"), median: css("--mean"), name: "non-hits" });
     if (hits.length) groups.push({ ids: hits, color: css("--hit"), median: css("--hit"), name: "hits" });
     return groups;
   }
-  return vis.length ? [{ ids: vis, color: css("--accent"), median: css("--mean"), name: "cells" }] : [];
+  return vis.length ? [{ ids: vis, color: css("--accent"), median: css("--mean"), name: "all cells" }] : [];
 }
 // per frame the 10, 25, 50, 75 and 90 % points of the cells (linear interpolation, as quantiles() in plot.js); a typed
 // array sorted natively: about ten times faster than sorting a plain array, which matters for 10 000 cells
@@ -72,7 +76,7 @@ function polyline(ctx, xs, k, i) { ctx.beginPath(); addTrace(ctx, xs, k, i); ctx
 function polylines(ctx, xs, k, ids) { ctx.beginPath(); for (const i of ids) addTrace(ctx, xs, k, i); ctx.stroke(); }
 // the hits over the density: thin pink lines (a few hits), or the outlines of their 50 % (solid) and 80 % (dashed) range
 function drawHitsOverDensity(ctx, xs, k) {
-  const hits = []; for (let i = 0; i < N; i++) if (visible(i) && HIT[i]) hits.push(i);
+  const hits = []; for (let i = 0; i < N; i++) if (traceShown(i) && HIT[i]) hits.push(i);
   if (!hits.length) return;
   const hit = css("--hit"), bg = css("--bg");
   if (hits.length <= HIT_LINES_MAX) {
@@ -94,37 +98,38 @@ function drawTraces() {
   ctx.save(); TP.clip(ctx);
   const ev = EV, xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
   shadeWindows(ctx, TP);
-  const k = K(); let nvis = 0; for (let i = 0; i < N; i++) if (visible(i)) nvis++;
+  const k = K(); let nvis = 0; for (let i = 0; i < N; i++) if (traceShown(i)) nvis++;
   // with two or more cells selected, everything else is dim grey, so that the selected traces (layer tracesSel) stand
   // out; one selected cell (e.g. a click) keeps the others as they are
   const dim = dimOthers(); if (dim) ctx.globalAlpha = 0.35;
   if (S.tmode === "lines" && dim) {
     ctx.globalAlpha = 0.75; ctx.strokeStyle = css("--trace-gray"); ctx.lineWidth = hairline();
-    const rest = []; for (let i = 0; i < N; i++) if (visible(i) && !S.sel.has(i)) rest.push(i);
+    const rest = []; for (let i = 0; i < N; i++) if (traceShown(i) && !S.sel.has(i)) rest.push(i);
     polylines(ctx, xs, k, rest);
   } else if (S.tmode === "lines") {
     const [lw, alpha] = lineLook(nvis); ctx.lineWidth = lw;
     const drawOne = (i) => polyline(ctx, xs, k, i);
     const gray = css("--trace-gray"), hit = css("--hit");
-    if (S.tcol === "hit") { ctx.strokeStyle = gray; for (let i = 0; i < N; i++) if (visible(i) && !HIT[i]) drawOne(i); ctx.strokeStyle = hit; ctx.globalAlpha = 0.85; for (let i = 0; i < N; i++) if (visible(i) && HIT[i]) drawOne(i); ctx.globalAlpha = 1; }
-    else for (let i = 0; i < N; i++) if (visible(i)) { ctx.strokeStyle = cellColor(i, alpha); drawOne(i); }
+    if (tcolNow() !== "cell") { ctx.strokeStyle = gray; for (let i = 0; i < N; i++) if (traceShown(i) && !HIT[i]) drawOne(i); ctx.strokeStyle = hit; ctx.globalAlpha = 0.85; for (let i = 0; i < N; i++) if (traceShown(i) && HIT[i]) drawOne(i); ctx.globalAlpha = 1; }
+    else for (let i = 0; i < N; i++) if (traceShown(i)) { ctx.strokeStyle = cellColor(i, alpha); drawOne(i); }
     for (const g of groupsForBands()) drawBand(ctx, xs, bandStats(g.ids, k), g.median, 0, 0, 1.6);
   } else if (S.tmode === "bands") {
     for (const g of groupsForBands()) if (g.ids.length) drawBand(ctx, xs, bandStats(g.ids, k), g.color);
   } else {
     // one density of all cells shown (the LUT of the page); the medians of the groups (hits / non-hits) on top
-    const groups = groupsForBands(), all = []; for (let i = 0; i < N; i++) if (visible(i)) all.push(i);
+    const groups = groupsForBands(), all = []; for (let i = 0; i < N; i++) if (traceShown(i)) all.push(i);
     drawDensity(ctx, all, k);
-    if (S.tcol === "hit") drawHitsOverDensity(ctx, xs, k);
+    if (tcolNow() !== "cell") drawHitsOverDensity(ctx, xs, k);
     for (const g of groups) { const st = bandStats(g.ids, k); drawBand(ctx, xs, st, css("--bg"), 0, 0, 3.6); drawBand(ctx, xs, st, g.median, 0, 0, 1.6); }
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.font = "11px system-ui"; ctx.fillStyle = css("--muted");
   for (const [f, name] of [[ev.stimulation, "stim"], [ev.calibration, "cal"]]) if (f !== null && f !== undefined && !ev.baseline_only) { const x = TP.X(eventX(f)); ctx.beginPath(); ctx.moveTo(x, TP.m.t); ctx.lineTo(x, TP.m.t + TP.ph); ctx.stroke(); ctx.fillText(name, x + 3, TP.m.t + 10); }
   ctx.restore();
-  const nh = S.tmode === "density" && S.tcol === "hit" ? HIT.filter((h, i) => h && visible(i)).length : 0;
-  const what = S.tmode === "bands" ? "median, 50/80 %" : S.tmode !== "density" ? "median"
-    : "density, median" + (nh ? (nh <= HIT_LINES_MAX ? " · hits as lines" : " · hits: 50 % (solid), 80 % (dashed)") : "");
+  const nh = S.tmode === "density" && tcolNow() !== "cell" ? HIT.filter((h, i) => h && traceShown(i)).length : 0;
+  const stat = S.tmode === "bands" ? "median, 50/80 %" : "median", names = groupsForBands().map(g => g.name);
+  const what = (S.tmode === "density" ? "density · " : "") + (names.length ? names.map(n => `${n}: ${stat}`).join(" · ") : stat)
+    + (S.tmode === "density" && nh ? (nh <= HIT_LINES_MAX ? " · hits as lines" : " · hits: 50 % (solid), 80 % (dashed)") : "");
   $("trinfo").textContent = `${nvis} cells · ${what}` + (S.tsrc === "smoothed" ? ` · time smoothing ± ${SCR.params.smooth_traces} frames` : "");
 }
 function traceLine(ctx, i, col, w) {
@@ -151,7 +156,24 @@ function drawTracesHov() {
   ctx.restore(); ctx.fillStyle = ac; ctx.beginPath(); ctx.moveTo(x - 6, TP.m.t - 8); ctx.lineTo(x + 6, TP.m.t - 8); ctx.lineTo(x, TP.m.t); ctx.closePath(); ctx.fill();
   ctx.save(); TP.clip(ctx);
   if (S.hover >= 0) { traceLine(ctx, S.hover, css("--bg"), 5); traceLine(ctx, S.hover, css("--hover"), 2.5); }
+  const area = selAreaNow("traces"); if (area) strokeArea(ctx, area.map(([t, v]) => [TP.X(t), TP.Y(v)]));
   ctx.restore();
+}
+// Shift+drag in the traces: a box or lasso (Select in the top bar); every shown trace that passes through it, also
+// partly, is selected (its points at the frames and half-way between them)
+function selectTracesIn(poly, add) {
+  const k = K(), list = [];
+  for (let i = 0; i < N; i++) {
+    if (!traceShown(i)) continue;
+    let prev = null;
+    for (let t = 0; t < T; t++) {
+      const v = k[t * N + i]; if (!Number.isFinite(v)) { prev = null; continue; }
+      const p = [TP.X(t * FI), TP.Y(v)];
+      if (inPolygon(p[0], p[1], poly) || (prev && inPolygon((p[0] + prev[0]) / 2, (p[1] + prev[1]) / 2, poly))) { list.push(i); break; }
+      prev = p;
+    }
+  }
+  selectMany(list, add); setSelArea("traces", poly.map(([px, py]) => [TP.iX(px), TP.iY(py)]));
 }
 layer("traces", drawTraces); layer("tracesSel", drawTracesSel); layer("tracesHov", drawTracesHov);
 let tDrag = false;  // dragging the time line
@@ -159,7 +181,7 @@ function initTraces() {
   const c = $("trh"), frameAt = (px) => TP.iX(px) / FI, nearLine = (px) => Math.abs(px - TP.X(S.frame * FI)) <= 6;
   // drag the time line (or press beside the traces and drag): the frame follows; a click on a trace selects its cell
   c.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.shiftKey) return;  // (Shift+drag: an area, see selectTracesIn)
     const [px, py] = localXY(e, c); if (px < TP.m.l || px > TP.m.l + TP.pw || py < TP.m.t - 10 || py > TP.m.t + TP.ph) return;
     if (!nearLine(px) && S.hover >= 0) return;
     e.preventDefault(); c.setPointerCapture(e.pointerId); tDrag = true; c.dataset.dragged = ""; setHover(-1);
@@ -178,7 +200,8 @@ function initTraces() {
     setHover(best >= 0 && Math.abs(TP.Y(k[t * N + best]) - py) < 10 ? best : -1, e);
   });
   c.addEventListener("pointerleave", () => { if (!tDrag) setHover(-1); });
-  c.addEventListener("click", (e) => { if ("dragged" in c.dataset) { delete c.dataset.dragged; return; } if (S.hover >= 0) select(S.hover, e); });
+  attachSelector(c, $("tsvg"), selectTracesIn);
+  c.addEventListener("click", (e) => { if (e.shiftKey) return; if ("dragged" in c.dataset) { delete c.dataset.dragged; return; } if (S.hover >= 0) select(S.hover, e); });
   // full screen
   const panel = c.closest(".panel");
   $("tfull").onclick = () => document.fullscreenElement ? document.exitFullscreen() : panel.requestFullscreen().catch(() => {});
@@ -191,4 +214,12 @@ function initTraces() {
   if (![25, 50, 100].includes(S.tbins)) S.tbins = 50;
   $("tbins").value = String(S.tbins); $("tbins").onchange = () => { S.tbins = +$("tbins").value; invalidate("traces"); }; showBins();
   $("tcol").value = S.tcol; $("tcol").onchange = () => { S.tcol = $("tcol").value; invalidate("traces", "tracesSel"); outlinesChanged(); };
+  tcolChoices();
+}
+// the choices that need hits are off without screening (the traces then show all cells)
+function tcolChoices() {
+  const sel = $("tcol"); if (!sel) return;
+  for (const o of sel.options) o.disabled = o.value !== "cell" && !SCR.on;
+  sel.value = SCR.on ? S.tcol : "cell";
+  sel.title = SCR.on ? "Colour the traces per cell, or show the hits and the non-hits (or one of them)" : "Screening is off: there are no hits, so the traces show all cells";
 }

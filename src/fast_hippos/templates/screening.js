@@ -157,14 +157,15 @@ const FHScreen = (() => {
 
   // Validity gates and criteria -> {valid, all, hit, pass: {metric: Uint8Array}}. Several readouts: cols also has the
   // values of the others ('<readout>.<metric>'), with '<readout>.valid' for their gates; all = valid in every readout
-  function hits(cols, N, p, hasCalibration) {
+  // excluded: the cells excluded by hand (a Set of indices): never valid, so never a hit
+  function hits(cols, N, p, hasCalibration, excluded = null) {
     const valid = new Uint8Array(N), hit = new Uint8Array(N), pass = {};
     const gate = p.baseline_calibration_diff, dev = p.max_baseline_deviation;
     for (let i = 0; i < N; i++) {
       let ok = !Number.isNaN(cols.baseline[i]);
       if (gate && hasCalibration) { const d = cols.calibration_response[i]; ok = ok && d >= gate[0] && d <= gate[1]; }
       if (dev !== null && dev !== undefined) ok = ok && Math.abs(cols.baseline_offset_from_population[i]) <= dev;
-      valid[i] = ok ? 1 : 0;
+      valid[i] = ok && !(excluded && excluded.has(i)) ? 1 : 0;
     }
     const all = valid.slice();
     for (const k of Object.keys(cols)) if (k.endsWith(".valid")) for (let i = 0; i < N; i++) if (!(+cols[k][i] > 0)) all[i] = 0;

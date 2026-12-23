@@ -25,6 +25,7 @@ example_screen_1/               one image: its folder in the experiment folder
 ├── cells.tsv                  all cells: position, size, values, gates, hit or not
 ├── lifetime_traces.tsv        the trace of every cell (and additional_traces.tsv)
 ├── labels.tif                 the segmentation: one number per cell
+├── excluded_cells.tsv         the cells excluded by hand in the dashboard (only when there are any)
 ├── traces.png                 the traces (and other plots, when *Save plots as PNG* is on)
 ├── traces.npz, viewer.npz, meta.json, cells_base.tsv, events.json   read by the program: leave them
 └── tiles/                     full-resolution parts of large images, for the dashboard
@@ -38,6 +39,9 @@ Since version 0.1.0b9 the images that FAST-HIPPOS does not need itself are no lo
 (`weighted_lifetime.tif`), the projection in which the cells were found (`intensity_projection.tif`) and the
 kymographs as TIFFs. Results of earlier versions keep them.
 
+Cells [excluded by hand](choosing-hits.md#excluded-cells) in the dashboard are listed in `excluded_cells.tsv` (one
+column, `cell`); `cells.tsv` then has a column `excluded` (1 for those cells), and they are not valid.
+
 The `.tsv` files are tab-separated tables: open them in Excel, or in Python or R. Their columns have short names without spaces (`peak_response`); [Cell values](../reference/metrics.md) gives for each the name that the program shows (*Peak response*) and its meaning. The TIFF images open in Fiji.
 
 ### Several FLIM readouts { #several-flim-readouts }
@@ -50,6 +54,7 @@ plate 1/
 ├── index.html, hits.tsv, *.rgn, run_log.txt, …   the run, as above
 ├── cells.tsv                  all cells, with the values of every readout (cAMP.baseline, Calcium.baseline, …)
 ├── labels.tif                 the segmentation, the same for every readout
+├── excluded_cells.tsv         the cells excluded by hand, for every readout (only when there are any)
 ├── cAMP/                      dashboard.html, frames/, cells.tsv, lifetime_traces.tsv, …
 └── Calcium/                   the same files
 ```

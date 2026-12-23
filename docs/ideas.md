@@ -17,6 +17,11 @@ From handwritten notes (Bram, a colleague, Sra) and the discussion of 2026-12-23
   **to check** (no such file here). Bidirectional scanning from ATLConfocalSettingDefinition ScanDirectionX (2 =
   bidirectional) of the image itself (not the autofocus block); corrected per tile or per image. The onset no longer
   moves the frame for a readout without a real step (found with FAST FLIM: 10 → 6).
+- Step 6 done (dashboard): Cells none (intensity only) / labels (a colour per cell); no grey LUT; side by side 3:2
+  wide; image controls in two rows; traces Color all cells / hits and non-hits / hits only / non-hits only; Shift+drag
+  selects traces (also partly inside); the drawn area stays dashed; Timing is its own panel; ▦ Grid (all plots, also
+  the overviews); Exclude / Include cells (excluded_cells.tsv in the image folder, column `excluded`); a note when the
+  window opens a dashboard of another version.
 
 ## Done
 - FLIM channels are equal (folders, overview rows, screening in every dashboard) — 0.1.0b9.dev0.

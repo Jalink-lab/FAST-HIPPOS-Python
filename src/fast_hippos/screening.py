@@ -222,6 +222,21 @@ def find_hits(df: pd.DataFrame, settings: ScreeningSettings, has_calibration: bo
     return df
 
 
+EXCLUDED_FILE = "excluded_cells.tsv"  # in the folder of an image: cells excluded by hand in its dashboard
+
+
+def excluded_cells(folder, cells: pd.Series) -> pd.Series:
+    """The cells excluded by hand (EXCLUDED_FILE in the folder of the image, a 'cell' column): cells that died or
+    left during the time-lapse. They are not valid, so never a hit, and are left out of the statistics."""
+    path = Path(folder) / EXCLUDED_FILE if folder is not None else None
+    if path is None or not path.is_file():
+        return pd.Series(False, index=cells.index)
+    table = pd.read_csv(path, sep="\t")
+    if "cell" not in table.columns:
+        raise ValueError(f"{path}: a 'cell' column is required")
+    return cells.isin(table["cell"].astype(int))
+
+
 def manual_hits(path, image: str, cells: pd.Series) -> pd.Series:
     """Hits from a hand-made list (TSV with 'cell' and optionally 'image'; rows of other images are ignored)."""
     table = pd.read_csv(path, sep="\t")

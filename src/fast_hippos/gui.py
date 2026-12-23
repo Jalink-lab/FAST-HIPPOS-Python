@@ -363,7 +363,7 @@ TIPS: dict[str, str] = {
     "display.lut": "Colour scale for lifetime images and plots.",
     "display.smooth_traces": "Average over neighbouring frames to reduce noise: ± this number of frames (1 = the "
         "mean of 3 frames). Used for the traces, the hit criteria and the lifetime colours of the dashboard image. "
-        "Changeable in the dashboard (time smoothing, under Traces and under Screening → Timing). 0 = no smoothing.",
+        "Changeable in the dashboard (time smoothing, under Traces and in the Timing panel). 0 = no smoothing.",
     "display.smooth_mode": "Whether the time smoothing averages across the stimulation (S) and calibration (C) frames. "
         "No (the default): the baseline, the response and the calibration are smoothed each on their own, so the steps "
         "at S and C stay sharp and the baseline, the peak and the rise time are not blurred by them. A step that takes "
@@ -1084,7 +1084,8 @@ class Job:
 
 
 def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: str | None = None, image: str | None = None,
-                         scope: str = "all", readout: str | None = None, timing_changed: bool = False) -> int:
+                         scope: str = "all", readout: str | None = None, timing_changed: bool = False,
+                         excluded_tsv: str | None = None) -> int:
     """The apply buttons of a dashboard (<output>/<image>/dashboard.html); either way all images are re-applied, since
     the hit list and the .rgn files cover all of them.
     scope "all" ('Apply to all images'): the dashboard's screening settings for all images of the output folder; a
@@ -1101,6 +1102,16 @@ def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: s
 
     out = _run_folder(Path(dashboard))
     check_unlocked(out)
+    if excluded_tsv is not None:  # the cells excluded in the page, in the folder of its image ("": none)
+        from .screening import EXCLUDED_FILE
+
+        folder = Path(dashboard).parent
+        if (folder / "readout.json").exists() and not any((d / "readout.json").exists() for d in folder.iterdir() if d.is_dir()):
+            folder = folder.parent  # (a readout folder; before 0.1.0b9 the first readout was in the image folder itself)
+        if excluded_tsv.strip():
+            (folder / EXCLUDED_FILE).write_text(excluded_tsv, encoding="utf-8")
+        else:
+            (folder / EXCLUDED_FILE).unlink(missing_ok=True)
     (out / "screening_from_dashboard.toml").write_text(toml_text, encoding="utf-8")  # a record of what was applied
     changes = tomllib.loads(toml_text)
     removed = job.removed.get(_key(out), set())  # removed in the page since: they stay removed
@@ -1236,8 +1247,22 @@ def _key(path: str | Path) -> str:
 # Added to pages served by the GUI: reload when a run or re-apply of their output folder has finished (e.g. one
 # started from another dashboard or from the GUI), with a small banner while it runs.
 _WATCH = """<script>
-window.FH_GUI = { token: "__TOKEN__", output: "__OUTPUT__", run: __RUN__ };
+window.FH_GUI = { token: "__TOKEN__", output: "__OUTPUT__", run: __RUN__, version: "__VERSION__" };
 (function () {
+  // a page made by another version of FAST-HIPPOS (its code is in the page): say so, and how to update it
+  addEventListener("DOMContentLoaded", () => {
+    const data = document.getElementById("fh-data"); if (!data) return;
+    const m = data.textContent.slice(0, 4000).match(/"version" *: *"([^"]+)"/);
+    if (!m || m[1] === window.FH_GUI.version) return;
+    const note = document.createElement("div");
+    note.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99;padding:6px 12px;border-radius:8px;" +
+      "background:#fdf1d8;color:#5a4300;border:1px solid #e6c77a;font:13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+    note.textContent = "Made by FAST-HIPPOS " + m[1] + ", not by this version (" + window.FH_GUI.version + "): re-apply it " +
+      "in the window (↻ Re-apply this series) to see it as this version makes it. ";
+    const x = document.createElement("button"); x.textContent = "✕"; x.title = "Close this note";
+    x.style.cssText = "margin-left:8px;border:none;background:none;cursor:pointer;color:inherit"; x.onclick = () => note.remove();
+    note.appendChild(x); document.body.appendChild(note);
+  });
   let banner = null;
   const show = (text) => {
     if (!banner) { banner = document.createElement("div"); document.body.appendChild(banner);
@@ -1334,7 +1359,8 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
         # the run that 'Apply to run' in a dashboard would process (<output>/<image>/dashboard.html)
         "runinfo": lambda q: output_info(str(_run_folder(Path(q["dashboard"])))) | {"locked": lock_of(_run_folder(Path(q["dashboard"])))},
         "apply": lambda q: {"run_id": apply_from_dashboard(job, q["dashboard"], q["toml"], q.get("manual_tsv"), q.get("image"),
-                                                           q.get("scope", "all"), q.get("readout"), bool(q.get("timing")))},
+                                                           q.get("scope", "all"), q.get("readout"), bool(q.get("timing")),
+                                                           q.get("excluded_tsv"))},
         # the own settings of an image were removed in the page: a dashboard apply must not bring them back
         "unown": lambda q: (job.removed.setdefault(_key(q["output"]), set()).add(q["image"]), {"ok": True})[1],
         # the settings of the page, kept for the next start of the window (after every change)
@@ -1401,7 +1427,7 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
             ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
             if p.suffix.lower() == ".html":  # lets the dashboard talk to this server
                 root = _run_folder(p)
-                inject = (_WATCH.replace("__TOKEN__", token).replace("__RUN__", str(job.run_id))
+                inject = (_WATCH.replace("__TOKEN__", token).replace("__RUN__", str(job.run_id)).replace("__VERSION__", __version__)
                           .replace("__OUTPUT__", json.dumps(_key(root))[1:-1]))
                 body = body.decode("utf-8").replace("</head>", inject, 1).encode("utf-8")
                 ctype = "text/html; charset=utf-8"

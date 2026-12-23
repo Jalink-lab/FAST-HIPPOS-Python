@@ -20,7 +20,7 @@ const critText = (c) => FHScreen.isGate(c) ? `${c.op} the gate on ${critName(c.m
 const nameOpt = (k) => { const o = new Option(nameOf(k), k); o.title = tipOf(k); return o; };
 const critOpt = (k) => { const o = new Option(critName(k), k); o.title = tipOf(fullKey(k)); return o; };
 
-const screeningModified = () => screenState() !== SCR0 || (SCR.mode === "selection" && manualKey() !== MANUAL0);
+const screeningModified = () => screenState() !== SCR0 || (SCR.mode === "selection" && manualKey() !== MANUAL0) || excludedKey() !== EXCLUDED0;
 let setScreenOn = () => {};  // shows the screen-for-hits switch (set in initScreening)
 let eventsTouched = ARRIVED_TOUCHED;  // (changed on the page of the other readout, just before)
 SCR.version = 0;
@@ -64,10 +64,11 @@ function recompute() {
     const others = recomputeOther(p, m.cols);
     if (!SCR.ownGates) { Object.assign(p, sharedGates(m.cols, others)); fillGates(); }
   }
-  const h = FHScreen.hits(C, N, p, hasCal);  // (C: also the values of the other readout)
+  const h = FHScreen.hits(C, N, p, hasCal, SCR.excluded);  // (C: also the values of the other readout)
   C.valid = Array.from(h.valid); SCR.all = h.all; SCR.pass = h.pass; SCR.hasCal = hasCal;
+  if (SCR.excluded.size || C.excluded) C.excluded = Array.from({ length: N }, (_, i) => (SCR.excluded.has(i) ? 1 : 0));
   if (!SCR.on) HIT = new Array(N).fill(false);  // no screening: no hits
-  else if (SCR.mode === "selection") HIT = Array.from({ length: N }, (_, i) => SCR.manual.has(i));
+  else if (SCR.mode === "selection") HIT = Array.from({ length: N }, (_, i) => SCR.manual.has(i) && !SCR.excluded.has(i));
   else if (D.screening.random && screenState() === SCR0) HIT = D.cells.hit.map(Boolean);
   else HIT = Array.from(h.hit, Boolean);
   C.hit = HIT.map(Number);
@@ -139,6 +140,7 @@ class HistSlider {
 // ---- timeline: population median with windows; drag S and C
 const TLP = new Plot([$("tl")], { l: 8, r: 8, t: 14, b: 16 });
 let tlDrag = null;
+layer("timeline", drawTimeline);
 function drawTimeline() {
   TLP.resize(); const k = KS, ids = []; for (let i = 0; i < N; i++) ids.push(i);
   const st = bandStats(ids, k);
@@ -289,7 +291,7 @@ function initScreening() {
   $("addsel").onclick = () => byHand(() => S.sel.forEach(i => SCR.manual.add(i)));
   $("remsel").onclick = () => byHand(() => S.sel.forEach(i => SCR.manual.delete(i)));
   $("clearmanual").onclick = () => { const n = SCR.manual.size; SCR.manual.clear(); recompute(); $("manmsg").textContent = `hits ${n} → 0`; };
-  $("scrreset").onclick = () => { const o = JSON.parse(SCR0); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); resetTiming(); Object.assign(SCR, { ownGates: o.ownGates, other: o.other }); fillParams(); recompute(); };
+  $("scrreset").onclick = () => { const o = JSON.parse(SCR0); SCR.excluded = new Set(EXCLUDED0 ? EXCLUDED0.split(",").map(Number) : []); excludedUI(); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); resetTiming(); Object.assign(SCR, { ownGates: o.ownGates, other: o.other }); fillParams(); recompute(); };
   const readOut = () => { p.sort_by = $("sortby").value || null; p.sort_descending = $("sortdir").value === "1"; p.max_hits_per_rgn = Math.max(1, numOrNull($("chunk")) ?? 1000); p.optimize_path = $("optpath").checked;
     if (SCR.route) { SCR.route.stale = true; clearTimeout(readOut.t); readOut.t = setTimeout(() => computeRoute(false), 500); }  // a new route right away
     updateScreenUI(); invalidate("viewerHov"); };
@@ -353,6 +355,7 @@ function gateRow(c, k) {
   row._k = k; return row;
 }
 function updateScreenUI() {
+  if (typeof tcolChoices === "function") tcolChoices();
   const nh = nHits(), nv = SCR.all.reduce((s, v) => s + v, 0), p = SCR.params;
   // with an optimized route the sort order only decides which hits go into which .rgn file: with one file it changes nothing
   const sortIdle = p.optimize_path && nh <= (p.max_hits_per_rgn || Infinity), sortRow = $("sortby").closest(".row");
@@ -378,8 +381,9 @@ function updateScreenUI() {
   [...$("crits").children].forEach(row => { const pass = SCR.pass[row._k]; row.querySelector(".n").textContent = pass ? `${pass.reduce((s, v) => s + v, 0)} pass` : "—"; });
   const r = SCR.route;
   $("routeinfo").textContent = SCR.routeBusy ? "computing…" : r ? `${r.chunks.length} chunk${r.chunks.length > 1 ? "s" : ""} · ${r.n} positions · ${(r.length * 1e3).toFixed(1)} ${r.unit}` + (r.stale ? " · outdated" : r.fromRun ? " · from the run" : "") : (nh ? "not computed" : "no hits");
+  invalidate("timeline");  // (its own panel, also when Screening is folded)
   if ($("scrbody").classList.contains("closed")) return;
-  drawTimeline(); sliders.forEach(s => s.draw()); [...$("crits").children].forEach(row => row._slider && row._slider.draw());
+  sliders.forEach(s => s.draw()); [...$("crits").children].forEach(row => row._slider && row._slider.draw());
 }
 function currentHits() { const s = new Set(); HIT.forEach((h, i) => { if (h) s.add(i); }); return s; }
 function countFail(fn) { let n = 0; for (let i = 0; i < N; i++) if (fn(i)) n++; return n; }
@@ -434,4 +438,16 @@ async function computeRoute(show = true) {
   if (SCR.routeAgain) { SCR.routeAgain = false; setTimeout(() => computeRoute(show)); }
   updateScreenUI(); invalidate("viewerHov");
   return SCR.route;
+}
+// ---- excluding cells by hand: the selected cells are excluded (or back in); Save to results keeps it
+function excludedUI() {
+  const n = SCR.excluded.size, sel = [...S.sel];
+  $("exclinfo").textContent = n ? `${n} excluded` : "";
+  $("exclsel").disabled = !sel.some(i => !SCR.excluded.has(i));
+  $("inclsel").disabled = !sel.some(i => SCR.excluded.has(i));
+}
+function initExclude() {
+  $("exclsel").onclick = () => { for (const i of S.sel) SCR.excluded.add(i); excludedUI(); recompute(); invalidate("table"); };
+  $("inclsel").onclick = () => { for (const i of S.sel) SCR.excluded.delete(i); excludedUI(); recompute(); invalidate("table"); };
+  excludedUI();
 }

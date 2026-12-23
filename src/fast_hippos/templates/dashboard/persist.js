@@ -15,8 +15,9 @@ function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.string
   if (!(S.dmax > S.dmin)) { S.dmin = D.display.min; S.dmax = D.display.max; }
   if (!(S.dmax2 > S.dmin2) && D.partner) { S.dmin2 = D.partner.min; S.dmax2 = D.partner.max; }
   for (const k of ["lut", "lutAdd", "lutPartner"]) if (!(S[k] in D.luts)) S[k] = k === "lutAdd" ? "gray" : D.display.lut;
-  if (S.fillMetric && !(S.fillMetric in C)) S.fillMetric = "";
-  if (!["hit", "cell"].includes(S.tcol)) S.tcol = "cell";  // 'gray' no longer exists
+  if (S.fillMetric && !(S.fillMetric in C) && !["__none", "__labels"].includes(S.fillMetric)) S.fillMetric = "";
+  if (S.lut === "gray") S.lut = "turbo";  // (no grey for the lifetime any more: Cells → none)
+  if (!["hit", "cell", "hits", "nonhits"].includes(S.tcol)) S.tcol = "cell";  // (gray no longer exists)
   if (saved.theme) document.documentElement.dataset.theme = saved.theme;
 })();
 

@@ -45,6 +45,7 @@ function save() {
 }
 addEventListener("pagehide", save); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
 
+gridButton($("gridBtn"), () => invalidate(...ALL()));
 $("theme").onclick = () => {
   const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
   document.documentElement.dataset.theme = cur === "light" ? "dark" : "light"; save(); invalidate(...ALL());

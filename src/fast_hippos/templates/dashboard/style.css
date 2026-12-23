@@ -21,13 +21,14 @@ button.pill { width: 44px; padding: 2px 0; }
 
 main { display: grid; gap: 12px; padding: 12px 16px 24px;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "viewer traces traces" "kymo dist scatter" "cell table table" "screen screen screen"; }
+  grid-template-areas: "viewer traces traces" "kymo dist scatter" "cell table table" "timing timing timing" "screen screen screen"; }
 @media (max-width: 1500px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "viewer traces" "kymo dist" "scatter cell" "table table" "screen screen"; } }
-@media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "viewer" "traces" "kymo" "dist" "scatter" "cell" "table" "screen"; }
+  grid-template-areas: "viewer traces" "kymo dist" "scatter cell" "table table" "timing timing" "screen screen"; } }
+@media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "viewer" "traces" "kymo" "dist" "scatter" "cell" "table" "timing" "screen"; }
   .toolbar { position: static; } }
 .viewer { grid-area: viewer; } .traces { grid-area: traces; } .kymo { grid-area: kymo; } .dist { grid-area: dist; }
 .scatter { grid-area: scatter; } .cellp { grid-area: cell; } .tablep { grid-area: table; } .screen { grid-area: screen; }
+.timingp { grid-area: timing; } .card.flat { border: none; background: none; padding: 6px 10px 10px; }
 /* full screen: the image panel (with its controls) fills the screen */
 .panel.viewer:fullscreen { width: 100vw; height: 100vh; border: none; border-radius: 0; background: var(--panel); }
 .panel.viewer:fullscreen #vwrap { flex: 1; aspect-ratio: auto; min-height: 0; }
@@ -39,6 +40,11 @@ main { display: grid; gap: 12px; padding: 12px 16px 24px;
 #vbar canvas, #vbar2 canvas { position: static; display: block; width: 150px; height: 10px; margin: 3px 0; }
 #vbar .ends, #vbar2 .ends { display: flex; justify-content: space-between; }
 #vwrap.split #vbar { right: calc(50% + 10px); }  /* side by side: each channel's colours in its own half */
+/* side by side: the image card gets wider, and its image area about 1.5 times as wide as high */
+#vwrap.split { aspect-ratio: 3 / 2; }
+body.split-view main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1500px) { body.split-view main { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+@media (max-width: 980px) { body.split-view main { grid-template-columns: minmax(0, 1fr); } }
 .ch2ctl { display: contents; }
 #loading { position: absolute; right: 10px; bottom: 32px; color: #ddd; font-size: 11px; background: rgba(0,0,0,.55); padding: 2px 7px; border-radius: 5px; }
 #loading:empty { display: none; }
@@ -51,7 +57,7 @@ main { display: grid; gap: 12px; padding: 12px 16px 24px;
 .selshape { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 3; }
 
 /* screening panel */
-.scrbody { padding: 10px; display: grid; gap: 10px; grid-template-columns: minmax(330px, 1.25fr) minmax(300px, 1fr) minmax(280px, .9fr); }
+.scrbody { padding: 10px; display: grid; gap: 10px; grid-template-columns: minmax(300px, 1fr) minmax(280px, .9fr); }
 @media (max-width: 1200px) { .scrbody { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } }
 .scrbody.closed { display: none; }
 .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
@@ -141,3 +147,5 @@ button.icon.keyed { width: auto; padding: 3px 6px; }
 details.menu.keys > div { min-width: 330px; }
 .krow { display: grid; grid-template-columns: 112px 1fr; gap: 8px; align-items: baseline; padding: 2px 6px; font-size: 12px; }
 .krow .kk { white-space: nowrap; color: var(--muted); }
+/* the image controls: what is shown in one row, how it looks in the next */
+.panel-f.vctl.second { border-top: none; padding-top: 0; }

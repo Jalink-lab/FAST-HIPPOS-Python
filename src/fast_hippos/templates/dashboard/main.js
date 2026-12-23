@@ -41,8 +41,8 @@ function paintBar(id, L) {
   x.putImageData(img, 0, 0);
 }
 function drawColorbar() {
-  const fill = S.fillMetric && C[S.fillMetric];
-  paintBar("vbarc", LUTS[fill ? "viridis" : S.lut]);
+  const fill = S.fillMetric && C[S.fillMetric], grey = greyImage();
+  paintBar("vbarc", LUTS[grey ? "gray" : fill ? "viridis" : S.lut]);
   // the second channel of the image, when it is shown (not with cells filled by a value)
   const two = !fill && S.layer !== "lifetime" && !$("layerL").hidden;
   $("vbar").hidden = !fill && S.layer === "ch2"; $("vbar2").hidden = !two;
@@ -54,6 +54,7 @@ function drawColorbar() {
     // on top of each other below the first bar; side by side each in its own half
     $("vbar2").style.top = S.layer === "overlay" ? `${$("vbar").offsetTop + $("vbar").offsetHeight + 6}px` : "";
   }
+  if (grey) { $("vbarname").textContent = S.fillMetric === FILL_LABELS ? "Intensity · a colour per cell" : "Intensity"; $("vbar0").textContent = "low"; $("vbar1").textContent = "high"; return; }
   if (fill) { $("vbarname").textContent = nameOf(S.fillMetric); $("vbar0").textContent = (+fillRange[0]).toPrecision(3); $("vbar1").textContent = (+fillRange[1]).toPrecision(3); return; }
   const name = D.is_lifetime ? "Lifetime (ns)" : D.unit;
   $("vbarname").textContent = two && D.readout ? `${D.readout.name}: ${name.toLowerCase()}` : name;
@@ -81,7 +82,7 @@ const KEYS = [
   { group: "Traces", keys: ["l"], show: ["L"], what: "view: lines", act: () => setSelect("tmode", "lines") },
   { group: "Traces", keys: ["b"], show: ["B"], what: "view: bands", act: () => setSelect("tmode", "bands") },
   { group: "Traces", keys: ["d"], show: ["D"], what: "view: density", act: () => setSelect("tmode", "density") },
-  { group: "Traces", keys: ["c"], show: ["C"], what: "colour: per cell / hits", act: () => toggleSelect("tcol", "cell", "hit") },
+  { group: "Traces", keys: ["c"], show: ["C"], what: "all cells / hits and non-hits", act: () => toggleSelect("tcol", "cell", "hit") },
   { group: "Traces", keys: ["s"], show: ["S"], what: "raw / smoothed (with time smoothing on)", when: () => !$("tsrc").disabled, act: () => toggleSelect("tsrc", "raw", "smoothed") },
   { group: "Traces", keys: ["T"], show: ["Shift", "T"], what: "traces full screen", act: () => $("tfull").click() },
   { group: "Cells", keys: ["h"], show: ["H"], what: "select the hits", act: () => $("selhits").click() },
@@ -107,7 +108,7 @@ function initKeys() {
   $("keysMenu").innerHTML = groups.map(g => `<div class="grp">${g}</div>` + KEYS.filter(k => k.group === g).map(k =>
     `<div class="krow"><span class="kk">${k.show.map(s => `<kbd>${esc(s)}</kbd>`).join(k.show.length > 1 && k.show[0] === "Shift" ? "+" : " ")}</span><span>${esc(k.what)}</span></div>`).join("")).join("")
     + '<div class="grp">Mouse</div><div class="krow"><span class="kk"><kbd>Ctrl</kbd>+click</span><span>add / remove a cell</span></div>'
-    + '<div class="krow"><span class="kk"><kbd>Shift</kbd>+drag</span><span>select a box or lasso (image, scatter) or a range (kymograph, distribution)</span></div>'
+    + '<div class="krow"><span class="kk"><kbd>Shift</kbd>+drag</span><span>select a box or lasso (image, traces, scatter) or a range (kymograph, distribution)</span></div>'
     + '<div class="krow"><span class="kk"><kbd>Ctrl</kbd>+scroll</span><span>zoom (image, kymograph)</span></div>'
     + '<div class="krow"><span class="kk"><kbd>Ctrl</kbd>+scroll</span><span>previous / next frame (traces, distribution, cell trace, time slider)</span></div>';
 }
@@ -132,7 +133,8 @@ function initControls() {
     + fs.map(f => `<a href="${encodeURI(f)}" target="_blank" title="${esc(f.startsWith("../") ? "In the folder of the run: " + f.slice(3) : "In the folder of this image: " + f)}">${esc(f.replace(/^\.\.\//, ""))}</a>`).join("") : ""; }).join("")
     || '<div class="grp">No files</div>';
   $("fps").value = String(S.fps); $("fps").onchange = () => { S.fps = +$("fps").value; };
-  const lut = $("lut"); Object.keys(LUTS).forEach(k => lut.add(new Option(k, k))); lut.value = S.lut;
+  // (no grey for the lifetime: the brightness is the intensity in grey already; Cells → none shows that alone)
+  const lut = $("lut"); Object.keys(LUTS).filter(k => k !== "gray").forEach(k => lut.add(new Option(k, k))); lut.value = S.lut;
   lut.onchange = () => { S.lut = lut.value; imageChanged(); invalidate("kymo", "hist", "traces"); drawColorbar(); };  // (traces: the density)
   $("rangeName").textContent = D.is_lifetime ? "Lifetime (ns)" : D.unit;
   const step = D.is_lifetime ? 0.05 : Math.max(1e-3, +((S.dmax - S.dmin) / 50).toPrecision(1));
@@ -142,6 +144,7 @@ function initControls() {
   $("tsrc").value = S.tsrc; $("tsrc").onchange = () => { S.tsrc = $("tsrc").value; invalidate(...ON.display, "table"); imageChanged(); };
   $("show").value = S.show; $("show").onchange = () => { S.show = $("show").value; invalidate("traces", "tracesSel", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "cell"); };
   seg($("tool"), S.tool, (v) => { S.tool = v; });
+  gridButton($("gridBtn"), () => invalidate(...ALL()));
   $("theme").onclick = () => {
     const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
     document.documentElement.dataset.theme = cur === "light" ? "dark" : "light"; hitRGB = hexToRgb(css("--hit")); outlinesChanged(); invalidate(...ALL()); updateScreenUI();
@@ -165,10 +168,10 @@ function initTimeWheel() {
     if (el) el.addEventListener("wheel", onWheel, { passive: false });
 }
 
-initControls(); initScreening(); initViewer(); initTraces(); initKymo(); initScatter(); initTable(); initTimeWheel();
+initControls(); initScreening(); initViewer(); initTraces(); initKymo(); initScatter(); initTable(); initExclude(); initTimeWheel();
 recompute(); routeFromRun(); restoreSession(); drawColorbar(); updateChips();
 restoreCarried();  // (arrived from the other readout of the image: its frame, zoom and selection)
-new ResizeObserver(() => invalidate("traces", "tracesSel", "tracesHov", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "scatterHov", "cell")).observe(document.querySelector("main"));
+new ResizeObserver(() => invalidate("traces", "tracesSel", "tracesHov", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "scatterHov", "cell", "timeline")).observe(document.querySelector("main"));
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { hitRGB = hexToRgb(css("--hit")); outlinesChanged(); invalidate(...ALL()); });
 invalidate(...ALL());
 request("O/lab"); request("O/p");

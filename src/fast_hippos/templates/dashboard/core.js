@@ -40,13 +40,17 @@ SCR.params.criteria.forEach(c => { c.logic = (c.logic || SCR.params.logic || "OR
 const screenState = () => JSON.stringify({ events: SCR.events, params: SCR.params, mode: SCR.mode, on: SCR.on, ownFrames: SCR.ownFrames, ownGates: SCR.ownGates, shared: SCR.shared, other: SCR.other });
 const SCR0 = screenState();
 const manualKey = () => [...SCR.manual].sort((a, b) => a - b).join(","), MANUAL0 = manualKey();
+// cells excluded by hand (died or left during the time-lapse): never valid, so no hit, and out of the statistics; kept
+// in the files with excluded = 1 (Save to results writes them, in excluded_cells.tsv of the image)
+SCR.excluded = new Set((C.excluded || []).flatMap((v, i) => (+v ? [i] : [])));
+const excludedKey = () => [...SCR.excluded].sort((a, b) => a - b).join(","), EXCLUDED0 = excludedKey();
 const POPMED = FHScreen.populationMedian(KR, T, N);  // for the steps at S and C (time smoothing)
 const POPMED2 = KOTHER && SEVERAL ? FHScreen.populationMedian(KOTHER, T, N) : null;
 let KS = KR, HIT = C.hit.map(Boolean), ORDER = D.order, EV = D.events;
 
 const S = {
   frame: 0, hover: -1, sel: new Set(), lastClicked: -1, playing: false,
-  lut: D.display.lut, dmin: D.display.min, dmax: D.display.max, bright: Math.pow(10, 0.2), fps: 10,
+  lut: D.display.lut === "gray" ? "turbo" : D.display.lut, dmin: D.display.min, dmax: D.display.max, bright: Math.pow(10, 0.2), fps: 10,
   isrc: "movie", layer: "lifetime", outl: "all", tsrc: SCR.params.smooth_traces > 0 ? "smoothed" : "raw",
   show: "all", tcol: "cell", tmode: ["bands", "density"].includes(D.display.traces) ? D.display.traces : "lines",  // default: a line per cell
   tbins: 50,  // lifetime bins of the density view
@@ -66,7 +70,7 @@ const nHits = () => HIT.reduce((s, h) => s + (h ? 1 : 0), 0);
 
 // groups of layers per kind of change
 const ON = {
-  frame: ["viewer", "tracesHov", "kymoOvl", "hist", "tableRows", "cell"],
+  frame: ["viewer", "tracesHov", "kymoOvl", "hist", "tableRows", "cell", "timeline"],
   hover: ["viewerHov", "tracesHov", "kymoOvl", "scatterHov", "tableHov", "cell"],
   selection: ["viewerSel", "viewerHov", "tracesSel", "kymoOvl", "scatterSel", "hist", "tableRows", "cell", "screenSel"],
   hits: ["viewerSel", "viewerHov", "traces", "tracesSel", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "table", "cell"],
@@ -93,6 +97,19 @@ function select(i, ev) {
   selectionChanged();
 }
 function selectMany(list, add) { if (!add) S.sel.clear(); list.forEach(i => S.sel.add(i)); selectionChanged(); }
+// the area that made the selection (image: image pixels; traces: time and value), drawn dashed while the selection is
+// still the one it made
+let SEL_AREA = null;
+const selSig = () => `${S.sel.size}:${[...S.sel].slice(0, 8).join(",")}`;
+function setSelArea(where, pts) { SEL_AREA = { where, pts, sig: selSig() }; invalidate("viewerHov", "tracesHov"); }
+const selAreaNow = (where) => (SEL_AREA && SEL_AREA.where === where && SEL_AREA.sig === selSig() ? SEL_AREA.pts : null);
+function strokeArea(ctx, pts) {  // dashed, light on a dark edge: visible on any background
+  ctx.save(); ctx.setLineDash([6, 4]);
+  for (const [col, lw] of [["rgba(0,0,0,.65)", 3], ["#fff", 1.4]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+}
 // the traces of the cells that are not selected: dim grey (lines and density view; in the bands view the selection is
 // a band of its own, next to the others)
 const dimOthers = () => S.sel.size > 1 && S.tmode !== "bands";
@@ -104,6 +121,7 @@ function selectionChanged() {
   if (S.show === "sel") invalidate("traces", "hist", "scatter", "kymo");
   if (S.rows === "sel") invalidate("table");
   updateChips();
+  if (typeof excludedUI === "function" && $("exclsel")) excludedUI();
 }
 
 const tip = $("tip");

@@ -199,8 +199,12 @@ function codeIndex(lo, hi, dmin, dmax) {  // lifetime code -> index into a LUT (
   return tauIdx;
 }
 function gains(bright) { const gain = new Float32Array(256); for (let g = 0; g < 256; g++) gain[g] = Math.min(1, g / 255 * bright); return gain; }
+// Cells: none (the intensity only, grey) or labels (a colour per cell over the grey intensity): no lifetime colours
+const FILL_NONE = "__none", FILL_LABELS = "__labels";
+const greyImage = () => S.fillMetric === FILL_NONE || S.fillMetric === FILL_LABELS;
+const fillOn = () => S.fillMetric === FILL_LABELS || !!(S.fillMetric && C[S.fillMetric]);
 function luts() {
-  const one = { tauIdx: codeIndex(V.lo, V.hi, S.dmin, S.dmax), gain: gains(S.bright), L: LUTS[S.lut] };
+  const one = { tauIdx: codeIndex(V.lo, V.hi, S.dmin, S.dmax), gain: gains(S.bright), L: LUTS[S.lut], grey: greyImage() };
   const two = { L: LUTS[lut2()] || LUTS.gray, gain: gains(S.bright2) };
   if (S.ch2 === "partner" && PV) two.tauIdx = codeIndex(PV.lo, PV.hi, S.dmin2, S.dmax2);
   else { two.addIdx = new Int16Array(256); for (let b = 0; b < 256; b++) two.addIdx[b] = Math.min(255, Math.round(b * S.bright2)) * 3; }
@@ -257,6 +261,13 @@ function timeNeighbour(vf, k) {
 function paintLifetime(out, frs, pr, f, own, lt, add, bare) {
   const fr = frs[own], dc = fr.c, dg = fr.g, { tauIdx, gain, L } = lt, useProj = !!pr;
   const r = smoothRadius(f), sm = r > 0 || frs.length > 1 ? smoothCodes(frs, r, own) : null;
+  if (lt.grey) {  // the intensity alone
+    for (let q = 0, p = 0; q < out.length; q += 4, p++) {
+      const v = gain[useProj ? pr.c[p] : dg[p]] * 255;
+      if (add) { out[q] += v; out[q + 1] += v; out[q + 2] += v; } else out[q] = out[q + 1] = out[q + 2] = v;
+    }
+    return;
+  }
   for (let q = 0, p = 0; q < out.length; q += 4, p++) {
     const k = tauIdx[sm ? sm[p] : dc[p]], g = gain[useProj ? pr.c[p] : dg[p]];
     if (k < 0) { if (bare) continue; const v = g * 140; out[q] = out[q + 1] = out[q + 2] = v; }
@@ -332,6 +343,13 @@ function fillImage(t) {
   c = document.createElement("canvas"); c.width = le.w; c.height = le.h;
   const x = c.getContext("2d"), img = x.createImageData(le.w, le.h), d = img.data, vals = C[S.fillMetric], Lv = LUTS.viridis;
   const [lo, hi] = fillRange, cache = new Map();
+  if (S.fillMetric === FILL_LABELS) {  // every cell its own colour (the colours of the traces per cell)
+    for (let p = 0; p < le.lab.length; p++) {
+      const l = le.lab[p]; if (!l || l > N) continue;
+      const rgb = cellRGB(l - 1), q = p * 4; d[q] = rgb[0]; d[q + 1] = rgb[1]; d[q + 2] = rgb[2]; d[q + 3] = 150;
+    }
+    x.putImageData(img, 0, 0); fillCache.set(key, c); return c;
+  }
   for (let p = 0; p < le.lab.length; p++) {
     const l = le.lab[p]; if (!l || l > N) continue;
     let k = cache.get(l);
@@ -342,7 +360,7 @@ function fillImage(t) {
   x.putImageData(img, 0, 0); fillCache.set(key, c); return c;
 }
 function fillsChanged() {
-  if (S.fillMetric) { const q = quantiles(Array.from(C[S.fillMetric], v => v ?? NaN), [0.02, 0.98]); fillRange = Number.isFinite(q[0]) ? q : [0, 1]; }
+  if (S.fillMetric && C[S.fillMetric]) { const q = quantiles(Array.from(C[S.fillMetric], v => v ?? NaN), [0.02, 0.98]); fillRange = Number.isFinite(q[0]) ? q : [0, 1]; }
   fillVersion++; invalidate("viewerSel"); drawColorbar();
 }
 
@@ -429,7 +447,7 @@ function prefetch(from = S.frame) {
 function drawViewerSel() {
   const [x, w, h] = canvasSize(vsel);
   for (const pn of panes(w)) inPane(x, pn, h, () => {
-    if (S.fillMetric && C[S.fillMetric]) renderOutlines(x, pn.w, h, view, fillImage);
+    if (fillOn()) renderOutlines(x, pn.w, h, view, fillImage);
     if (S.showOutl) renderOutlines(x, pn.w, h, view);
   });
 }
@@ -439,6 +457,7 @@ function drawViewerHov() {
   ps.forEach((pn, k) => inPane(x, pn, h, () => {
     if (S.hover >= 0) { x.fillStyle = css("--hover"); for (const [px, py, sz] of cellBoundary(S.hover, pn.w, h, view)) x.fillRect(px, py, Math.max(1, sz), Math.max(1, sz)); }
     if (S.showRoute && SCR.route) drawRoute(x);
+    const area = selAreaNow("image"); if (area) strokeArea(x, area.map(([ix, iy]) => [view.tx + ix * view.s, view.ty + iy * view.s]));
     if (k === 0 && D.pixel_size) drawScaleBar(x, pn.w, h);  // always
     if (k === 0) drawLocator(x, pn.w, h);
     if (k === ps.length - 1) drawTimeNote(x, pn.w, h);
@@ -608,7 +627,7 @@ function initViewer() {
     const list = [], k = inPaneXY(poly[0][0], poly[0][1])[2], x0 = panes(vwrap.getBoundingClientRect().width)[k].x;
     const img = poly.map(([px, py]) => [(px - x0 - view.tx) / view.s, (py - view.ty) / view.s]);  // (in the pane where it began)
     for (let i = 0; i < N; i++) if (inPolygon(POSX[i], POSY[i], img)) list.push(i);
-    selectMany(list, add);
+    selectMany(list, add); setSelArea("image", img);
   });
   const zc = (f) => { const r = vwrap.getBoundingClientRect(); zoomAt(paneW() / 2, r.height / 2, f); };
   $("vzin").onclick = () => zc(1.4); $("vzout").onclick = () => zc(1 / 1.4); $("vfit").onclick = () => fitView(true, true);
@@ -629,8 +648,10 @@ function initViewer() {
   }
   $("bright").oninput = () => { S.bright = Math.pow(10, +$("bright").value); imageChanged(); };
   $("vroute").checked = S.showRoute; $("vroute").onchange = () => { S.showRoute = $("vroute").checked; invalidate("viewerHov"); };
-  const fm = $("vfill"); fm.add(new Option(`${$("vsmoothl").textContent.toLowerCase()} image`, "")); METRIC_KEYS.forEach(k => fm.add(nameOpt(k)));
-  fm.onchange = () => { S.fillMetric = fm.value; fillsChanged(); };
+  const fm = $("vfill"); fm.add(new Option(`${$("vsmoothl").textContent.toLowerCase()} image`, ""));
+  fm.add(new Option("none: intensity only", FILL_NONE)); fm.add(new Option("labels: a colour per cell", FILL_LABELS));
+  METRIC_KEYS.forEach(k => fm.add(nameOpt(k)));
+  fm.onchange = () => { const grey = greyImage(); S.fillMetric = fm.value; if (grey !== greyImage()) imageChanged(); fillsChanged(); };
   $("v100").onclick = () => { const r = vwrap.getBoundingClientRect(); zoomAt(paneW() / 2, r.height / 2, 1 / viewTarget().s); };
   hitRGB = hexToRgb(css("--hit"));
   initChannels();
@@ -684,6 +705,6 @@ function channelsChanged(redraw = true) {
   $("ch2ctl").hidden = S.layer === "lifetime";
   $("lut2").value = lut2(); $("range2L").hidden = S.ch2 !== "partner";
   $("dmin2").value = +(+S.dmin2).toPrecision(4); $("dmax2").value = +(+S.dmax2).toPrecision(4);
-  vwrap.classList.toggle("split", S.layer === "split");
+  vwrap.classList.toggle("split", S.layer === "split"); document.body.classList.toggle("split-view", S.layer === "split");
   if (redraw) { imageChanged(); invalidate("viewerSel", "viewerHov"); drawColorbar(); }
 }

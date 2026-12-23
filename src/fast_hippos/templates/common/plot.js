@@ -1,4 +1,12 @@
 // ---------------------------------------------------------------- plot geometry shared by all charts
+// grid lines in the plots: one choice for all dashboards and overviews (the ▦ button), kept in this browser
+const gridOff = () => { try { return localStorage.getItem("fh-grid") === "off"; } catch { return false; } };
+function gridButton(btn, redraw) {  // the ▦ button of a page: switches the grid lines of all its plots
+  if (!btn) return;
+  const show = () => { btn.classList.toggle("on", !gridOff()); btn.setAttribute("aria-pressed", String(!gridOff())); };
+  btn.onclick = () => { try { localStorage.setItem("fh-grid", gridOff() ? "on" : "off"); } catch { /* not kept */ } show(); redraw(); };
+  show();
+}
 class Plot {
   constructor(canvases, margin = { l: 50, r: 12, t: 10, b: 32 }) { this.cs = canvases; this.m = margin; this.logx = false; this.logy = false; }
   resize() {
@@ -21,9 +29,9 @@ class Plot {
     const xt = this.logx ? logTicks(this.x0, this.x1) : niceTicks(this.x0, this.x1, Math.max(2, Math.floor(this.pw / 70)));
     const yt = this.logy ? logTicks(this.y0, this.y1) : niceTicks(this.y0, this.y1, Math.max(2, Math.floor(this.ph / 40)));
     ctx.textAlign = "center"; ctx.textBaseline = "top";
-    for (const v of xt) { const x = this.X(v); if (x < this.m.l - 1 || x > this.m.l + this.pw + 1) continue; if (!opt.nogrid) { ctx.beginPath(); ctx.moveTo(x, this.m.t); ctx.lineTo(x, this.m.t + this.ph); ctx.stroke(); } ctx.fillText(tickFmt(v), x, this.m.t + this.ph + 4); }
+    for (const v of xt) { const x = this.X(v); if (x < this.m.l - 1 || x > this.m.l + this.pw + 1) continue; if (!opt.nogrid && !gridOff()) { ctx.beginPath(); ctx.moveTo(x, this.m.t); ctx.lineTo(x, this.m.t + this.ph); ctx.stroke(); } ctx.fillText(tickFmt(v), x, this.m.t + this.ph + 4); }
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    for (const v of yt) { const y = this.Y(v); if (y < this.m.t - 1 || y > this.m.t + this.ph + 1) continue; if (!opt.nogrid) { ctx.beginPath(); ctx.moveTo(this.m.l, y); ctx.lineTo(this.m.l + this.pw, y); ctx.stroke(); } ctx.fillText(tickFmt(v), this.m.l - 5, y); }
+    for (const v of yt) { const y = this.Y(v); if (y < this.m.t - 1 || y > this.m.t + this.ph + 1) continue; if (!opt.nogrid && !gridOff()) { ctx.beginPath(); ctx.moveTo(this.m.l, y); ctx.lineTo(this.m.l + this.pw, y); ctx.stroke(); } ctx.fillText(tickFmt(v), this.m.l - 5, y); }
     ctx.textAlign = "center"; ctx.textBaseline = "bottom"; if (xl) ctx.fillText(xl, this.m.l + this.pw / 2, this.h - 1);
     if (yl) { ctx.translate(11, this.m.t + this.ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = "middle"; ctx.fillText(yl, 0, 0); }
     ctx.restore();

@@ -17,7 +17,7 @@ run, for a run made on the command line with a settings file). It has the same p
 The top bar shows the totals: images, cells, valid cells, hits, and when the
 analysis was made and last re-applied. *Files ▾* holds the files of the experiment (such as the summary table);
 *Export* downloads tables and `.rgn` files for the selected images. *? Help* opens the manual next to the page; the **?** behind a panel title opens
-the part about that panel.
+the part about that panel. *▦ Grid* shows or hides the grid lines of the plots (in all overviews and dashboards).
 
 ## Images
 

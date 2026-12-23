@@ -24,7 +24,10 @@ A cell is a hit when it
 2. meets the **hit criteria**.
 
 Before that, the **timing** decides which frames are the baseline, the response and the calibration, and so the
-values of every cell.
+values of every cell. It has its own panel, *Timing*, just above the Screening pane, and is there also when the
+screening is off.
+
+Cells can also be **excluded by hand**, in the table of cells (see [Excluded cells](#excluded-cells)).
 
 ## Timing
 
@@ -32,8 +35,8 @@ values of every cell.
 ![Timing](../images/dash_timing.png){ .shot width="480" }
 </figure>
 
-The plot shows the average trace of all cells, with the baseline (blue), the response (orange) and the calibration
-(green).
+The plot of the *Timing* panel shows the median trace of all cells, with the baseline (blue), the response (orange)
+and the calibration (green). A dotted line marks the current frame; a click goes to a frame.
 
 - **Stimulation and calibration.** Drag the *S* and *C* markers, or type the frames. Frames count from 0 and mark the
   *first* frame with the stimulus. *reset* goes back to the frames found by the analysis. *baseline only* is for
@@ -53,6 +56,18 @@ The plot shows the average trace of all cells, with the baseline (blue), the res
   population is still changing at S or C are not smoothed at all, so that the steps do not blur the baseline, the
   peak or the rise time. **rise** is the fraction of the
   maximal response that defines the *Rise time (frames)*.
+
+## Excluded cells { #excluded-cells }
+
+Some cells are clearly wrong, but pass the gates: a cell that dies halfway, floats out of the image, or two cells
+found as one. Select them (in the image, the traces or the table) and click **Exclude** above the table of cells.
+They are then not valid, so never a hit, and they no longer count in the population values. **Include** puts
+selected cells back.
+
+*↻ Save to results* writes the excluded cells to `excluded_cells.tsv` in the folder of the image (with several
+[FLIM readouts](formats.md#flim-readouts), for all readouts of the image), and `cells.tsv` gets a column `excluded`.
+A re-apply of the image keeps them out. A new analysis of the image finds the cells again, with new numbers: the
+file is then moved aside with the other results of the earlier run.
 
 ## Quality gates
 

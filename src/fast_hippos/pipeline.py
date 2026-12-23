@@ -347,7 +347,7 @@ _QUIET = ("settings_used.json", "run.json", "run_log.txt")  # moved along, but n
 # what a run of one image writes directly in its folder (a "flat" run; other runs have these in a folder per image)
 _IMAGE_OUTPUTS = re.compile(r"(labels\.tif|intensity_projection\.tif|weighted_lifetime\.tif|"
                             r"kymograph(_smoothed|_additional|_sorted)?\.tif|traces\.npz|traces\.png|meta\.json|cells_base\.tsv|"
-                            r"cells\.tsv|events\.json|lifetime_traces\.tsv|additional_traces\.tsv|viewer\.npz|dashboard\.html)")
+                            r"cells\.tsv|events\.json|lifetime_traces\.tsv|additional_traces\.tsv|viewer\.npz|dashboard\.html|excluded_cells\.tsv)")
 _IMAGE_FOLDERS = ("frames", "tiles")
 SHARED_FILES = ("labels.tif", "intensity_projection.tif")  # of the image: also there when its readouts have their own folders
 READOUT_FILE = "readout.json"  # marks the folder of one of several FLIM readouts, inside the folder of their image
@@ -403,7 +403,8 @@ def _equal_layout(folder: Path, readouts: list[tuple[Path, dict]]) -> list[Path]
     target.mkdir()
     moved = []
     try:
-        for p in [p for p in folder.iterdir() if (p.is_file() and _IMAGE_OUTPUTS.fullmatch(p.name)) or (p.is_dir() and p.name in _IMAGE_FOLDERS)]:
+        for p in [p for p in folder.iterdir() if (p.is_file() and _IMAGE_OUTPUTS.fullmatch(p.name) and p.name != screening.EXCLUDED_FILE)
+                  or (p.is_dir() and p.name in _IMAGE_FOLDERS)]:  # (the excluded cells are of the image: they stay)
             shutil.move(str(p), str(target / p.name))
             moved.append(p)
         for name in SHARED_FILES:
@@ -1143,8 +1144,13 @@ def _calibration_gates(group: list[ImageResult], settings: Settings) -> None:
 def _validate(result: ImageResult, settings: Settings) -> None:
     """Which cells pass the quality gates of this result."""
     cells, window = result.cells, result.events.calibration_window
-    cells.insert(cells.columns.get_loc("response_rank"), "valid",
-                 screening.validity(cells, settings_of(result, settings).screening, window.stop > window.start))
+    excluded = screening.excluded_cells(result.image_dir, cells["cell"])
+    valid = screening.validity(cells, settings_of(result, settings).screening, window.stop > window.start) & ~excluded
+    cells.insert(cells.columns.get_loc("response_rank"), "valid", valid)
+    if excluded.any():  # (marked in the tables; without exclusions there is no such column)
+        cells.insert(cells.columns.get_loc("valid") + 1, "excluded", excluded.astype(int))
+        if result is result.group[0]:
+            log.info("%d cells excluded by hand (%s): not valid, so no hits", excluded.sum(), screening.EXCLUDED_FILE)
     if result.several:
         log.info("%s: %d of %d cells pass its quality gates", result.readout["name"], cells["valid"].sum(), len(cells))
 
@@ -1162,6 +1168,8 @@ def _find_hits(group: list[ImageResult], settings: Settings) -> None:
     rank = cells.pop("response_rank") if "response_rank" in cells else None
     if sc.enabled and sc.manual_hits:
         cells["hit"] = screening.manual_hits(Path(sc.manual_hits), first.image, cells["cell"])
+        if "excluded" in cells:
+            cells["hit"] &= cells["excluded"] == 0
     elif sc.enabled:
         cells = screening.find_hits(cells, sc, True, valid=cells["valid"])
     else:

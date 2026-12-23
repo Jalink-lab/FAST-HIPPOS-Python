@@ -149,7 +149,8 @@ async function applyTo(scope) {
   const all = n ? `all ${n} image${n === 1 ? "" : "s"}` : "all images";
   // an image analyzed in a folder of its own (the usual case since 0.1.0b2): Apply only redoes this image
   const alone = n === 1 && imgs[0] === IMAGE_NAME;
-  const nh = HIT.filter(Boolean).length, hitsLine = SCR.mode === "selection" ? `${nh} hits chosen by hand` : `${nh} hits from the criteria`;
+  const nh = HIT.filter(Boolean).length, hitsLine = (SCR.mode === "selection" ? `${nh} hits chosen by hand` : `${nh} hits from the criteria`)
+    + (SCR.excluded.size ? `; ${SCR.excluded.size} cells excluded` : "");
   const aloneNote = "Segmentation and traces are kept, so this takes seconds; this dashboard reloads when it is done. The other images of the "
     + "experiment do not change: the FAST-HIPPOS window takes these settings over for the images analyzed next (and for Re-apply all images).";
   let toml, manual = null;
@@ -187,7 +188,10 @@ async function applyTo(scope) {
   const msg = $("applymsg"), btns = [$("scrapply"), $("scrapplyimg")];
   btns.forEach(b => { b.disabled = true; }); msg.textContent = "starting…";
   let run;
-  try { run = (await guiApi("apply", { dashboard, toml, manual_tsv: manual, image: IMAGE_NAME, readout: SEVERAL ? D.name : null, timing: eventsTouched, scope })).run_id; }
+  // the excluded cells of this image (whatever the scope): written next to its results, or removed when none are left
+  const excluded = excludedKey() === EXCLUDED0 ? null : "cell\n" + [...SCR.excluded].sort((a, b) => a - b).map(i => C.cell[i]).join("\n") + "\n";
+  const excludedTsv = excluded === null ? null : SCR.excluded.size ? excluded : "";
+  try { run = (await guiApi("apply", { dashboard, toml, manual_tsv: manual, image: IMAGE_NAME, readout: SEVERAL ? D.name : null, timing: eventsTouched, scope, excluded_tsv: excludedTsv })).run_id; }
   catch (err) { msg.textContent = err.message; btns.forEach(b => { b.disabled = false; }); return; }
   const poll = async () => {
     let st; try { st = await guiApi("status", { since: 0 }); } catch { setTimeout(poll, 1500); return; }
