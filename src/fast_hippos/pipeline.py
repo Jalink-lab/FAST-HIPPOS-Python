@@ -698,12 +698,11 @@ def _setup_logging(path: Path) -> None:
 # ---------------------------------------------------------------- per image
 
 
-def process_image(
-    image: ImageData, index: int, settings: Settings, positions_all: np.ndarray | None = None, override: bool = True,
-    flat: bool = False,
-) -> list[ImageResult]:
-    """Analyze one image: its result, or one per FLIM readout (none without cells)."""
-    s_in, s_seg, s_disp = settings.input, settings.segmentation, settings.display
+def prepare_values(image: ImageData, settings: Settings) -> tuple[list[dict], list[tuple[np.ndarray, np.ndarray]]]:
+    """The first steps of the analysis of an image, before the cells are found: the last frame, the bidirectional and
+    drift corrections (image.data is changed), then the (intensity, lifetime or ratio) time-lapses of every FLIM
+    readout, or of the one modality. Also used to export these images afterwards (export.py)."""
+    s_in = settings.input
     if image.n_frames > 1 and (s_in.remove_last_frame or incomplete_last_frame(image.data)):
         if not s_in.remove_last_frame:
             log.info("The last frame is incomplete (the acquisition stopped while it was scanned): left out")
@@ -730,6 +729,16 @@ def process_image(
         values = [modalities.lif_fit(image.channel(r["photons"]), image.channel(r["weighted"])) for r in readouts]
     else:
         values = [modalities.compute(image, s_in, settings.fdflim)]
+    return readouts, values
+
+
+def process_image(
+    image: ImageData, index: int, settings: Settings, positions_all: np.ndarray | None = None, override: bool = True,
+    flat: bool = False,
+) -> list[ImageResult]:
+    """Analyze one image: its result, or one per FLIM readout (none without cells)."""
+    s_in, s_seg, s_disp = settings.input, settings.segmentation, settings.display
+    readouts, values = prepare_values(image, settings)
     n_frames, height, width = values[0][0].shape
     pixel_size = s_in.pixel_size or image.pixel_size
     if not pixel_size:

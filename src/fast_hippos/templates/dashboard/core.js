@@ -100,6 +100,7 @@ function selectMany(list, add) { if (!add) S.sel.clear(); list.forEach(i => S.se
 // the area that made the selection (image: image pixels; traces: time and value), drawn dashed while the selection is
 // still the one it made
 let SEL_AREA = null;
+let MOVIE = false;  // a movie is being made (movie.js): the image without outlines, hover, route or drawn area
 const selSig = () => `${S.sel.size}:${[...S.sel].slice(0, 8).join(",")}`;
 function setSelArea(where, pts) { SEL_AREA = { where, pts, sig: selSig() }; invalidate("viewerHov", "tracesHov"); }
 const selAreaNow = (where) => (SEL_AREA && SEL_AREA.where === where && SEL_AREA.sig === selSig() ? SEL_AREA.pts : null);

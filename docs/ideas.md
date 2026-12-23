@@ -22,6 +22,11 @@ From handwritten notes (Bram, a colleague, Sra) and the discussion of 2026-12-23
   selects traces (also partly inside); the drawn area stays dashed; Timing is its own panel; ▦ Grid (all plots, also
   the overviews); Exclude / Include cells (excluded_cells.tsv in the image folder, column `excluded`); a note when the
   window opens a dashboard of another version.
+- Step 7 done (export): an Export page in the window (Excel workbook of the ticked series: About, Series, Cells, Hits,
+  Traces per readout, Additional channel; lifetime time-lapse, intensity projection and kymographs as TIFF, recomputed
+  from the data where needed; `fast-hippos-cli export`); ⤓ on every plot of the dashboard and the overview (PNG at 2×
+  or SVG, the default on the Export page, Shift+click for the other); 🎞 movie of the image, the traces growing, or both
+  (MP4 via the browser's encoder, GIF, RGB TIFF stack).
 
 ## Done
 - FLIM channels are equal (folders, overview rows, screening in every dashboard) — 0.1.0b9.dev0.

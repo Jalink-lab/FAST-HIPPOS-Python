@@ -115,9 +115,9 @@ def _embed(template: str, data: dict) -> str:
 
 
 # page modules, in load order; screening.js is shared with the tests, templates/common by the dashboard and the Overview
-COMMON_JS = ["base.js", "dialog.js", "plot.js", "help.js"]
+COMMON_JS = ["base.js", "dialog.js", "plot.js", "figure.js", "help.js"]
 DASHBOARD_JS = ["core.js", "persist.js", "viewer.js", "traces.js", "kymo.js", "dist.js", "scatter.js", "cellcard.js",
-                "table.js", "screenui.js", "export.js", "main.js"]
+                "table.js", "screenui.js", "export.js", "movie.js", "main.js"]
 
 
 def _bundle(folder: str, css: list[str], js: list[str]) -> str:

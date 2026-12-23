@@ -209,6 +209,10 @@ image keeps them out (see [The output folder](output-folder.md)).
 
 ## Exports
 
+**⤓** in the title bar of a plot (the image, the traces, the kymograph, the distribution, the scatter plot, the timing)
+saves it as a figure, PNG or SVG; **🎞** in the title bar of the image saves the time-lapse as a movie: the image, the
+traces growing over time, or both side by side. See [Export → Figures and movies](export.md#figures-and-movies).
+
 | Button | Gives |
 |---|---|
 | *Rows → TSV* | the table as shown (a tab-separated text file; opens in Excel) |
@@ -216,6 +220,7 @@ image keeps them out (see [The output folder](output-folder.md)).
 | *Hits → .rgn*, *Hits → TSV* (Screening pane) | the current hits (disabled when screening is off) |
 | *Settings → TOML* (Screening pane) | the screening settings, as a settings file |
 | *Files ▾* (top bar) | the tables, `.rgn` files, plots and log that the run wrote for this image |
+| ⤓ on a plot, 🎞 on the image | a figure (PNG or SVG), a movie (MP4, GIF or TIFF stack) |
 
 ## The dashboard remembers
 

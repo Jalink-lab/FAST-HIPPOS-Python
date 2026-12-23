@@ -70,3 +70,5 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
   --img-4: #5c8a1f; --img-5: #9a5b3b; --img-6: #2393b5; --img-7: #6f7782; --warn: #b26a00; --bad: #c62828; } }
 :root[data-theme="light"] { --img-0: #2f6db5; --img-1: #1b8a74; --img-2: #c76a1c; --img-3: #7058c9;
   --img-4: #5c8a1f; --img-5: #9a5b3b; --img-6: #2393b5; --img-7: #6f7782; --warn: #b26a00; --bad: #c62828; }
+/* the ⤓ (figure) and 🎞 (movie) buttons in the title bars of the panels */
+button.figbtn { padding: 1px 7px; font-size: 13px; line-height: 1.3; }

@@ -851,6 +851,23 @@ def experiment_info(path: str, settings: dict | None = None, job: Job | None = N
             "saved": read_image_list(folder), "lock": lock_info(folder)}
 
 
+def export_files(experiment: str, series: list[str] | None, excel: bool, images: list[str], to: str | None) -> dict:
+    """The Export page: the Excel workbook and TIFF images of the chosen series. Allowed in a locked experiment (it
+    changes no results: the files go to a folder of their own)."""
+    from .export import EXPORT_FOLDER, export_images, export_workbook
+
+    folder = Path(experiment)
+    if not folder.is_dir():
+        raise ValueError(f"No experiment folder {folder}")
+    dest = Path(to) if to else folder / EXPORT_FOLDER
+    files = []
+    if excel:
+        files.append(export_workbook(folder, series, dest))
+    if images:
+        files += export_images(folder, series, images, dest)
+    return {"folder": str(dest), "files": [str(f.relative_to(dest)) if f.is_relative_to(dest) else str(f) for f in files]}
+
+
 def set_image_label(job: Job, experiment: str, name: str, label: str) -> None:
     """A new label for an analyzed image of the experiment: kept with its run and shown in the overview at once."""
     from .experiment import check_unlocked, run_folders, write_experiment_overview
@@ -1199,7 +1216,7 @@ def load_prefs() -> dict:
 
 def save_prefs(changes: dict) -> dict:
     """Store the known interface preferences: theme ("", "light", "dark"), folded sections (titles), recent experiments,
-    a window of its own (bool)."""
+    a window of its own (bool), the format of figures (png, svg) and movies (mp4, gif, tiff)."""
     ok = {}
     if changes.get("theme") in ("", "light", "dark"):
         ok["theme"] = changes["theme"]
@@ -1207,6 +1224,10 @@ def save_prefs(changes: dict) -> dict:
         ok["folded"] = [str(t)[:100] for t in changes["folded"] if isinstance(t, str)][:50]
     if isinstance(changes.get("window"), bool):  # a browser window of its own (else a tab), from the next start
         ok["window"] = changes["window"]
+    if changes.get("figure_format") in ("png", "svg"):  # the ⤓ buttons on the plots of dashboards and overviews
+        ok["figure_format"] = changes["figure_format"]
+    if changes.get("movie_format") in ("mp4", "gif", "tiff"):  # movies of a dashboard
+        ok["movie_format"] = changes["movie_format"]
     if isinstance(changes.get("recent_experiments"), list):
         ok["recent_experiments"] = [str(p)[:1000] for p in changes["recent_experiments"] if isinstance(p, str)][:12]
     prefs = load_prefs() | ok
@@ -1247,7 +1268,7 @@ def _key(path: str | Path) -> str:
 # Added to pages served by the GUI: reload when a run or re-apply of their output folder has finished (e.g. one
 # started from another dashboard or from the GUI), with a small banner while it runs.
 _WATCH = """<script>
-window.FH_GUI = { token: "__TOKEN__", output: "__OUTPUT__", run: __RUN__, version: "__VERSION__" };
+window.FH_GUI = { token: "__TOKEN__", output: "__OUTPUT__", run: __RUN__, version: "__VERSION__", prefs: __PREFS__ };
 (function () {
   // a page made by another version of FAST-HIPPOS (its code is in the page): say so, and how to update it
   addEventListener("DOMContentLoaded", () => {
@@ -1370,6 +1391,8 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
         "open": lambda q: (open_path(q["path"]), {"ok": True})[1],
         "quit": lambda q: (quit_server(), {"ok": True})[1],
         "prefs": lambda q: save_prefs(q),
+        # the Export page: files made on request, in <experiment>/export (or another folder)
+        "export": lambda q: export_files(q["experiment"], q.get("series"), bool(q.get("excel")), q.get("images") or [], q.get("to")),
         "alive": lambda q: {"ok": True},  # (every request counts: the page says it every minute)
         "program": lambda q: program_info(),
         "report": lambda q: {"text": report_text(q.get("settings"))},
@@ -1428,6 +1451,7 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
             if p.suffix.lower() == ".html":  # lets the dashboard talk to this server
                 root = _run_folder(p)
                 inject = (_WATCH.replace("__TOKEN__", token).replace("__RUN__", str(job.run_id)).replace("__VERSION__", __version__)
+                          .replace("__PREFS__", json.dumps({k: v for k, v in load_prefs().items() if k.endswith("_format")}))
                           .replace("__OUTPUT__", json.dumps(_key(root))[1:-1]))
                 body = body.decode("utf-8").replace("</head>", inject, 1).encode("utf-8")
                 ctype = "text/html; charset=utf-8"

@@ -37,7 +37,8 @@ route and a hit list `hits_1-1000.tsv`, … in visiting order.
 
 Since version 0.1.0b9 the images that FAST-HIPPOS does not need itself are no longer saved: the lifetime time-lapse
 (`weighted_lifetime.tif`), the projection in which the cells were found (`intensity_projection.tif`) and the
-kymographs as TIFFs. Results of earlier versions keep them.
+kymographs as TIFFs. Results of earlier versions keep them. They can be made when needed, with an Excel workbook of
+the cells, hits and traces: see [Export](export.md).
 
 Cells [excluded by hand](choosing-hits.md#excluded-cells) in the dashboard are listed in `excluded_cells.tsv` (one
 column, `cell`); `cells.tsv` then has a column `excluded` (1 for those cells), and they are not valid.

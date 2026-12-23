@@ -168,7 +168,18 @@ function initTimeWheel() {
     if (el) el.addEventListener("wheel", onWheel, { passive: false });
 }
 
+// ⤓ on the plots (figure.js): the plot as a figure, as it is shown now
+function initFigures() {
+  const head = (id) => $(id).closest("section").querySelector(".panel-h"), nm = (part) => `${D.name || "dashboard"} ${part}`;
+  figureButton(head("vwrap"), () => ({ root: $("vwrap"), dom: [$("vbar"), $("vbar2")], name: nm(`image t${S.frame}`) }), $("vfull"));
+  figureButton(head("trb"), () => ({ root: $("trb").parentElement, plot: TP, draw: [drawTraces, drawTracesSel], name: nm("traces") }), $("tfull"));
+  figureButton(head("kyb"), () => ({ root: $("kyb").parentElement, plot: KP, draw: [drawKymo], name: nm("kymograph") }));
+  figureButton(head("hib"), () => ({ root: $("hib").parentElement, plot: HP, draw: [drawHist], name: nm(`distribution t${S.frame}`) }));
+  figureButton(head("scb"), () => ({ root: $("scb").parentElement, plot: SP, draw: [drawScatter, drawScatterSel], name: nm("scatter") }));
+  figureButton(head("tl"), () => ({ root: $("tl"), plot: TLP, draw: [drawTimeline], name: nm("timing") }));
+}
 initControls(); initScreening(); initViewer(); initTraces(); initKymo(); initScatter(); initTable(); initExclude(); initTimeWheel();
+initFigures(); initMovie();
 recompute(); routeFromRun(); restoreSession(); drawColorbar(); updateChips();
 restoreCarried();  // (arrived from the other readout of the image: its frame, zoom and selection)
 new ResizeObserver(() => invalidate("traces", "tracesSel", "tracesHov", "kymo", "kymoOvl", "hist", "scatter", "scatterSel", "scatterHov", "cell", "timeline")).observe(document.querySelector("main"));

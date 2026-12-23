@@ -145,7 +145,13 @@ pre.log .w { color: var(--warn); } pre.log .e { color: var(--err); }
 .views button.v.on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
 .views select { width: 240px; padding: 4px 6px; }
 .views button.back { padding: 2px 9px; font-size: 15px; line-height: 1.2; }
-#viewPages { display: none; } body.pages #viewPages { display: block; } body.pages main, body.prefs main { display: none; }
+#viewPages { display: none; } body.pages #viewPages { display: block; } body.pages main, body.prefs main, body.export main { display: none; }
+#exportPage { display: none; max-width: 940px; margin: 0 auto; padding: 0 16px 24px; } body.export #exportPage { display: block; }
+#exportPage .pbody { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; } #exportPage .pbody p { margin: 0; }
+#exportPage .row { flex-wrap: wrap; } #exSeries { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+#exSeries label, #exportPage .what label { display: flex; gap: 6px; align-items: baseline; } #exTo { overflow-wrap: anywhere; }
+#exportPage .what { display: flex; flex-direction: column; gap: 4px; } #exportPage .what .muted { font-size: 12px; }
+#exResult ul { margin: 4px 0 0 18px; padding: 0; font-size: 12.5px; }
 #prefsPage { display: none; max-width: 940px; margin: 0 auto; padding: 0 16px 24px; } body.prefs #prefsPage { display: block; }
 #prefsPage .pbody { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; } #prefsPage .pbody p { margin: 0; }
 #prefsPage .row { flex-wrap: wrap; } #about { font-size: 12px; } #about code { font-size: 11.5px; overflow-wrap: anywhere; }
@@ -164,7 +170,7 @@ body.pages header { margin-bottom: 0; }
   background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 #expBar .chip.locked { background: #fdf1d8; border-color: #e6c77a; color: #6b4e00; font-weight: 600; }
 #expBar b { font-size: 13.5px; } #expBar select { flex: 0 1 460px; min-width: 180px; font-weight: 600; } #expBar .sp { flex: 1; }
-body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: none; }
+body.pages #expBar, body.prefs #expBar, body.export #expBar, body:not(.pages) #selImage { display: none; }
 /* the images of the experiment: one table */
 .itable { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; overflow-x: auto; }
 .irow { display: grid; grid-template-columns: 18px minmax(170px, 1.4fr) minmax(120px, 1fr) 132px 58px 58px 24px; gap: 6px; align-items: center; min-width: 640px; padding: 3px 5px; border-radius: 6px; border: 1px solid transparent; }
@@ -221,6 +227,7 @@ body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: no
     <button class="v" data-view="overview" title="The overview of the experiment: all analyzed series compared">Experiment overview</button>
     <button class="v" data-view="image" title="The dashboard of the current series: cells, traces, kymograph and the screening">Dashboard</button>
     <select id="selImage" title="Go to the dashboard of another analyzed series of the experiment"></select>
+    <button class="v" data-view="export" title="Save the results in other forms: an Excel workbook, TIFF images, figures and movies">Export</button>
     <button class="v" data-view="prefs" title="Settings of this computer: Cellpose, the window, updates, a problem report">Preferences</button>
   </nav>
   <span class="sp"></span>
@@ -288,6 +295,29 @@ body.pages #expBar, body.prefs #expBar, body:not(.pages) #selImage { display: no
     <p class="muted">Something does not work? Save a report and send it to whoever helps you, or attach it to an issue on GitHub. Read it first: it holds no image or folder names, but the end of the experiment's log can.</p>
     <div class="row"><button class="small" id="repSave">Save report…</button><button class="small" id="repCopy">Copy</button>
       <button class="small" id="repIssue" title="Open a new issue on GitHub (needs an account); attach the saved report to it">Report on GitHub</button></div></div></div>
+</div>
+<div id="exportPage">
+  <div class="card" style="--h:150"><h2 data-help="guide/export#files-of-the-experiment">Files of the experiment</h2><div class="pbody">
+    <p id="exExp"></p>
+    <div class="row"><b>Series</b><button class="small" id="exAll">all</button><button class="small" id="exNone">none</button></div>
+    <div id="exSeries"></div>
+    <b>What</b>
+    <div class="what">
+      <label><input type="checkbox" id="exExcel" checked><span>Excel workbook <span class="muted">— the series table, the cells, the hits and the traces of every readout, one sheet each (one file for the series together)</span></span></label>
+      <label><input type="checkbox" id="exLife"><span>Lifetime time-lapse <span class="muted">— TIFF, per readout (the ratio for ratio imaging); computed again from the data, which takes a while</span></span></label>
+      <label><input type="checkbox" id="exProj"><span>Intensity projection <span class="muted">— TIFF, the sum over the frames in which the cells were found, per readout</span></span></label>
+      <label><input type="checkbox" id="exKymo"><span>Kymographs <span class="muted">— TIFF: the value of every cell (a column) in every frame (a row), per readout</span></span></label>
+    </div>
+    <div class="row"><b>Folder</b> <code id="exTo"></code><button class="small" id="exToBtn" title="Save the files in another folder">Change…</button><button class="small" id="exToDef" title="Back to the folder export inside the experiment folder">Default</button></div>
+    <div class="row"><button class="primary" id="exGo" title="Make the files (an existing file of the same name is replaced)">Export</button><button id="exShow" title="Show the folder in the file explorer">Show folder</button><span class="muted" id="exState"></span></div>
+    <div id="exResult"></div></div></div>
+  <div class="card" style="--h:262"><h2 data-help="guide/export#figures-and-movies">Figures and movies</h2><div class="pbody">
+    <p>These are made in the dashboards and the experiment overview, from what they show: <b>⤓</b> on a plot saves it as a figure; <b>🎞</b> on the image of a dashboard saves the time-lapse as a movie (the image, the traces growing over time, or both side by side).</p>
+    <div class="row"><b>Figures as</b><label><input type="radio" name="exFig" value="png"> PNG</label><label><input type="radio" name="exFig" value="svg"> SVG</label>
+      <span class="muted">PNG: a picture at twice the resolution of the screen. SVG: lines and text stay sharp at any size, to edit in Illustrator or Inkscape (images in it stay pictures). Shift+click on ⤓ gives the other one.</span></div>
+    <div class="row"><b>Movies as</b><label><input type="radio" name="exMovie" value="mp4"> MP4</label><label><input type="radio" name="exMovie" value="gif"> GIF</label><label><input type="radio" name="exMovie" value="tiff"> TIFF stack</label>
+      <span class="muted">MP4: small, plays in PowerPoint and any video player (needs Edge or Chrome). GIF: plays in any browser. TIFF: every frame exactly, for Fiji.</span></div>
+  </div></div>
 </div>
 <div id="viewPages"><iframe id="fr-overview" title="Overview of the experiment"></iframe></div>
 <footer id="statusbar"><span id="sbState">Ready</span><div id="sbProg"><div id="sbBar"></div></div>
@@ -757,6 +787,7 @@ function render() {
   renderChecks();
   renderResults();
   renderPrefs();
+  if (VIEW.cur === "export") renderExport();
 }
 
 // ---------------------------------------------------------------- Preferences: settings of this computer, not of an analysis
@@ -788,6 +819,50 @@ $("repCopy").onclick = async () => {
 $("repIssue").onclick = () => {
   const body = "What did you do, what did you expect, and what happened?\n\n\n(Please attach the problem report: Preferences, Save report…)";
   window.open("https://github.com/Jalink-lab/FAST-HIPPOS-Python/issues/new?body=" + encodeURIComponent(body), "_blank", "noopener");
+};
+
+// ---------------------------------------------------------------- Export: files made on request (export.py), and the formats of
+// the figures and movies that the dashboards and overviews make (kept in the preferences, given to those pages)
+const EXPORT = { to: null, off: new Set(), forExp: null };
+function renderExport() {
+  const exp = S.input.experiment || "", lk = locked(), samples = analyzed();
+  if (EXPORT.forExp !== exp) { EXPORT.forExp = exp; EXPORT.to = null; EXPORT.off = new Set(); $("exResult").innerHTML = ""; $("exState").textContent = ""; }
+  $("exExp").innerHTML = exp ? `Experiment folder: <b>${esc(baseName(exp))}</b>${lk ? ` <span class="muted">(locked: exporting is allowed)</span>` : ""}` : "Open an experiment first (Analysis page).";
+  $("exSeries").innerHTML = samples.length ? samples.map(s => `<label><input type="checkbox" data-s="${esc(s.name)}"${EXPORT.off.has(s.name) ? "" : " checked"}>${esc(s.name)}${s.label ? ` <span class="muted">(${esc(s.label)})</span>` : ""}</label>`).join("")
+    : `<span class="muted">${exp ? "No analyzed series in this experiment yet." : ""}</span>`;
+  $("exTo").textContent = EXPORT.to || (exp ? joinP(exp, "export") : "–");
+  $("exToDef").disabled = !EXPORT.to;
+  const n = samples.filter(s => !EXPORT.off.has(s.name)).length, what = ["exExcel", "exLife", "exProj", "exKymo"].some(id => $(id).checked);
+  $("exGo").disabled = !exp || !n || !what || EXPORT.busy;
+  $("exGo").textContent = n ? `Export (${plural(n, "series")})` : "Export";
+  const prefs = (() => { try { return JSON.parse($("fh-prefs").textContent); } catch { return {}; } })();
+  const fig = EXPORT.fig || prefs.figure_format || "png", mov = EXPORT.movie || prefs.movie_format || "mp4";
+  document.querySelectorAll('input[name="exFig"]').forEach(r => { r.checked = r.value === fig; });
+  document.querySelectorAll('input[name="exMovie"]').forEach(r => { r.checked = r.value === mov; });
+}
+$("exSeries").addEventListener("change", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; b.checked ? EXPORT.off.delete(b.dataset.s) : EXPORT.off.add(b.dataset.s); renderExport(); });
+$("exAll").onclick = () => { EXPORT.off.clear(); renderExport(); };
+$("exNone").onclick = () => { EXPORT.off = new Set(analyzed().map(s => s.name)); renderExport(); };
+["exExcel", "exLife", "exProj", "exKymo"].forEach(id => $(id).addEventListener("change", renderExport));
+$("exToBtn").onclick = async () => { const r = (await api("browse", { kind: "folder", title: "Folder for the exported files", initial: EXPORT.to || S.input.experiment || "" })).result; if (r) { EXPORT.to = r; renderExport(); } };
+$("exToDef").onclick = () => { EXPORT.to = null; renderExport(); };
+$("exShow").onclick = () => api("open", { path: EXPORT.to || joinP(S.input.experiment, "export") }).catch(e => toast(e.message, 5000));
+document.querySelectorAll('input[name="exFig"], input[name="exMovie"]').forEach(r => r.addEventListener("change", async () => {
+  const change = r.name === "exFig" ? { figure_format: r.value } : { movie_format: r.value };
+  if (r.name === "exFig") EXPORT.fig = r.value; else EXPORT.movie = r.value;
+  try { const p = await api("prefs", change); $("fh-prefs").textContent = JSON.stringify(p); toast("Kept: the dashboards and overviews opened from now on use it"); } catch (e) { toast(e.message, 5000); }
+}));
+$("exGo").onclick = async () => {
+  const series = analyzed().map(s => s.name).filter(n => !EXPORT.off.has(n));
+  const images = [["exLife", "lifetime"], ["exProj", "projection"], ["exKymo", "kymographs"]].filter(([id]) => $(id).checked).map(([, v]) => v);
+  EXPORT.busy = true; renderExport(); $("exResult").innerHTML = "";
+  $("exState").textContent = images.some(i => i !== "kymographs") ? "exporting… (the time-lapses are read again from the data)" : "exporting…";
+  try {
+    const r = await api("export", { experiment: S.input.experiment, series, excel: $("exExcel").checked, images, to: EXPORT.to });
+    $("exState").textContent = `Done: ${plural(r.files.length, "file")} in ${r.folder}`;
+    $("exResult").innerHTML = `<ul>${r.files.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  } catch (e) { $("exState").textContent = ""; $("exResult").innerHTML = `<div class="warnline">${esc(e.message)}</div>`; }
+  EXPORT.busy = false; renderExport();
 };
 
 // ---------------------------------------------------------------- earlier results in the output folder
@@ -1201,7 +1276,7 @@ const normP = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
 const joinP = (a, b) => { const sp = String(a).includes("\\") ? "\\" : "/"; return String(a).replace(/[\\/]+$/, "") + sp + b; };
 const baseName = (p) => normP(p).split("/").pop();
 const pageURL = (path) => "/files/" + normP(path).split("/").map(encodeURIComponent).join("/");
-const VIEWS = ["overview", "image", "prefs"];
+const VIEWS = ["overview", "image", "export", "prefs"];
 // IMGS: the images of the experiment (kept in its folder, experiment.IMAGES_FILE): {file, series, series_name, name, label,
 // use}. Without `use` an image is ticked unless it has results. Analyzed images that are not in IMGS (an experiment of an
 // earlier version) get a row too, from their run.
@@ -1607,7 +1682,7 @@ function renderNav() {
   const html = opts.join(""); if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
   sel.value = opts.some(op => op.includes(`value="${esc(value)}"`)) ? value : "";
   if (VIEW.want && t[VIEW.want.view]) { const w = VIEW.want; VIEW.want = null; show(w.view, w); }
-  else if (!["setup", "prefs"].includes(VIEW.cur) && !t[VIEW.cur] && o !== null && x !== null) show("setup");
+  else if (!["setup", "prefs", "export"].includes(VIEW.cur) && !t[VIEW.cur] && o !== null && x !== null) show("setup");
 }
 // the dashboards of the last images viewed stay open (switching back is instant); the overview has a frame of its own
 const POOL = 2;
@@ -1635,13 +1710,15 @@ function pauseFrame(fr) {  // a dashboard that is hidden stops playing
 }
 function show(view, opts = {}) {
   if (view === "image" && opts.image) VIEW.image = opts.image;
-  const plain = view === "setup" || view === "prefs", target = plain ? null : viewTargets()[view];
+  const plain = view === "setup" || view === "prefs" || view === "export", target = plain ? null : viewTargets()[view];
   if (!plain && !target) return;
   VIEW.cur = view;
   document.querySelectorAll("#views [data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   document.body.classList.toggle("pages", !plain);
   document.body.classList.toggle("prefs", view === "prefs");
+  document.body.classList.toggle("export", view === "export");
   if (view === "prefs") { loadProgram(); renderPrefs(); scrollTo(0, 0); }
+  if (view === "export") { renderExport(); scrollTo(0, 0); }
   document.documentElement.style.setProperty("--hdr", document.querySelector("header").offsetHeight + "px");
   const page = target ? pageURL(target) : null, fr = page ? frameFor(view, page) : null;
   for (const f of allFrames()) if (f !== fr && f.classList.contains("on")) { f.classList.remove("on"); pauseFrame(f); }
@@ -1655,7 +1732,7 @@ function show(view, opts = {}) {
   }
   $("popOut").hidden = plain;
   const cur = inExperiment(S.input.output) ? baseName(S.input.output) : "";
-  document.title = view === "setup" ? "FAST-HIPPOS" : view === "prefs" ? "Preferences · FAST-HIPPOS" : `${view === "image" ? cur : baseName(S.input.experiment)} · FAST-HIPPOS`;
+  document.title = view === "setup" ? "FAST-HIPPOS" : view === "prefs" ? "Preferences · FAST-HIPPOS" : view === "export" ? "Export · FAST-HIPPOS" : `${view === "image" ? cur : baseName(S.input.experiment)} · FAST-HIPPOS`;
   const hash = "#" + view + (view === "image" ? "/" + encodeURIComponent(cur) + "/" + encodeURIComponent(VIEW.image) : "");
   const st = history.state || {}, same = st.view === view && (view !== "image" || (st.image === VIEW.image && st.sample === cur));
   if (!opts.fromHistory && !same && location.hash !== hash) history.pushState({ view, image: VIEW.image, sample: cur, n: ((history.state && history.state.n) || 0) + 1 }, "", hash);
@@ -1743,10 +1820,10 @@ function frameHelp() {
   try { const w = shownFrame().contentWindow; w.FH_HELP.open(w.document.body.dataset.helpHome); return true; } catch { return false; }
 }
 document.addEventListener("click", (e) => {
-  if (!["setup", "prefs"].includes(VIEW.cur) && e.target.closest && e.target.closest("#helpBtn") && frameHelp()) { e.preventDefault(); e.stopPropagation(); }
+  if (!["setup", "prefs", "export"].includes(VIEW.cur) && e.target.closest && e.target.closest("#helpBtn") && frameHelp()) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 addEventListener("keydown", (e) => {
-  if (!["setup", "prefs"].includes(VIEW.cur) && (e.key === "F1" || (e.key === "?" && !e.target.closest("input, select, textarea"))) && frameHelp()) {
+  if (!["setup", "prefs", "export"].includes(VIEW.cur) && (e.key === "F1" || (e.key === "?" && !e.target.closest("input, select, textarea"))) && frameHelp()) {
     e.preventDefault(); e.stopImmediatePropagation();
   }
 }, true);
@@ -1901,7 +1978,7 @@ addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?token=" + enco
   if (S.input.experiment) await openExperiment(String(S.input.experiment), { startup: true });
   const h = location.hash.slice(1).split("/").map(decodeURIComponent);  // the view in the address (#overview, #image/<name>/<folder>)
   history.replaceState({ view: "setup", n: 0 }, "", location.pathname); backState();
-  if (h[0] === "prefs") show("prefs");
+  if (h[0] === "prefs" || h[0] === "export") show(h[0]);
   else if (VIEWS.includes(h[0])) { if (h[0] === "image" && h[1] && S.input.experiment) await chooseImage(h[1]); VIEW.want = { view: h[0], image: h[2] || "" }; }
   const st = await api("status"); JOB = { n: 0, state: st.state, run_id: st.run_id };
   poll();

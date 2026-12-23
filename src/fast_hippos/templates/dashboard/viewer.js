@@ -365,14 +365,16 @@ function fillsChanged() {
 }
 
 // generic renderer (used for the main view and for the cell card crop)
+// returns whether the image is complete (every tile of this frame loaded): a movie waits for that
 function renderImage(ctx, cw, ch, vw, then, which = showsWhich()) {
   const vf = vfIndex(S.frame), L = chooseLevel(vw.s);
   const drawOverview = () => {
     ctx.imageSmoothingEnabled = vw.s * F0 < 1;
     const ov = tileImage({ L: null }, vf, then, which);
     if (ov) ctx.drawImage(ov, vw.tx, vw.ty, VW * F0 * vw.s, VH * F0 * vw.s);
+    return !!ov;
   };
-  if (L === OVERVIEW) { drawOverview(); return; }
+  if (L === OVERVIEW) return drawOverview();
   // the tiles of this frame; the overview underneath only where a tile is missing (it costs as much as several tiles)
   const tiles = tilesInView(L, cw, ch, vw).map(t => [t, tileImage(t, vf, then, which)]);
   if (tiles.some(([, c]) => !c)) drawOverview();
@@ -382,6 +384,7 @@ function renderImage(ctx, cw, ch, vw, then, which = showsWhich()) {
     if (c) lastComp.set(pos, c); else c = lastComp.get(pos);  // previous frame while loading
     if (c) ctx.drawImage(c, vw.tx + t.x * t.f * vw.s, vw.ty + t.y * t.f * vw.s, c.width * t.f * vw.s, c.height * t.f * vw.s);
   }
+  return tiles.every(([, c]) => c);
 }
 function renderOutlines(ctx, cw, ch, vw, make = outlineImage) {
   const L = chooseLevel(vw.s); ctx.imageSmoothingEnabled = false;
@@ -448,22 +451,22 @@ function drawViewerSel() {
   const [x, w, h] = canvasSize(vsel);
   for (const pn of panes(w)) inPane(x, pn, h, () => {
     if (fillOn()) renderOutlines(x, pn.w, h, view, fillImage);
-    if (S.showOutl) renderOutlines(x, pn.w, h, view);
+    if (S.showOutl && !MOVIE) renderOutlines(x, pn.w, h, view);  // (a movie: the image without the outlines)
   });
 }
 let mouseImg = null;  // the image point under the mouse (side by side: a pointer at the same point in the other half)
 function drawViewerHov() {
   const [x, w, h] = canvasSize(vhov), ps = panes(w);
   ps.forEach((pn, k) => inPane(x, pn, h, () => {
-    if (S.hover >= 0) { x.fillStyle = css("--hover"); for (const [px, py, sz] of cellBoundary(S.hover, pn.w, h, view)) x.fillRect(px, py, Math.max(1, sz), Math.max(1, sz)); }
-    if (S.showRoute && SCR.route) drawRoute(x);
-    const area = selAreaNow("image"); if (area) strokeArea(x, area.map(([ix, iy]) => [view.tx + ix * view.s, view.ty + iy * view.s]));
+    if (S.hover >= 0 && !MOVIE) { x.fillStyle = css("--hover"); for (const [px, py, sz] of cellBoundary(S.hover, pn.w, h, view)) x.fillRect(px, py, Math.max(1, sz), Math.max(1, sz)); }
+    if (S.showRoute && SCR.route && !MOVIE) drawRoute(x);
+    const area = !MOVIE && selAreaNow("image"); if (area) strokeArea(x, area.map(([ix, iy]) => [view.tx + ix * view.s, view.ty + iy * view.s]));
     if (k === 0 && D.pixel_size) drawScaleBar(x, pn.w, h);  // always
     if (k === 0) drawLocator(x, pn.w, h);
     if (k === ps.length - 1) drawTimeNote(x, pn.w, h);
     if (ps.length > 1) {
       if (S.fillMetric) drawPaneName(x, pn, k);  // (else the colour bars name the channels)
-      if (mouseImg && mouseImg.pane !== k) drawPointer(x, view.tx + mouseImg.x * view.s, view.ty + mouseImg.y * view.s);
+      if (mouseImg && mouseImg.pane !== k && !MOVIE) drawPointer(x, view.tx + mouseImg.x * view.s, view.ty + mouseImg.y * view.s);
     }
   }));
   if (ps.length > 1) { x.fillStyle = "rgba(255,255,255,.6)"; x.fillRect(Math.round(w / 2) - 0.5, 0, 1, h); }

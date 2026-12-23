@@ -46,6 +46,13 @@ function save() {
 addEventListener("pagehide", save); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
 
 gridButton($("gridBtn"), () => invalidate(...ALL()));
+// ⤓ on the plots (figure.js)
+{
+  const head = (id) => $(id).closest("section").querySelector(".panel-h"), nm = (part) => `${D.title || document.title} ${part}`;
+  figureButton(head("rfig"), () => ({ root: $("rfig"), plot: RP, draw: [drawResp], dom: [$("legend")], name: nm("response over time") }));
+  figureButton(head("mstack"), () => ({ root: $("mstack"), plot: MP, draw: [drawMetric], name: nm("cells") }));
+  figureButton(head("maps"), () => ({ root: $("maps"), dom: [$("maps")], name: nm("hit positions") }));
+}
 $("theme").onclick = () => {
   const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
   document.documentElement.dataset.theme = cur === "light" ? "dark" : "light"; save(); invalidate(...ALL());

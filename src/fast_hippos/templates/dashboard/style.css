@@ -149,3 +149,5 @@ details.menu.keys > div { min-width: 330px; }
 .krow .kk { white-space: nowrap; color: var(--muted); }
 /* the image controls: what is shown in one row, how it looks in the next */
 .panel-f.vctl.second { border-top: none; padding-top: 0; }
+.movie-dlg .mrow { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.movie-dlg .mrow label { display: inline-flex; gap: 5px; align-items: center; } .movie-dlg input.w5 { width: 5em; }

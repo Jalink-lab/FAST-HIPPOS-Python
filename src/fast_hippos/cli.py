@@ -40,6 +40,15 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("folder", type=Path, help="the experiment folder")
     e.add_argument("--reapply", type=Path, metavar="CONFIG", help="first re-apply the [events], [screening] and [display] "
                    "settings of this config to every sample (each keeps the own settings of its single images)")
+    x = sub.add_parser("export", help="export the results of an experiment: an Excel workbook (cells, hits, traces) and "
+                       "TIFF images (lifetime time-lapse, intensity projection, kymographs)")
+    x.add_argument("folder", type=Path, help="the experiment folder")
+    x.add_argument("--series", action="append", metavar="NAME", help="only this series (a folder in the experiment); "
+                   "can be given more than once (default: all)")
+    x.add_argument("--excel", action="store_true", help="the Excel workbook")
+    x.add_argument("--images", nargs="*", choices=["lifetime", "projection", "kymographs"], metavar="IMAGE",
+                   help="TIFF images: lifetime, projection and/or kymographs (none named: all three)")
+    x.add_argument("--to", type=Path, help="folder for the files (default: <experiment>/export)")
     i = sub.add_parser("init-config", help="write an annotated example config")
     i.add_argument("path", type=Path, nargs="?", default=Path("fast_hippos.toml"))
     t = sub.add_parser("train-classifier", help="train the nuclei pixel classifier from scribbles")
@@ -117,6 +126,25 @@ def main(argv: list[str] | None = None) -> int:
                                                        "in %s; move them back to use them again.", previous)
             raise
         return 0 if results else 1
+    if args.command == "export":
+        import logging
+
+        from .export import IMAGES, export_images, export_workbook
+
+        if not args.folder.is_dir():
+            p.error(f"no experiment folder {args.folder}")
+        if not args.excel and args.images is None:
+            p.error("say what to export: --excel and/or --images")
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S")
+        try:
+            if args.excel:
+                export_workbook(args.folder, args.series, args.to)
+            if args.images is not None:
+                export_images(args.folder, args.series, args.images or list(IMAGES), args.to)
+        except (ValueError, OSError) as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 2
+        return 0
     if args.command == "experiment":
         import logging
 

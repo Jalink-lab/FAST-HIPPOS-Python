@@ -24,6 +24,8 @@ settings, starts the analysis, shows its progress and opens the results.
 - **Dashboard**: the [dashboard](dashboard.md) of the **current series**, the one marked in the Series table. The menu
   next to it switches to another analyzed series. The dashboards of the last two series stay open, so that you can
   switch back at once;
+- **Export**: an Excel workbook and TIFF images of the analyzed series, and the format of figures and movies (see
+  [Export](export.md));
 - **Preferences**: the settings of this computer rather than of an analysis: which Cellpose is used and the graphics
   card, the window, updates, and a problem report (see [Preferences](preferences.md)).
 

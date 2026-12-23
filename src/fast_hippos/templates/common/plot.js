@@ -15,8 +15,9 @@ class Plot {
     for (const c of this.cs) { const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr)); if (c.width !== W) c.width = W; if (c.height !== H) c.height = H; }
     this.pw = Math.max(1, this.w - this.m.l - this.m.r); this.ph = Math.max(1, this.h - this.m.t - this.m.b);
   }
-  ctx(i = 0) { const x = this.cs[i].getContext("2d"); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); return x; }
-  clear(i) { const x = this.ctx(i); x.clearRect(0, 0, this.w, this.h); return x; }
+  // rec: while a figure is made (figure.js), every layer draws into that context instead, on top of each other
+  ctx(i = 0) { if (this.rec) { this.rec.setTransform(...this.recBase); return this.rec; } const x = this.cs[i].getContext("2d"); x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); return x; }
+  clear(i) { const x = this.ctx(i); if (!this.rec) x.clearRect(0, 0, this.w, this.h); return x; }
   range(x0, x1, y0, y1) { this.x0 = x0; this.x1 = x1; this.y0 = y0; this.y1 = y1; }
   tx(v) { return this.logx ? Math.log10(Math.max(v, 1e-12)) : v; }
   ty(v) { return this.logy ? Math.log10(Math.max(v, 1e-12)) : v; }

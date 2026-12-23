@@ -98,6 +98,7 @@ function drawTraces() {
   ctx.save(); TP.clip(ctx);
   const ev = EV, xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
   shadeWindows(ctx, TP);
+  ctx.save(); growClip(ctx);
   const k = K(); let nvis = 0; for (let i = 0; i < N; i++) if (traceShown(i)) nvis++;
   // with two or more cells selected, everything else is dim grey, so that the selected traces (layer tracesSel) stand
   // out; one selected cell (e.g. a click) keeps the others as they are
@@ -122,7 +123,7 @@ function drawTraces() {
     if (tcolNow() !== "cell") drawHitsOverDensity(ctx, xs, k);
     for (const g of groups) { const st = bandStats(g.ids, k); drawBand(ctx, xs, st, css("--bg"), 0, 0, 3.6); drawBand(ctx, xs, st, g.median, 0, 0, 1.6); }
   }
-  ctx.globalAlpha = 1;
+  ctx.restore(); ctx.globalAlpha = 1;
   ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.font = "11px system-ui"; ctx.fillStyle = css("--muted");
   for (const [f, name] of [[ev.stimulation, "stim"], [ev.calibration, "cal"]]) if (f !== null && f !== undefined && !ev.baseline_only) { const x = TP.X(eventX(f)); ctx.beginPath(); ctx.moveTo(x, TP.m.t); ctx.lineTo(x, TP.m.t + TP.ph); ctx.stroke(); ctx.fillText(name, x + 3, TP.m.t + 10); }
   ctx.restore();
@@ -137,8 +138,11 @@ function traceLine(ctx, i, col, w) {
   for (let t = 0; t < T; t++) { const v = k[t * N + i]; if (Number.isNaN(v)) { pen = false; continue; } const x = TP.X(t * FI), y = TP.Y(v); pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; }
   ctx.stroke();
 }
+// a movie of the traces (movie.js): they grow over time, up to frame GROW (null: all frames)
+let GROW = null;
+function growClip(ctx) { if (GROW === null) return; ctx.beginPath(); ctx.rect(TP.m.l, TP.m.t - 2, TP.X(GROW * FI) - TP.m.l + 1, TP.ph + 4); ctx.clip(); }
 function drawTracesSel() {
-  const ctx = TP.clear(1); ctx.save(); TP.clip(ctx); const n = S.sel.size;
+  const ctx = TP.clear(1); ctx.save(); TP.clip(ctx); growClip(ctx); const n = S.sel.size;
   if (S.tmode === "bands" && n > 1) {  // the selection as the view shows the cells: lines, or (bands view) a band
     const xs = new Float32Array(T); for (let t = 0; t < T; t++) xs[t] = TP.X(t * FI);
     drawBand(ctx, xs, bandStats([...S.sel], K()), css("--sel"), 0.12, 0.25, 2);
