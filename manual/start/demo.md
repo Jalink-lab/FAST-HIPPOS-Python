@@ -2,7 +2,7 @@
 hide: [navigation, toc]
 ---
 
-# Try it in your browser
+# See an example
 
 These are the real results of the [example analysis](first-analysis.md): the overview of the experiment (three
 images) and the dashboards of its three images, exactly as FAST-HIPPOS writes them. They run completely in your browser; nothing is installed or

@@ -44,8 +44,8 @@ an experiment (every image is analyzed in a run of its own, in a folder of its o
 - [Installation](https://jalink-lab.github.io/FAST-HIPPOS-Python/start/install/)
 - [Your first analysis](https://jalink-lab.github.io/FAST-HIPPOS-Python/start/first-analysis/), with
   [example data](https://github.com/Jalink-lab/FAST-HIPPOS-Python/releases/tag/example-data)
-- [Try the dashboard and the overview in your browser](https://jalink-lab.github.io/FAST-HIPPOS-Python/start/demo/),
-  without installing anything
+- [See an example](https://jalink-lab.github.io/FAST-HIPPOS-Python/start/demo/): the dashboards and the overview of
+  the example data in your browser, without installing anything
 - [User guide](https://jalink-lab.github.io/FAST-HIPPOS-Python/guide/window/), [all settings](https://jalink-lab.github.io/FAST-HIPPOS-Python/reference/settings/),
   [command line](https://jalink-lab.github.io/FAST-HIPPOS-Python/reference/command-line/), and
   [how the analysis works](https://jalink-lab.github.io/FAST-HIPPOS-Python/reference/analysis/) (including the

@@ -16,7 +16,7 @@ hide: [navigation, toc]
 ones whose response stands out, and turns them into stage positions for the microscope: to photoactivate them,
 image them at high resolution, or anything else.</p>
 <p><a class="md-button md-button--primary" href="start/install/">Get started</a>
-<a class="md-button" href="start/demo/">Try it in your browser</a></p>
+<a class="md-button" href="start/demo/">See an example</a></p>
 </div>
 <figure class="fh-hero-movie">
 <div class="fh-movie" data-movie="images/landing/">
@@ -191,11 +191,11 @@ respond (orange); the few that don't are the hits (pink).</figcaption>
 
 <div class="grid cards" markdown>
 
--   :material-download:{ .lg } **[Install it](start/install.md)** and follow
-    [your first analysis](start/first-analysis.md), with example data.
+-   :material-download:{ .lg } **[Get started](start/install.md#get-started)**: install it, set up Cellpose, and
+    follow [your first analysis](start/first-analysis.md), with example data.
 
--   :material-web:{ .lg } **[Try it in your browser](start/demo.md)**: the dashboard and the experiment overview of the
-    example, without installing anything.
+-   :material-web:{ .lg } **[See an example](start/demo.md)**: the results of that analysis (the dashboards and the
+    experiment overview) in your browser, without installing anything.
 
 -   :material-tune:{ .lg } **[Look up a setting](reference/settings.md)**: all settings, with a filter.
 

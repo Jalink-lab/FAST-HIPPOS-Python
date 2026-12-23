@@ -80,7 +80,8 @@ open, the window proposes a folder *FAST-HIPPOS* next to the images. Press *Use 
 off by default. With a single image, its dashboard opens when the analysis is done.
 
 An experiment remembers its images, also those not analyzed yet, so the Series table is complete when you open it
-again. Experiments made with an earlier version open as they are.
+again. Experiments made with an earlier version open as they are. What to put in one experiment, and how to add
+older results: see [Organising experiments](experiments.md).
 
 ### Locking a finished experiment { #locking }
 

@@ -2,7 +2,20 @@
 
 FAST-HIPPOS installs into one folder of its own, with its own Python. It needs no administrator rights and does not
 touch other Python installations. You need about 1 GB of disk space, plus 1 to 5 GB for Cellpose. For Cellpose, a
-computer with an NVIDIA graphics card (GPU) is preferable.
+computer with an NVIDIA graphics card (GPU) is preferable, but not needed (see [GPU or processor](#gpu-or-processor)).
+
+## Get started
+
+1. **Install FAST-HIPPOS**: on Windows, download and run `FAST-HIPPOS-Setup-<version>.exe` from the
+   [latest release](https://github.com/Jalink-lab/FAST-HIPPOS-Python/releases/latest); on macOS and Linux, run
+   `sh install.sh` ([below](#macos-and-linux)). FAST-HIPPOS opens in your web browser.
+2. **Set up Cellpose**, which finds the cells: in the window, **Preferences → Cellpose on this computer**, choose
+   **Install with FAST-HIPPOS** in the row of **Cellpose 3** (or *Use this installation* if you have it already).
+   This takes 5 to 20 minutes; you can go on meanwhile. See [Which Cellpose?](#which-cellpose)
+3. **Analyze the example**: [your first analysis](first-analysis.md) takes you through a real experiment of three
+   time-lapses, from the settings to the hits and the stage positions, in about ten minutes.
+
+To see first what comes out, without installing anything: [see an example](demo.md).
 
 ## Download
 
@@ -56,10 +69,30 @@ installation that is found is never used by itself. For each version you choose:
 
 The row then shows where Cellpose comes from, its version and whether the GPU is used. **Change** makes another choice.
 
-!!! info "Without Cellpose or a GPU"
-    Without Cellpose you can still segment with a threshold (*Segmentation → Threshold + watershed*), or use a label
-    image made elsewhere, e.g. in Fiji (*Segmentation → Existing label image*). Cellpose also runs on the processor,
-    only much slower: minutes instead of seconds per image. Everything else in FAST-HIPPOS does not need a GPU.
+### Which Cellpose? { #which-cellpose }
+
+- **Cellpose 3** (models `cyto3`, `nuclei`): the default of FAST-HIPPOS and of the example. Fast, and good for
+  most cultured cells with a cytosolic sensor. Start with this one.
+- **Cellpose 4** (Cellpose-SAM, model `cpsam`): one general model that often finds cells better that `cyto3` misses
+  or splits (irregular shapes, uneven brightness, dense regions), without setting the cell diameter. It is about
+  twice as slow and needs more memory on the graphics card.
+
+Both can be installed; the model chosen under *Segmentation* decides which one runs. Try Cellpose 4 when the outlines
+of Cellpose 3 are not good enough on your cells. Without either you can still segment with a threshold
+(*Segmentation → Threshold + watershed*), or use a label image made elsewhere, e.g. in Fiji (*Segmentation → Existing
+label image*).
+
+### GPU or processor { #gpu-or-processor }
+
+Cellpose uses the graphics card (GPU) when there is one that it can use, and otherwise the processor (CPU). Usable
+are: an NVIDIA card that is not very old (roughly the last ten years) with an up-to-date driver, and on a Mac with an
+Apple processor (M1 or later) its built-in graphics. *Install with FAST-HIPPOS* checks for an NVIDIA card and then
+installs the version of PyTorch for it (about 4.5 GB; without one, about 1.1 GB). The Cellpose row under Preferences
+says whether the GPU is found.
+
+On the processor everything works the same, only finding the cells is much slower: minutes instead of seconds per
+time-lapse. That is fine for a few images or for trying FAST-HIPPOS; for a screen, a GPU saves hours. Everything else
+in FAST-HIPPOS does not need a GPU.
 
 ## Updates
 

@@ -7,7 +7,8 @@ compare all images.
 That is how every analysis in FAST-HIPPOS works. Everything you analyze belongs to an **experiment**: a folder (the
 *experiment folder*) with one folder per **image**, and an overview that compares the images. Every image is analyzed
 in a run of its own, with its own hit list and `.rgn` files. There is no separate mode for a single image: with one
-image you have an experiment of one image, and its overview is just short.
+image you have an experiment of one image, and its overview is just short. See also
+[Organising experiments](experiments.md).
 
 ## Setting it up
 

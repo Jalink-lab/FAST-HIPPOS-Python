@@ -6,7 +6,7 @@ of their own next to it, in `frames/`). In the FAST-HIPPOS window, **Dashboard**
 the image). It needs no internet, no server and no FAST-HIPPOS: open it in any browser, or send the folder of the
 image (with `frames/` and `tiles/`) to a colleague.
 
-[Try it: the dashboard of the example :material-arrow-right:](../start/demo.md){ .md-button }
+[See it: the dashboard of the example :material-arrow-right:](../start/demo.md){ .md-button }
 
 <figure markdown>
 ![The dashboard](../images/dashboard_views.png){ .shot }

@@ -8,7 +8,7 @@ single file that works in any browser. Images from different input folders are c
 Every image folder also holds an `index.html` with the overview of that image alone (and of the other images of its
 run, for a run made on the command line with a settings file). It has the same panels.
 
-[Try it: the overview of the example :material-arrow-right:](../start/demo.md){ .md-button }
+[See it: the overview of the example :material-arrow-right:](../start/demo.md){ .md-button }
 
 <figure markdown>
 ![The experiment overview](../images/overview.png){ .shot }

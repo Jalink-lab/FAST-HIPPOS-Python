@@ -27,6 +27,8 @@ From handwritten notes (Bram, a colleague, Sra) and the discussion of 2026-12-23
   from the data where needed; `fast-hippos-cli export`); ⤓ on every plot of the dashboard and the overview (PNG at 2×
   or SVG, the default on the Export page, Shift+click for the other); 🎞 movie of the image, the traces growing, or both
   (MP4 via the browser's encoder, GIF, RGB TIFF stack).
+- Website (6) done: "See an example"; *Get started* in three steps on the Installation page; which Cellpose; GPU or
+  processor. New manual page *Organising experiments* (5.1).
 
 ## Done
 - FLIM channels are equal (folders, overview rows, screening in every dashboard) — 0.1.0b9.dev0.

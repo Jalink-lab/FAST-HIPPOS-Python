@@ -43,9 +43,10 @@ nav:
   - Getting started:
       - Installation: start/install.md
       - Your first analysis: start/first-analysis.md
-      - Try it in your browser: start/demo.md
+      - See an example: start/demo.md
   - User guide:
       - The FAST-HIPPOS window: guide/window.md
+      - Organising experiments: guide/experiments.md
       - Preferences: guide/preferences.md
       - Image formats: guide/formats.md
       - The dashboard: guide/dashboard.md
