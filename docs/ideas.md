@@ -17,7 +17,7 @@ One set of terms in window, overview, dashboard and manual:
 - **Experiment overview** instead of *Overview*.
 - Pages: *Analysis | Experiment overview | Preferences* (not *Data*: that page also has the settings and Run).
 - Images card → **Input data**.
-- Hits and selection: *Hits from: criteria | hand-picked*; "selection" only for the cells you highlight (agreed).
+- Hits and selection: *Hits from: criteria | my selection* (agreed).
 - "Output": say what the program writes (output folder) and what the user downloads from a dashboard.
 
 ## 2. Window (agreed)
@@ -57,12 +57,24 @@ One set of terms in window, overview, dashboard and manual:
 4. **Exclude cells** (agreed): cells that disappear or die during the time-lapse (re-segmenting does not help). Select
    them (e.g. an area in the traces plot) and exclude them: no hit, left out of the statistics and the overview,
    kept and marked in the files, undoable. Saved with the screening (Save to results).
-5. Traces, *Color*: *per cell* draws all cells as one purple band in the *bands* view, and with screening off the
-   *hits* choice does nothing. Rename the choices to what they do (e.g. *all cells* / *hits and non-hits*), hide or
-   disable *hits* without screening, and name the band in the legend ("non-hits: median, 50/80 %").
-6. **Movie export** (agreed): the traces with a moving time line, best side by side with the image. Format chosen in
-   Preferences: MP4, GIF or TIFF stack (Fiji).
-7. Choose what is saved (Sra): Bram decides from the list of files (sent 2026-12-23).
+5. Traces, *Color* (agreed): views for **hits**, **non-hits** and **both** (both is there now). *per cell* (all
+   cells as one purple band in the *bands* view) is a confusing name; with screening off the hit choices are
+   disabled. The legend names the band ("non-hits: median, 50/80 %").
+6. **Movie export** (agreed), three choices:
+   - the image as in the viewer (full image, without outlines or labels);
+   - the traces panel as it is displayed, with the traces or bands growing over time (no moving time line);
+   - both side by side.
+   Format chosen in Preferences: MP4, GIF or TIFF stack (Fiji).
+7. **What is saved** (Bram, 2026-12-23):
+   - no longer by default: `weighted_lifetime.tif`, `intensity_projection.tif`, the kymograph TIFFs (and the
+     per-readout copies of `labels.tif`); the duplicate hit list and `.rgn` when there is one chunk;
+   - an **Export page** where these can still be saved, together with the movies (3.6) and:
+   - an **Excel workbook** (cells, hits, traces; per readout);
+   - **plots** of the dashboard and **overview figures** via a small button on each plot (the same everywhere);
+     PNG or SVG chosen in Preferences (or on the Export page);
+   - later possibly: ROIs for Fiji (`RoiSet.zip`), intensity traces per cell.
+   Files the program reads again (traces.npz, cells_base.tsv, meta.json, viewer.npz, frames/, cells.tsv, events.json,
+   run.json, settings_used.json) stay.
 8. **Selecting cells** (Bram): in the image, the selected area stays visible as a dashed line; an area can also be
    drawn in the traces plot (shown too), and every trace that passes through it (partly) is selected.
 9. A dashboard made by an older version says so ("re-apply to update"): the readout control looked unchanged in
@@ -81,6 +93,9 @@ One set of terms in window, overview, dashboard and manual:
 4. **Bidirectional scanning**: detect from the metadata only; if found, switch the correction on and say so in the
    window and the log. **To check**: which metadata field, and how this relates to the tile phase correction in
    `stitch.py`.
+5. **Segmentation channel** (Bram): finding the cells in all readouts together is a choice, not fixed. *Find cells
+   in*: all readouts together (default) | one readout (cAMP, Calcium) | the additional channel. Uses and extends
+   `segmentation.channel`; the dashboards and the log say which one was used.
 
 ## 5. Ways of working
 1. Manual page "How to organise experiments": what an experiment is, *⚠ other settings*, adding old data.
@@ -98,7 +113,8 @@ One set of terms in window, overview, dashboard and manual:
 ## Order
 1. Words and window clean-up (1, 2.4–2.8, 2.10, 2.13–2.15, 3.1–3.2) with the manual.
 2. Back button, page buttons, docked help (2.1–2.3).
-3. Stimulation frame and last frame (4.1–4.2).
+3. Stimulation frame, last frame, segmentation channel (4.1–4.2, 4.5); fewer files saved (3.7, first part).
 4. Lock, remove rows/experiments, warning on re-apply (5.2, 2.11–2.12, 2.17).
 5. FAST FLIM for unfitted series, bidirectional detection (4.3–4.4).
-6. The rest of the dashboard (3.3–3.7) and the website (6).
+6. Dashboard: image display, selecting and excluding cells, traces colours (3.3–3.5, 3.8–3.9).
+7. Export page: Excel, plot buttons, movies (3.6, 3.7); the website (6).
