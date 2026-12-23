@@ -17,7 +17,7 @@ One set of terms in window, overview, dashboard and manual:
 - **Experiment overview** instead of *Overview*.
 - Pages: *Analysis | Experiment overview | Preferences* (not *Data*: that page also has the settings and Run).
 - Images card → **Input data**.
-- Hits and selection: say clearly what each is (Sra: "both seem confusing names").
+- Hits and selection: *Hits from: criteria | hand-picked*; "selection" only for the cells you highlight (agreed).
 - "Output": say what the program writes (output folder) and what the user downloads from a dashboard.
 
 ## 2. Window (agreed)
@@ -54,10 +54,19 @@ One set of terms in window, overview, dashboard and manual:
    - two FLIM readouts and an additional channel: channel 1 is always this readout, *Channel 2* chooses the other
      readout or the additional channel (two of the three at a time).
 3a. Side by side: the viewer becomes wider than high (about 1.5 : 1) instead of square (Bram).
-4. Remove bad cells by hand (badly segmented, junk), from the image, traces or table (Sra).
-5. The band around the non-hits in the traces: say which cells it is made of (Sra: "all the cells?").
-6. Download the animated trace / time-lapse as a movie (Sra; to check).
-7. Choose what is saved (Sra; large: the output folder is also the input of re-apply and the overview).
+4. **Exclude cells** (agreed): cells that disappear or die during the time-lapse (re-segmenting does not help). Select
+   them (e.g. an area in the traces plot) and exclude them: no hit, left out of the statistics and the overview,
+   kept and marked in the files, undoable. Saved with the screening (Save to results).
+5. Traces, *Color*: *per cell* draws all cells as one purple band in the *bands* view, and with screening off the
+   *hits* choice does nothing. Rename the choices to what they do (e.g. *all cells* / *hits and non-hits*), hide or
+   disable *hits* without screening, and name the band in the legend ("non-hits: median, 50/80 %").
+6. **Movie export** (agreed): the traces with a moving time line, best side by side with the image. Format chosen in
+   Preferences: MP4, GIF or TIFF stack (Fiji).
+7. Choose what is saved (Sra): Bram decides from the list of files (sent 2026-12-23).
+8. **Selecting cells** (Bram): in the image, the selected area stays visible as a dashed line; an area can also be
+   drawn in the traces plot (shown too), and every trace that passes through it (partly) is selected.
+9. A dashboard made by an older version says so ("re-apply to update"): the readout control looked unchanged in
+   dashboards that were not made again.
 
 ## 4. Analysis
 1. **Stimulation frame** (agreed): the timing is mostly a matter of definition, but the stimulation frame must not lie
