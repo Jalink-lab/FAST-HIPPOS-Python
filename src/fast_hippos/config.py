@@ -102,6 +102,8 @@ class PreprocessSettings:
 class SegmentationSettings:
     method: str = "cellpose"  # "cellpose", "labelmap" (from file) or "threshold" (classical, no GPU)
     channel: int | None = None  # dedicated segmentation channel (1-based); None = intensity
+    # several FLIM readouts: the FLIM channel of the readout in which the cells are found; None = all readouts together
+    readout: int | None = None
     labelmap: Path | None = None  # for method = "labelmap"
     cellpose_model: str = "cyto3"  # cyto3, cyto2_cp3, nuclei, cpsam, or a path to a custom model
     cellpose_version: int | None = None  # 3 or 4; None = 4 for 'cpsam', else 3

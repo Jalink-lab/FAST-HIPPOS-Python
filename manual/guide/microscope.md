@@ -10,11 +10,18 @@ After a run with screening, the folder of the image holds:
 
 | File | |
 |---|---|
-| `HITS_<name>.rgn` | all hits of the image |
-| `HITS_<name>_1-1000.rgn`, `HITS_<name>_1001-2000.rgn`, … | the hits in files of at most 1000 positions (*Hits per .rgn file*), each with its own short route |
+| `HITS_<name>.rgn` | all hits of the image, in the order of the route |
+| `hits.tsv` | the hit list, by rank, with the visiting order |
+
+With more hits than *Hits per .rgn file* (1000 by default) the hits are split:
+
+| File | |
+|---|---|
+| `HITS_<name>.rgn` | all hits of the image, by rank |
+| `HITS_<name>_1-1000.rgn`, `HITS_<name>_1001-2000.rgn`, … | the hits in files of at most 1000 positions, each with its own short route |
 | `hits_1-1000.tsv`, … | the same hits as tables, in visiting order |
 
-`<name>` is the name of the image (its folder). Each file lists
+`<name>` is the name of the image (its folder). Each file with a route lists
 the positions in an order that keeps the stage travel short: the route is optimized, typically 13–18 % shorter than
 going from each hit to the nearest next one. The
 overview and the dashboards can draw these routes.

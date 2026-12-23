@@ -2,7 +2,7 @@
 function updateChips() {
   const ev = EV, p = SCR.params, nh = nHits();
   const ch = [
-    `<span class="chip" title="Number of cells found in this image"><b>${N}</b> cells</span>`,
+    `<span class="chip" title="Number of cells found in this image${D.cells_found_in ? ", in " + esc(D.cells_found_in) : ""}"><b>${N}</b> cells</span>`,
     `<span class="chip"><b>${T}</b> frames × ${FI.toFixed(3).replace(/\.?0+$/, "")} s</span>`,
     ev.baseline_only ? `<span class="chip">baseline only</span>` :
       `<span class="chip" title="Stimulation and calibration frames: (auto) detected, (set) set for all images, (this image) set for this image only">stim <b>${ev.stimulation ?? "–"}</b> · cal <b>${ev.calibration ?? "–"}</b>${ev.detected ? " (auto)" : D.own_settings && D.own_settings.events && ("stimulation_frame" in D.own_settings.events || "calibration_frame" in D.own_settings.events) ? " (this image)" : " (set)"}</span>`,

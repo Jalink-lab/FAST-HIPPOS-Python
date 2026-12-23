@@ -188,7 +188,7 @@ respond (the knock-out is polyclonal, so not every cell lost the receptor comple
 
 ## 8. To the microscope
 
-Every image folder now holds its `.rgn` file, e.g. `HITS_example_screen_1_1-24.rgn`: the stage positions of
+Every image folder now holds its `.rgn` file, e.g. `HITS_example_screen_1.rgn`: the stage positions of
 its hits (24, 28 and 23 in the three images, 75 in all), in an efficient visiting order. Load it in the LAS X Navigator (right-click → *Load regions*) to revisit the cells; see
 [back to the microscope](../guide/microscope.md).
 

@@ -41,7 +41,8 @@ Give each readout a name, and untick one to leave it out. Fitted TIFFs can be tw
 The readouts are equal: none of them comes before the others, and their order in the table does not matter.
 
 - **Cells.** The cells are found in the intensity of all ticked readouts together, so that a cell that is bright in only
-  one of them is found too. All readouts are measured in exactly the same cells. *Minimum cell intensity* is compared
+  one of them is found too. *Find cells in* (Cell segmentation, advanced) can choose one readout instead, or set a
+  *Segmentation channel*, e.g. the additional channel. All readouts are measured in exactly the same cells. *Minimum cell intensity* is compared
   with the photons of all readouts together.
 - **Timing.** The readouts share the stimulation and calibration frames, also when only one of them shows the change
   (a calibration with ionomycin, for instance, is seen in calcium and not in cAMP). The automatic detection uses the

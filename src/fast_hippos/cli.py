@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("init-config", help="write an annotated example config")
     i.add_argument("path", type=Path, nargs="?", default=Path("fast_hippos.toml"))
     t = sub.add_parser("train-classifier", help="train the nuclei pixel classifier from scribbles")
-    t.add_argument("image", type=Path, help="2-D image (e.g. intensity_projection.tif from an output folder)")
+    t.add_argument("image", type=Path, help="2-D image: a projection over time of the intensity, e.g. a sum projection in Fiji")
     t.add_argument("annotations", type=Path, help="label image: 0 = unlabelled, 1..K = classes")
     t.add_argument("output", type=Path, help="classifier file (.joblib)")
     t.add_argument("--sigma-max", type=float, default=16.0)

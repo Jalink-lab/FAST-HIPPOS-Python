@@ -135,6 +135,37 @@ def detect(mean_trace: np.ndarray, sensitivity: float, kymo: np.ndarray | None =
     return top[0], top[1]
 
 
+ONSET_SIGMAS = 4.0  # a frame lies within the rise when it is this many noise sigmas above the baseline trend
+ONSET_FRACTION = 0.15  # ... and at least this fraction of the step at the detected frame
+ONSET_MAX_BACK = 5  # frames: how far the stimulation frame can move back to the start of the rise
+
+
+def onset(trace: np.ndarray, frame: int) -> int:
+    """The first frame of the rise that a transition at this frame belongs to: the stimulation frame must not lie
+    within the rise. The second derivative peaks where the rise bends most, which with a gradual rise can be a frame
+    or two after it started. Steps back while the frame before lies clearly (ONSET_SIGMAS) above the baseline: a
+    straight line through the frames before the rise (so that a slow drift does not count), with the robust spread
+    of the frames around it as noise; and at least ONSET_FRACTION of the step at the detected frame. Needs at least 4 baseline frames; else the frame stays."""
+    a = np.asarray(trace, dtype=float)
+    base_end = frame - ONSET_MAX_BACK if frame - ONSET_MAX_BACK >= 4 else frame - 1
+    t = np.arange(base_end)
+    ok = np.isfinite(a[:base_end]) if base_end > 0 else np.zeros(0, bool)
+    if ok.sum() < 4:
+        return frame
+    slope, offset = np.polyfit(t[ok], a[:base_end][ok], 1)
+    resid = a[:base_end][ok] - (slope * t[ok] + offset)
+    sigma = 1.4826 * float(np.median(np.abs(resid - np.median(resid))))
+    step = a[frame] - (slope * frame + offset) if np.isfinite(a[frame]) else np.nan
+    if not sigma > 0 or not step > 0:
+        return frame
+    limit = max(ONSET_SIGMAS * sigma, ONSET_FRACTION * step)
+    f = frame
+    while f - 1 >= base_end and frame - (f - 1) <= ONSET_MAX_BACK and np.isfinite(a[f - 1]) \
+            and a[f - 1] - (slope * (f - 1) + offset) > limit:
+        f -= 1
+    return f
+
+
 SAME_EVENT = 3  # frames: transitions of two readouts this close together are one addition to the dish
 
 
@@ -156,10 +187,18 @@ def shared_transitions(traces: list[tuple[np.ndarray, np.ndarray | None]], sensi
 
 
 def determine(mean_trace: np.ndarray, settings: EventSettings, kymo: np.ndarray | None = None,
-              found: list[int] | None = None) -> Events:
+              found: list[int] | None = None, onset_traces: list[np.ndarray] | None = None) -> Events:
     """Events from the settings, or detected in the population-mean trace (kymo: (T, N) cell traces, for the noise
-    floor, see detect). found: transitions to use instead of those in this trace, strongest first (shared_transitions)."""
+    floor, see detect). found: transitions to use instead of those in this trace, strongest first (shared_transitions).
+    A detected stimulation frame is moved back to the start of its rise (onset), in this trace or, with several
+    readouts, the earliest start in their population means (onset_traces)."""
     n = len(mean_trace)
+
+    def start_of_rise(s: int) -> int:
+        first = min(onset(t, s) for t in (onset_traces or [mean_trace]))
+        if first != s:
+            log.info("Stimulation frame %d moved to %d, where the rise starts", s, first)
+        return first
 
     def transitions_here() -> list[int]:
         return transitions(mean_trace, settings.sensitivity, kymo) if found is None else found
@@ -182,6 +221,8 @@ def determine(mean_trace: np.ndarray, settings: EventSettings, kymo: np.ndarray 
                      f"calibration detected at frame {c}" if c is not None else "no calibration detected after it")
             return Events(n, s_set, c, margin=settings.margin)
         s = next((f for f in steps if f < c_set - settings.margin), None)
+        if s is not None:
+            s = start_of_rise(s)
         if s is None:
             log.warning("Calibration frame %d (set); no stimulation detected before it", c_set)
         else:
@@ -193,7 +234,7 @@ def determine(mean_trace: np.ndarray, settings: EventSettings, kymo: np.ndarray 
             log.warning("No stimulation detected; treating the whole trace as baseline")
             return Events(n, baseline_only=True, detected=True, margin=settings.margin)
         log.info("Detected stimulation at frame %d (no calibration)", steps[0])
-        return Events(n, steps[0], None, detected=True, margin=settings.margin)
+        return Events(n, start_of_rise(steps[0]), None, detected=True, margin=settings.margin)
     if found is None:
         s, c = detect(mean_trace, settings.sensitivity, kymo)
     else:
@@ -205,7 +246,7 @@ def determine(mean_trace: np.ndarray, settings: EventSettings, kymo: np.ndarray 
         log.warning("Only one transition detected (frame %d); assuming it is the stimulation", s)
     else:
         log.info("Detected stimulation at frame %d and calibration at frame %d", s, c)
-    return Events(n, s, c, detected=True, margin=settings.margin)
+    return Events(n, start_of_rise(s), c, detected=True, margin=settings.margin)
 
 
 def response_order(kymo: np.ndarray, events: Events) -> np.ndarray:

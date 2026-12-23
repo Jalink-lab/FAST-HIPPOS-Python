@@ -111,6 +111,9 @@ experiment of one series.
   Types that do not fit the series in the list (e.g. ratio imaging with one channel) are greyed out, with the reason.
 - **Additional channel**: optionally a channel whose intensity is measured per cell, e.g. a transfection marker.
   The cells can then be split into positive and negative cells.
+- A last frame that is incomplete, because the acquisition was stopped while it was being scanned, is left out by
+  itself: its bottom lines are empty. The log says so. The advanced setting *Always remove the last frame* leaves out
+  the last frame of every series.
 
 ### Cell segmentation
 
@@ -126,7 +129,9 @@ How the cells are found, in a projection of the time-lapse:
 
 *Cell diameter* 0 lets Cellpose estimate it. The advanced settings remove small objects (*Minimum cell diameter*, in
 µm: objects with a smaller area than a circle of this diameter), filter on circularity and intensity, and choose which
-frames are projected. Settings files of before version 0.1.0b9 gave the smallest cell as an area in pixels; such a
+frames are projected. With several FLIM readouts, *Find cells in* chooses between all readouts together (the
+default) and one readout; *Segmentation channel* uses another channel instead, e.g. the additional channel or a
+nuclear stain. Settings files of before version 0.1.0b9 gave the smallest cell as an area in pixels; such a
 file shows and uses *Minimum cell area (px, older settings)* as well.
 
 Which Cellpose installation is used, and whether it runs on the graphics card, is a setting of the computer: see
@@ -137,6 +142,8 @@ Which Cellpose installation is used, and whether it runs on the graphics card, i
 When the stimulus and the calibration happened. Leave the frames empty and FAST-HIPPOS detects them in the average
 trace of all cells; or fill in the first frame with the stimulus (counting from 0). When you set only one of them,
 the other is still detected (the calibration after the stimulation, or the stimulation before the calibration).
+A detected stimulation frame is the frame where the rise starts: when a response builds up over a few frames, the
+frame is moved back to the first of them, so that the baseline holds no part of the rise.
 
 - **No calibration**: for experiments without a calibration, e.g. a transient response. Only the stimulation is
   looked for (or set), and the response lasts until the end of the movie. Without it, the decay of a transient can

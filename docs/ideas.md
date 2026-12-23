@@ -3,6 +3,14 @@
 From handwritten notes (Bram, a colleague, Sra) and the discussion of 2026-12-23. Status: **done**, **agreed**,
 **to check** (find out first), **later**. Remove an item when it is done and in the CHANGELOG.
 
+## Progress (2026-12-23, working through the list; then release 0.1.0b9)
+- Step 1 and 2 done (words, window clean-up, back button, docked help): 2.4 ff. Drag and drop (2.16) is not
+  possible: a browser page does not get the paths of dropped files.
+- Step 3 done: the stimulation frame is moved back to the start of a gradual rise (the real data: 10, 9, 10, 10, as
+  before: their rise is sharp); an incomplete last frame is left out by itself; *Find cells in* (all readouts or one);
+  fewer files (no weighted_lifetime/intensity_projection/kymograph TIFFs, no labels.tif per readout, one .rgn and hit
+  list when there is one chunk, with the visiting order in hits.tsv).
+
 ## Done
 - FLIM channels are equal (folders, overview rows, screening in every dashboard) — 0.1.0b9.dev0.
 - Dashboard: one Readout control (was a list and a ⇄ button).

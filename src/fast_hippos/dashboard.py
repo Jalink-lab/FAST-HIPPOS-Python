@@ -325,11 +325,25 @@ def _partner_viewer(other: ImageResult, folder: str, own: ViewerData | None) -> 
             "tiles_path": folder + meta["tiles"]["path"] if levels else None}
 
 
+def cells_found_in(result: ImageResult, settings: Settings) -> str | None:
+    """In what the cells were found, when there was a choice: a channel, one readout or all readouts together."""
+    seg = settings.segmentation
+    if seg.method == "labelmap":
+        return "an existing label image"
+    if seg.channel is not None:
+        return f"channel {seg.channel}"
+    if result.readout and result.several:
+        one = next((r for r in result.group if r.readout["channel"] == seg.readout), None) if seg.readout is not None else None
+        return f"the readout {one.readout['name']}" if one else "all readouts together"
+    return None
+
+
 def write_image_dashboard(result: ImageResult, viewer: ViewerData, settings: Settings, route=None) -> Path:
     from .pipeline import settings_of
 
     path = result.out_dir / "dashboard.html"
     data = build_image_data(result, viewer, settings_of(result, settings), route, folder=result.out_dir)
+    data["cells_found_in"] = cells_found_in(result, settings)
     data["files"] = run_files(result.out_dir)
     data |= _readout_data(result, settings, viewer)
     if result.readout:

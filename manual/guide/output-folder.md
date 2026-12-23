@@ -11,10 +11,8 @@ one combined hit list, can still be made with a settings file on the
 ```text
 example_screen_1/               one image: its folder in the experiment folder
 ├── index.html                 the overview of this image alone
-├── HITS_example_screen_1.rgn  stage positions of all its hits
-├── HITS_example_screen_1_1-24.rgn  … in files of at most 1000 positions, each with its route
-├── hits.tsv                   the hit list
-├── hits_1-24.tsv              … per .rgn file, in visiting order
+├── HITS_example_screen_1.rgn  stage positions of all its hits, in the order of the route
+├── hits.tsv                   the hit list, by rank, with the visiting order
 ├── cell_coordinates.tsv       positions of all cells
 ├── run_summary.tsv            the images table of the overview
 ├── hit_positions.png          a map of the hits and their routes
@@ -27,11 +25,18 @@ example_screen_1/               one image: its folder in the experiment folder
 ├── cells.tsv                  all cells: position, size, values, gates, hit or not
 ├── lifetime_traces.tsv        the trace of every cell (and additional_traces.tsv)
 ├── labels.tif                 the segmentation: one number per cell
-├── weighted_lifetime.tif      the lifetime image (time-lapse)
-├── intensity_projection.tif
-├── kymograph*.tif, traces.png
+├── traces.png                 the traces (and other plots, when *Save plots as PNG* is on)
+├── traces.npz, viewer.npz, meta.json, cells_base.tsv, events.json   read by the program: leave them
 └── tiles/                     full-resolution parts of large images, for the dashboard
 ```
+
+With more hits than *Hits per .rgn file* (1000 by default), `HITS_example_screen_1.rgn` has all hits in the order
+of their rank, and they are split over files `HITS_example_screen_1_1-1000.rgn`, `…_1001-1450.rgn`, each with its own
+route and a hit list `hits_1-1000.tsv`, … in visiting order.
+
+Since version 0.1.0b9 the images that FAST-HIPPOS does not need itself are no longer saved: the lifetime time-lapse
+(`weighted_lifetime.tif`), the projection in which the cells were found (`intensity_projection.tif`) and the
+kymographs as TIFFs. Results of earlier versions keep them.
 
 The `.tsv` files are tab-separated tables: open them in Excel, or in Python or R. Their columns have short names without spaces (`peak_response`); [Cell values](../reference/metrics.md) gives for each the name that the program shows (*Peak response*) and its meaning. The TIFF images open in Fiji.
 
@@ -44,9 +49,8 @@ values. What the readouts share is in the folder of the image:
 plate 1/
 ├── index.html, hits.tsv, *.rgn, run_log.txt, …   the run, as above
 ├── cells.tsv                  all cells, with the values of every readout (cAMP.baseline, Calcium.baseline, …)
-├── labels.tif                 the segmentation
-├── intensity_projection.tif   the image in which the cells were found (all readouts together)
-├── cAMP/                      dashboard.html, frames/, cells.tsv, lifetime_traces.tsv, weighted_lifetime.tif, …
+├── labels.tif                 the segmentation, the same for every readout
+├── cAMP/                      dashboard.html, frames/, cells.tsv, lifetime_traces.tsv, …
 └── Calcium/                   the same files
 ```
 

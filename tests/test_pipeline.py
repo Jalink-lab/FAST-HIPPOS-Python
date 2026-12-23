@@ -178,10 +178,18 @@ def test_hits_without_stage_position_are_not_sent_to_the_microscope(tmp_path, sy
     results[0].stage_known = True
     hits = write_screening_outputs(results, settings, out)
     assert len(hits) == sum(n)
+    # one .rgn file: no copies per chunk; the hit list has the visiting order of the hits that are in it
+    assert not list(out.glob("hits_*-*.tsv")) and [p.name for p in out.glob("HITS_*.rgn")] == ["HITS_out.rgn"]
+    listed = pd.read_csv(out / "hits.tsv", sep="\t")
+    routed = listed[listed["visit_order"].notna()]
+    assert set(routed["image"]) == {results[0].name} and len(routed) == n[0]
+    assert sorted(routed["visit_order"]) == list(range(1, n[0] + 1))
+    settings.screening.max_hits_per_rgn = max(1, n[0] // 2)  # several: all by rank, and a file per chunk
+    write_screening_outputs(results, settings, out)
     chunks = sorted(out.glob("hits_*-*.tsv"))
     routed = pd.concat(pd.read_csv(c, sep="\t") for c in chunks)
     assert set(routed["image"]) == {results[0].name} and len(routed) == n[0]
-    assert list(out.glob("HITS_*.rgn"))
+    assert len(list(out.glob("HITS_*.rgn"))) == len(chunks) + 1 and "visit_order" not in pd.read_csv(out / "hits.tsv", sep="\t")
 
 
 def test_new_run_replaces_the_previous_one(tmp_path, synthetic):

@@ -109,7 +109,7 @@ FIELDS: dict[str, dict] = {
         "help": "The second component (or ratio denominator) is the next channel"},
     "input.default_frame_interval": {"label": "Frame interval if not in the file (s)"},
     "input.pixel_size": {"label": "Pixel size (µm)", "help": "Overrides the file metadata; empty = from the file"},
-    "input.remove_last_frame": {"label": "Remove last frame"},
+    "input.remove_last_frame": {"label": "Always remove the last frame"},
     "input.series": {"label": "Series / scenes (0-based)", "widget": "intlist", "help": "Comma-separated; empty = all"},
     # ---- frequency-domain FLIM
     "fdflim.reference": {"label": "Reference phase stack", "widget": "file"},
@@ -150,8 +150,10 @@ FIELDS: dict[str, dict] = {
         "help": "Empty = 4 for cpsam, else 3"},
     "segmentation.flow_threshold": {"label": "Flow threshold", "show": CELLPOSE},
     "segmentation.cellprob_threshold": {"label": "Cell probability threshold", "show": CELLPOSE},
+    "segmentation.readout": {"label": "Find cells in", "widget": "segreadout", "show": TCSPC,
+        "help": "With several FLIM readouts: all of them together, or one"},
     "segmentation.channel": {"label": "Segmentation channel", "widget": "channel",
-        "help": "Dedicated channel for segmentation; empty = intensity"},
+        "help": "Another channel to find the cells in, e.g. the additional channel; none = the FLIM data"},
     "segmentation.gamma": {"label": "Gamma before segmentation", "help": "e.g. 0.5 to enhance dim cells; empty = off"},
     "segmentation.start_frame": {"label": "Projection: first frame"},
     "segmentation.end_frame": {"label": "Projection: last frame"},
@@ -242,7 +244,7 @@ TIPS: dict[str, str] = {
         "the ones to leave out). All are analyzed with the same settings, each in a run of its own. Screening, with its "
         "hits and .rgn files, is available for Leica data only.",
     "input.readouts": "The FLIM channels of a .lif with a LAS X fit, or a fitted TIFF and another fitted TIFF linked to it (＋ readout in the image list; then each with its own τ₁ and τ₂), each with its own name. The readouts are equal: the cells "
-        "are found in all of them together, they share the stimulation and calibration frames and the hits, and a hit "
+        "are found in all of them together (or in one: Cell segmentation, advanced), they share the stimulation and calibration frames and the hits, and a hit "
         "criterion can use a value of any of them. If needed, a readout can have its own frames and quality gates.",
     "input.output": "The folder of one image (one run): tables, plots, dashboards and .rgn files. The window sets "
         "it per image (<experiment folder>/<name>); a new run replaces the results in it.",
@@ -270,8 +272,9 @@ TIPS: dict[str, str] = {
         "Only affects time axes and times in seconds; the detection works in frames.",
     "input.pixel_size": "Size of one pixel (µm). Normally read from the file; fill it in only when the file has no "
         "or a wrong calibration. Affects cell sizes and the stage positions of the hits.",
-    "input.remove_last_frame": "Leave out the last frame of every image, e.g. when it is incomplete because the "
-        "acquisition was stopped during that frame.",
+    "input.remove_last_frame": "Leave out the last frame of every series. Not needed for a last frame that is "
+        "incomplete because the acquisition was stopped while it was scanned: FAST-HIPPOS sees its empty lines at the "
+        "bottom and leaves it out by itself (the log says so).",
     "input.series": "Which images (series or scenes) of a .lif, .czi or OME-TIFF file to analyze, counted from 0, e.g. "
         "'0, 2, 5'. Empty = all. Ignored for other .tif files and tile folders.",
     # ---- frequency-domain FLIM
@@ -328,8 +331,11 @@ TIPS: dict[str, str] = {
         "cells. Higher = more cells, including less regular ones. Cellpose's own default is 0.4; here 1.0 (lenient).",
     "segmentation.cellprob_threshold": "How certain Cellpose must be that a pixel belongs to a cell. Lower (e.g. -2) "
         "= larger cells and more dim cells; higher = smaller cells and fewer dim ones. Default 0.",
-    "segmentation.channel": "Use another channel to find the cells, e.g. a membrane or nuclear stain. Empty = the "
-        "intensity of the FLIM data (several FLIM readouts: of all of them together).",
+    "segmentation.readout": "With several FLIM readouts: find the cells in the intensity of all readouts together "
+        "(default; a cell that is dim in one readout is still found), or in that of one readout. A segmentation channel "
+        "goes before this.",
+    "segmentation.channel": "Use another channel to find the cells, e.g. the additional channel or a membrane or "
+        "nuclear stain. None = the intensity of the FLIM data (several FLIM readouts: as set in Find cells in).",
     "segmentation.gamma": "Brighten dim cells before segmentation: values below 1 (e.g. 0.5) lift dark regions. "
         "Only affects finding the cells, not the measurements. Useful for Threshold + watershed, whose automatic "
         "(Otsu) threshold can miss dim cells next to bright ones. Empty = off.",
@@ -491,7 +497,7 @@ LAYOUT = [
      "advanced": [
          ("Cellpose", ["segmentation.cellpose_version", "|", "segmentation.flow_threshold",
                        "segmentation.cellprob_threshold"], CELLPOSE),
-         ("Image used for segmentation", ["segmentation.channel", "segmentation.gamma", "|", "segmentation.start_frame",
+         ("Image used for segmentation", ["segmentation.readout", "segmentation.channel", "segmentation.gamma", "|", "segmentation.start_frame",
                                           "segmentation.end_frame"]),
          ("Cell filters", ["segmentation.min_cell_diameter", "segmentation.max_circularity", "segmentation.min_cell_intensity",
                            "segmentation.min_cell_size"]),

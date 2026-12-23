@@ -19,7 +19,9 @@ of a separate channel. The result is a label image: every cell a number. Cells c
 circularity and intensity. The cells do not move with time: the same outlines are used in every frame.
 
 With several FLIM readouts, the projections of their photons are added, each scaled to its own 99.5th percentile, so that a
-dim readout counts as much as a bright one.
+dim readout counts as much as a bright one. *Find cells in* (advanced) can restrict this to one readout; a
+*segmentation channel* (e.g. the additional channel) goes before both. The log and the cell count of the dashboard say
+in which image the cells were found.
 
 ## 3. Traces
 
@@ -42,6 +44,12 @@ strongest step after the stimulation, or before the calibration); with *No calib
 looked for. A peak counts when it stands out from the noise of
 the trace by the *detection threshold* (5 × the noise σ by default; lower is more sensitive). The noise is estimated
 robustly, so that a large calibration step does not hide a smaller stimulation.
+
+The peak of the second derivative lies where the trace bends most, which for a response that rises over a few frames
+can be inside the rise. A detected stimulation frame is therefore moved back to where the rise starts: up to 5
+frames, as long as the frame before it is above the baseline trend by more than 4 × the baseline noise σ and by more
+than 15 % of the step. A sharp step stays where it is. The log reports a moved frame. Frames that are set are not
+moved.
 
 Several FLIM readouts of an image share the frames. The steps are found in the trace of each readout and expressed in
 the noise of that trace; steps of different readouts within 3 frames of each other are taken as the same

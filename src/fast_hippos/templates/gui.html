@@ -347,6 +347,7 @@ function shown(cond) { return !cond || Object.entries(cond).every(([k, c]) => ho
 function unusedReason(f) {
   if (f.unused) return f.unused;  // never used by this version
   if ((f.key === "input.tau1" || f.key === "input.tau2") && fitActive()) return "read from the LAS X fit in the .lif, per readout (see FLIM readouts)";
+  if (f.key === "segmentation.readout" && S.segmentation.channel != null) return "the cells are found in the segmentation channel";
   if (!f.enable) return "";
   const failed = Object.entries(f.enable).find(([k, c]) => !holds(k, c));
   return failed ? (SCHEMA.reasons[failed[0]] || "not used with the current settings") : "";
@@ -582,6 +583,12 @@ function widget(f) {
       for (let c = 1; c <= n; c++) opts.push(`<option value="${c}" ${v === c ? "selected" : ""}>channel ${c}</option>`);
       return `<select id="${id}" data-num="int">${opts.join("")}</select>`;
     }
+    case "segreadout": {  // the readouts of the ticked images
+      const used = usedReadouts(), opts = [`<option value="" ${v == null ? "selected" : ""}>all readouts together</option>`];
+      for (const r of used) opts.push(`<option value="${r.channel}" ${v === r.channel ? "selected" : ""}>the readout ${esc(roName(r))}</option>`);
+      if (v != null && !used.some(r => r.channel === v)) opts.push(`<option value="${v}" selected>the readout ch${v} (not in these series)</option>`);
+      return `<select id="${id}" data-num="int">${opts.join("")}</select>`;
+    }
     case "file": case "python": case "folder":
       return `<div class="row"><input id="${id}" type="text" value="${esc(v ?? "")}" placeholder="${esc(f.placeholder || (f.optional ? "—" : ""))}"><button class="small" data-browse="${f.key}" data-kind="${f.kind}" title="Choose with a file dialog">Browse…</button></div>`;
     case "model": {
@@ -715,7 +722,8 @@ function render() {
     const basic = card.basic.filter(k => k !== "input.experiment" && (k !== "input.readouts" || readoutFits().length)
       && (!/^input\.tau[12]$/.test(k) || !fitActive() || readoutFits().length < 2)).map(k => FIELD[k]).filter(f => shown(f.show));  // (the experiment has its bar)
     // a group's rows ("|" starts a new one), each with the fields that are shown
-    const rowsOf = (keys) => keys.join(" ").split("|").map(r => r.trim().split(/\s+/).filter(Boolean).map(k => FIELD[k]).filter(f => shown(f.show))).filter(r => r.length);
+    const rowsOf = (keys) => keys.join(" ").split("|").map(r => r.trim().split(/\s+/).filter(Boolean).map(k => FIELD[k]).filter(f => shown(f.show)
+      && (f.key !== "segmentation.readout" || usedReadouts().length > 1 || get(f.key) != null))).filter(r => r.length);
     const subs = card.advanced.filter(a => shown(a.show)).map(a => { const rows = rowsOf(a.keys); return { title: a.title, column: a.column, rows, fs: rows.flat() }; }).filter(a => a.fs.length);
     const changed = subs.flatMap(a => a.fs).filter(isChanged).length, open = ADV_ALL || openAdv.has(card.title);
     if (!open) hidden += changed;
@@ -1302,7 +1310,7 @@ function readoutsHTML() {
   const head = linked ? "<span>File</span><span>τ₁ (ns)</span><span>τ₂ (ns)</span>" : "<span>From the LAS X fit</span>";
   return `<div class="ro"><div class="rorow head${linked ? " linked" : ""}"><span></span><span>Name</span>${head}<span>Stim. frame</span><span>Cal. frame</span></div>${rows.map(line).join("")}`
     + rows.filter(r => r.gates && fits.some(f => f.channel === r.channel)).map(gates).join("")
-    + `<div class="muted" style="font-size:11.5px">The readouts are equal: they share the cells (found in all of them together), the timing and the hits. A hit criterion can use a value of any of them.</div></div>`;
+    + `<div class="muted" style="font-size:11.5px">The readouts are equal: they share the cells (found in all of them together, or as set under Cell segmentation), the timing and the hits. A hit criterion can use a value of any of them.</div></div>`;
 }
 function editReadout(el) {
   const r = (S.input.readouts || []).find(x => x.channel === +el.dataset.ro), k = el.dataset.rf; if (!r) return;

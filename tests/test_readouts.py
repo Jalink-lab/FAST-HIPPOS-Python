@@ -257,3 +257,17 @@ def test_two_linked_fitted_tiffs_are_two_readouts(tmp_path):
     other = save_tiff(make_timelapse(seed=3, n_frames=40)[0], tmp_path / "short.tif")
     s.input.readout_files = {str(camp): str(other)}
     assert any("must be the same image" in p for p in check_inputs(s, True))
+
+
+def test_the_cells_can_be_found_in_one_readout(monkeypatch, tmp_path, caplog):
+    s, samples, image = two_readouts(monkeypatch, tmp_path)
+    s.segmentation.readout = 2
+    with caplog.at_level("INFO"):
+        assert run_samples(s, samples) == []
+    assert "Cells are found in the readout Calcium" in caplog.text and len(cells(image)) > 0
+    assert '"cells_found_in":"the readout Calcium"' in (image / "cAMP" / "dashboard.html").read_text(encoding="utf-8")
+    s.segmentation.readout = 5  # not a readout of this image: all of them together, with a warning
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        assert run_samples(s, samples) == []
+    assert "no readout ch5" in caplog.text and "Cells are found in the readouts together" in caplog.text

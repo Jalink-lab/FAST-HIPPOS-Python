@@ -407,7 +407,8 @@ def _equal_layout(folder: Path, readouts: list[tuple[Path, dict]]) -> list[Path]
             shutil.move(str(p), str(target / p.name))
             moved.append(p)
         for name in SHARED_FILES:
-            shutil.copy2(target / name, folder / name)
+            if (target / name).exists():
+                shutil.copy2(target / name, folder / name)
         order = [(target, meta), *((d, m) for d, m in readouts if d != folder)]
         for k, (d, m) in enumerate(order):  # as a new analysis writes them
             readout = m["readout"] | {"position": k}
@@ -702,7 +703,9 @@ def process_image(
 ) -> list[ImageResult]:
     """Analyze one image: its result, or one per FLIM readout (none without cells)."""
     s_in, s_seg, s_disp = settings.input, settings.segmentation, settings.display
-    if s_in.remove_last_frame and image.n_frames > 1:
+    if image.n_frames > 1 and (s_in.remove_last_frame or incomplete_last_frame(image.data)):
+        if not s_in.remove_last_frame:
+            log.info("The last frame is incomplete (the acquisition stopped while it was scanned): left out")
         image.data = image.data[:-1]
     reg_channels = _reg_channels(settings)
     stitched = stage.parse_stitched_info(image.info)
@@ -733,9 +736,22 @@ def process_image(
     # segmentation: in all readouts together, so that a cell that is dim in one of them is found too
     projections = [segmentation.projection(inten, s_seg.start_frame, s_seg.end_frame) for inten, _ in values]
     proj = segmentation.combine(projections)
-    seg_img = proj if s_seg.channel is None else segmentation.projection(image.channel(s_seg.channel), s_seg.start_frame, s_seg.end_frame)
-    if len(values) > 1 and s_seg.channel is None and s_seg.method != "labelmap":
-        log.info("Cells are found in the readouts together: %s", " + ".join(r["name"] for r in readouts))
+    if s_seg.channel is not None:
+        seg_img = segmentation.projection(image.channel(s_seg.channel), s_seg.start_frame, s_seg.end_frame)
+        if s_seg.method != "labelmap":
+            log.info("Cells are found in channel %d", s_seg.channel)
+    else:
+        which = [i for i, r in enumerate(readouts) if r["channel"] == s_seg.readout] if s_seg.readout is not None else []
+        if s_seg.readout is not None and len(values) > 1 and not which:
+            log.warning("There is no readout ch%d to find the cells in: they are found in all readouts together", s_seg.readout)
+        if which and len(values) > 1:
+            seg_img = projections[which[0]]
+            if s_seg.method != "labelmap":
+                log.info("Cells are found in the readout %s", readouts[which[0]]["name"])
+        else:
+            seg_img = proj
+            if len(values) > 1 and s_seg.method != "labelmap":
+                log.info("Cells are found in the readouts together: %s", " + ".join(r["name"] for r in readouts))
     labels = segmentation.segment(seg_img, s_seg)
     # cell intensities as a mean per frame (in the units of the image), not the sum over the projected frames
     n_proj = len(range(n_frames)[slice(s_seg.start_frame or 0, None if s_seg.end_frame is None else s_seg.end_frame + 1)])
@@ -799,7 +815,7 @@ def process_image(
 
     addition = image.data[:, s_in.additional_channel - 1] if s_in.additional_channel else None
     for result, (inten, life), projection in zip(group, values, projections, strict=True):
-        save_image_outputs(result, labels, projection, life, settings)
+        save_image_outputs(result, labels, settings)
         if several:
             (result.out_dir / READOUT_FILE).write_text(json.dumps(result.readout | {"image": image.name}, indent=2), encoding="utf-8")
         tiles_dir = result.out_dir / "tiles"
@@ -814,14 +830,27 @@ def process_image(
             additional=addition,
         )
         viewer.save(result.out_dir / "viewer.npz")  # the dashboard is written at the end of the run
-    if several:  # what the readouts share: the cells, and the image they were found in
+    if several:  # what the readouts share: the cells
         _write_labels(image_dir, labels, group[0])
-        write_tiff(image_dir / "intensity_projection.tif", proj, "YX", pixel_size)
     save_image_cells(group)
     return group
 
 
 # ---------------------------------------------------------------- several FLIM readouts of one image
+
+
+def _empty_bottom_rows(frame: np.ndarray) -> int:
+    """The number of rows at the bottom of a (C, Y, X) frame without any signal in any channel."""
+    rows = np.flatnonzero(np.any(np.asarray(frame).reshape(-1, frame.shape[-2], frame.shape[-1]) != 0, axis=(0, 2)))
+    return frame.shape[-2] if rows.size == 0 else frame.shape[-2] - 1 - int(rows[-1])
+
+
+def incomplete_last_frame(data: np.ndarray) -> bool:
+    """Whether the last frame of a (T, C, Y, X) time-lapse is incomplete: its bottom lines are empty, as when the
+    acquisition was stopped during that frame, while the frame before has signal there."""
+    if data.shape[0] < 2:
+        return False
+    return _empty_bottom_rows(data[-1]) > _empty_bottom_rows(data[-2])
 
 
 def chosen_readouts(settings: Settings, image: ImageData) -> list[dict]:
@@ -1040,10 +1069,11 @@ def _shared_events(group: list[ImageResult], settings: Settings) -> events.Event
     if len(group) == 1:
         return events.determine(traces[0][0], settings_of(group[0], settings).events, traces[0][1])
     steps = events.shared_transitions(traces, s.sensitivity)
-    ev = events.determine(traces[0][0], s, traces[0][1], found=[f for f, _ in steps])
-    seen = [f"{what} at frame {f} ({group[k].readout['name']})" for what, frame, given in (
+    ev = events.determine(traces[0][0], s, traces[0][1], found=[f for f, _ in steps], onset_traces=[t[0] for t in traces])
+    seen = [f"{what} at frame {frame} ({group[k].readout['name']})" for what, frame, given in (
         ("stimulation", ev.stimulation, s.stimulation_frame), ("calibration", ev.calibration, s.calibration_frame))
-        if frame is not None and given is None for f, k in steps if f == frame]
+        if frame is not None and given is None
+        for k in [next((k for f, k in steps if 0 <= f - frame <= events.ONSET_MAX_BACK), None)] if k is not None]
     if seen:
         log.info("Used for all readouts: %s", ", ".join(seen))
     return ev
@@ -1157,15 +1187,13 @@ def save_image_cells(group: list[ImageResult]) -> None:
         group[0].image_cells.to_csv(group[0].image_dir / "cells.tsv", sep="\t", index=False, float_format="%.6g")
 
 
-def save_image_outputs(result: ImageResult, labels, projection, lifetime, settings: Settings) -> None:
+def save_image_outputs(result: ImageResult, labels, settings: Settings) -> None:
+    """What the program reads again, and the tables. Since 0.1.0b9 not the images it does not need (the lifetime
+    time-lapse, the projection, the kymographs as TIFFs); with several readouts the segmentation is in the folder of
+    the image only."""
     d, px, fi = result.out_dir, result.pixel_size, result.frame_interval
-    _write_labels(d, labels, result)
-    write_tiff(d / "intensity_projection.tif", projection, "YX", px)
-    write_tiff(d / "weighted_lifetime.tif", np.nan_to_num(lifetime), "TYX", px, fi)
-    write_tiff(d / "kymograph.tif", result.kymo, "YX")
-    write_tiff(d / "kymograph_smoothed.tif", result.kymo_smoothed, "YX")
-    if result.additional is not None:
-        write_tiff(d / "kymograph_additional.tif", result.additional, "YX")
+    if not result.several:
+        _write_labels(d, labels, result)
     arrays = {"kymo": result.kymo} | ({"additional": result.additional} if result.additional is not None else {})
     np.savez_compressed(d / "traces.npz", **arrays)
     meta = {
@@ -1182,7 +1210,6 @@ def save_image_outputs(result: ImageResult, labels, projection, lifetime, settin
 
 def save_tables(result: ImageResult, settings: Settings) -> None:
     d = result.out_dir
-    write_tiff(d / "kymograph_sorted.tif", result.kymo[:, result.order], "YX")
     result.cells.to_csv(d / "cells.tsv", sep="\t", index=False, float_format="%.6g")
     (d / "events.json").write_text(json.dumps(result.events.to_dict(), indent=2))
     if settings.display.save_tables:
@@ -1299,8 +1326,10 @@ def write_screening_outputs(results: list[ImageResult], settings: Settings, out:
     have_positions = hits[["stage_x_(m)", "stage_y_(m)"]].notna().all(axis=None) if len(hits) else False
     chunks: list[pd.DataFrame] = []
     if len(hits) and have_positions:
-        stage.write_rgn(out / f"HITS_{run_name}.rgn", hits[["stage_x_(m)", "stage_y_(m)"]].to_numpy())
         size = max(1, sc.max_hits_per_rgn)
+        one = len(hits) <= size  # one .rgn file: the hit list and HITS_<name>.rgn are those of the route, not twice
+        if not one:
+            stage.write_rgn(out / f"HITS_{run_name}.rgn", hits[["stage_x_(m)", "stage_y_(m)"]].to_numpy())
         # the routes are chained: the first starts near the first tile of the scan, every next one near the end
         # of the previous one
         first_tile = known[0].tiles[0] if known[0].tiles else None
@@ -1314,10 +1343,16 @@ def write_screening_outputs(results: list[ImageResult], settings: Settings, out:
                 start = chunk[["stage_x_(m)", "stage_y_(m)"]].to_numpy()[-1]
             chunk = chunk.copy()
             chunk.insert(1, "visit_order", np.arange(1, len(chunk) + 1))
-            chunk.to_csv(out / f"hits_{a}-{b}.tsv", sep="\t", index=False, float_format="%.10g")
             xy = chunk[["stage_x_(m)", "stage_y_(m)"]].to_numpy()
-            stage.write_rgn(out / f"HITS_{run_name}_{a}-{b}.rgn", xy)
-            log.info("HITS_%s_%d-%d.rgn: %d positions, route %.1f mm%s", run_name, a, b, len(chunk),
+            rgn = f"HITS_{run_name}.rgn" if one else f"HITS_{run_name}_{a}-{b}.rgn"
+            if one:  # the hit list (in the order of the ranks) gets the visiting order
+                visits = dict(zip(chunk["rank"], chunk["visit_order"], strict=True))
+                all_hits.insert(1, "visit_order", all_hits["rank"].map(visits).astype("Int64"))
+                all_hits.to_csv(out / "hits.tsv", sep="\t", index=False, float_format="%.10g")
+            else:
+                chunk.to_csv(out / f"hits_{a}-{b}.tsv", sep="\t", index=False, float_format="%.10g")
+            stage.write_rgn(out / rgn, xy)
+            log.info("%s: %d positions, route %.1f mm%s", rgn, len(chunk),
                      1e3 * stage.path_length(xy, np.arange(len(xy))), " (optimized)" if sc.optimize_path and len(chunk) > 2 else "")
             chunks.append(chunk)
         tiles = [t for r in known for t in r.tiles]
