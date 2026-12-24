@@ -60,7 +60,7 @@ const S = {
   tbins: 50,  // lifetime bins of the density view
   ksort: "@response", kdesc: false, kzoom: 1, kstart: 0, rows: "all", sortCol: null, sortDir: 1, sx: D.display.sx || "mean_intensity", sy: D.display.sy || "@value", slogx: !!D.display.slogx, slogy: !!D.display.slogy, sclass: false, hlog: false,
   cllog: true,  // the histogram of the additional channel (classification) on a log axis: intensities are about log-normal
-  tool: "rect", showRoute: false, fillMetric: "", showOutl: true,
+  tool: "rect", shade: true, showRoute: false, fillMetric: "", showOutl: true,
   smoothxy: Math.max(0, Math.min(3, Math.round(D.display.smooth_xy ?? 1))),  // spatial smoothing of the lifetime colours
   // the second channel of the image (viewer.js): which one, its colours (per kind), lifetime range and brightness
   ch2: D.partner && D.partner.viewer && !D.viewer.additional ? "partner" : "additional", lutAdd: "gray", lutPartner: D.display.lut,
@@ -149,6 +149,7 @@ function lutRGB(v, out = [0, 0, 0]) {
 // the response window, when it is only part of the response (a 'frames' window): shown a little darker
 const partWindow = (ev) => ev.timed_window && ev.response && (ev.timed_window[0] !== ev.response[0] || ev.timed_window[1] !== ev.response[1]);
 function shadeWindows(ctx, P) {
+  if (!(MOVIE ? MOVIE_OPTS.shade : S.shade)) return;  // (timing colours, below the traces; a movie has its own choice)
   const ev = EV, block = (w, col) => {
     if (!w || !(w[1] > w[0])) return;
     const x0 = P.X((w[0] - 0.5) * FI), x1 = P.X((w[1] - 0.5) * FI);

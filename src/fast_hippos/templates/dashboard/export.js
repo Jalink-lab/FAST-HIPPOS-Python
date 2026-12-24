@@ -137,62 +137,83 @@ function ownToml({ image, readout }) {
   part(image, IMAGE_NAME); if (readout) part(readout, D.name);
   return L.join("\n") + "\n";
 }
-// what is changed since the results were made, a line each ('Stimulation frame: 5 → 6'): shown at Save to results
-function unsavedChanges() {
+// what is changed since the results were made, a line each ('Stimulation frame: 5 → 6') with the function that takes it
+// back (undoChange then updates the page). Shown at Save to results
+function changeList() {
   const o = JSON.parse(SCR0), p = SCR.params, q = o.params, out = [], yes = (v) => (v ? "yes" : "no");
   const num = (v) => (typeof v === "number" ? String(+v.toPrecision(4)) : v === null || v === undefined || v === "" ? "none" : String(v));
-  const add = (label, a, b) => { if (a !== b) out.push(`${label}: ${a} → ${b}`); };
+  const add = (label, a, b, undo) => { if (a !== b) out.push({ text: `${label}: ${a} → ${b}`, undo }); };
   const first = (pre, s) => (pre ? pre + s : s[0].toUpperCase() + s.slice(1));
-  const timing = (pre, a, b) => {
-    add(first(pre, "baseline only"), yes(a.baseline_only), yes(b.baseline_only));
-    if (!b.baseline_only) { add(first(pre, "stimulation frame"), num(a.stimulation), num(b.stimulation)); add(first(pre, "calibration frame"), num(a.calibration), num(b.calibration)); }
-    if (!pre) add("Margin", num(a.margin), num(b.margin));
+  // timing: a = as it was, b = as it is shown, e = the frames that are changed (b, or without the shared ones filled in)
+  const timing = (pre, a, b, e) => {
+    const back = (k) => () => {  // S stays before C: when only one of them went back past the other, both go back
+      e[k] = a[k];
+      if (e.stimulation !== null && e.calibration !== null && e.stimulation >= e.calibration) { e.stimulation = a.stimulation; e.calibration = a.calibration; }
+    };
+    add(first(pre, "baseline only"), yes(a.baseline_only), yes(b.baseline_only), () => { Object.assign(e, { baseline_only: a.baseline_only, stimulation: a.stimulation, calibration: a.calibration }); });
+    if (!b.baseline_only && !a.baseline_only) { add(first(pre, "stimulation frame"), num(a.stimulation), num(b.stimulation), back("stimulation")); add(first(pre, "calibration frame"), num(a.calibration), num(b.calibration), back("calibration")); }
+    if (!pre) add("Margin", num(a.margin), num(b.margin), () => { e.margin = a.margin; });
   };
   const gates = (pre, a, b) => {
-    const range = (g) => (g ? `${num(g[0])} – ${num(g[1])}` : "off"), dev = (v) => (v === null || v === undefined ? "off" : `≤ ${num(v)}`);
-    add(first(pre, "gate calibration − baseline"), range(a.baseline_calibration_diff), range(b.baseline_calibration_diff));
-    add(first(pre, "gate |baseline − population|"), dev(a.max_baseline_deviation), dev(b.max_baseline_deviation));
+    const range = (g) => (g ? `${num(g[0])} – ${num(g[1])}` : "off"), dev = (v) => (v === null || v === undefined ? "off" : `≤ ${num(v)}`), back = (k) => () => { b[k] = a[k]; };
+    add(first(pre, "gate calibration − baseline"), range(a.baseline_calibration_diff), range(b.baseline_calibration_diff), back("baseline_calibration_diff"));
+    add(first(pre, "gate |baseline − population|"), dev(a.max_baseline_deviation), dev(b.max_baseline_deviation), back("max_baseline_deviation"));
   };
-  add("Screen for hits", o.on ? "on" : "off", SCR.on ? "on" : "off");
-  timing("", o.ownFrames ? o.shared : o.events, sharedEvents());
+  add("Screen for hits", o.on ? "on" : "off", SCR.on ? "on" : "off", () => { SCR.on = o.on; });
+  timing("", o.ownFrames ? o.shared : o.events, sharedEvents(), sharedEvents());
   if (!SEVERAL) gates("", q, p);
-  else for (const [name, a, b] of [[READOUT, { ...o, gates: q }, { ...SCR, gates: p }], [D.partner.name, o.other, SCR.other]]) {
-    add(`${name}: frames of its own`, yes(a.ownFrames), yes(b.ownFrames));
-    if (b.ownFrames) timing(`${name}: `, a.events, withShared(b.events));
-    add(`${name}: quality gates of its own`, yes(a.ownGates), yes(b.ownGates));
-    if (b.ownGates) gates(`${name}: `, a.gates, b.gates);  // (shared gates follow by themselves)
+  else {
+    // (on in both: the frames themselves are listed, below)
+    const both = (x, y) => x && y, own = (on, e) => { const f = withShared(e); return on ? `S ${num(f.stimulation)}, C ${num(f.calibration)}` : "no"; };
+    if (!both(o.ownFrames, SCR.ownFrames)) add(`${READOUT}: frames of its own`, own(o.ownFrames, o.events), own(SCR.ownFrames, SCR.events), () => {  // (SCR.events stays the same object)
+      if (o.ownFrames) { SCR.shared = structuredClone(SCR.events); Object.assign(SCR.events, o.events); } else Object.assign(SCR.events, structuredClone(SCR.shared));
+      SCR.ownFrames = o.ownFrames;
+    });
+    if (SCR.ownFrames && o.ownFrames) timing(`${READOUT}: `, o.events, withShared(SCR.events), SCR.events);
+    add(`${READOUT}: quality gates of its own`, yes(o.ownGates), yes(SCR.ownGates), () => { SCR.ownGates = o.ownGates; Object.assign(p, pick(q, GATE_KEYS)); });
+    if (SCR.ownGates && o.ownGates) gates(`${READOUT}: `, q, p);  // (shared gates follow by themselves)
+    const name = D.partner.name, a = o.other, b = SCR.other;
+    if (!both(a.ownFrames, b.ownFrames)) add(`${name}: frames of its own`, own(a.ownFrames, a.events), own(b.ownFrames, b.events), () => { Object.assign(b, { ownFrames: a.ownFrames, events: a.events, touched: false }); });
+    if (b.ownFrames && a.ownFrames) timing(`${name}: `, a.events, withShared(b.events), b.events);
+    add(`${name}: quality gates of its own`, yes(a.ownGates), yes(b.ownGates), () => { Object.assign(b, { ownGates: a.ownGates, gates: a.gates }); });
+    if (b.ownGates && a.ownGates) gates(`${name}: `, a.gates, b.gates);
   }
-  const win = (v) => (v > 0 ? `${v} frames` : "full");
-  add("Response window", win(q.response_window), win(p.response_window));
-  add("Response window, position", ownValue(q.response_window_anchor), ownValue(p.response_window_anchor));
-  add("Response window, gap", num(q.response_window_margin), num(p.response_window_margin));
-  add("Time smoothing", num(q.smooth_traces), num(p.smooth_traces));
-  add("Time smoothing across S and C", yes(q.smooth_mode !== "segments"), yes(p.smooth_mode !== "segments"));
-  add("Rise time at", `${Math.round(q.rise_time_fraction * 100)} %`, `${Math.round(p.rise_time_fraction * 100)} %`);
-  add("Classify additional channel", yes(q.classify_additional_channel), yes(p.classify_additional_channel));
-  add("Additional channel", num(q.additional_channel_metric), num(p.additional_channel_metric));
-  if (p.classify_additional_channel) add("Additional channel, threshold", num(q.classification_threshold), num(p.classification_threshold));
-  add("Hits from", ...[o.mode, SCR.mode].map(m => (m === "selection" ? "my selection" : "criteria")));
+  const param = (label, k, show = num) => add(label, show(q[k]), show(p[k]), () => { p[k] = q[k]; });
+  param("Response window", "response_window", (v) => (v > 0 ? `${v} frames` : "full"));
+  param("Response window, position", "response_window_anchor", ownValue);
+  param("Response window, gap", "response_window_margin");
+  param("Time smoothing", "smooth_traces");
+  param("Time smoothing across S and C", "smooth_mode", (v) => yes(v !== "segments"));
+  param("Rise time at", "rise_time_fraction", (v) => `${Math.round(v * 100)} %`);
+  param("Classify additional channel", "classify_additional_channel", yes);
+  param("Additional channel", "additional_channel_metric");
+  if (p.classify_additional_channel) param("Additional channel, threshold", "classification_threshold");
+  add("Hits from", ...[o.mode, SCR.mode].map(m => (m === "selection" ? "my selection" : "criteria")), () => { SCR.mode = o.mode; });
   // criteria: the same ones left out, then a changed one next to what it was
   const text = (c) => `${c.logic} ${critText(c)}`, key = (c) => JSON.stringify([c.metric, c.op, c.value, c.op === "between" ? c.value2 : 0, c.logic, c.metric2, c.polygon, c.log_x, c.log_y]);
   const left = q.criteria.slice(), fresh = p.criteria.filter(c => { const i = left.findIndex(x => key(x) === key(c)); if (i >= 0) left.splice(i, 1); return i < 0; });
   for (const c of fresh) {
     const i = left.findIndex(x => x.metric === c.metric && x.metric2 === c.metric2), was = i < 0 ? null : left.splice(i, 1)[0];
-    out.push(!was ? `Criterion added: ${text(c)}` : text(was) === text(c) ? `Gate redrawn: ${text(c)}` : `Criterion: ${text(was)} → ${text(c)}`);
+    out.push({ text: !was ? `Criterion added: ${text(c)}` : text(was) === text(c) ? `Gate redrawn: ${text(c)}` : `Criterion: ${text(was)} → ${text(c)}`,
+      undo: () => { p.criteria.splice(p.criteria.indexOf(c), 1, ...(was ? [was] : [])); } });
   }
-  left.forEach(c => out.push(`Criterion removed: ${text(c)}`));
+  left.forEach(c => out.push({ text: `Criterion removed: ${text(c)}`, undo: () => { p.criteria.splice(Math.min(q.criteria.indexOf(c), p.criteria.length), 0, c); } }));
   const sorted = (k) => (k ? nameOf(fullKey(k)) : "cell number");
-  add("Sort hits by", sorted(q.sort_by), sorted(p.sort_by));
-  add("Order of the hits", ...[q, p].map(x => (x.sort_descending ? "highest first" : "lowest first")));
-  add("Positions per .rgn file", num(q.max_hits_per_rgn), num(p.max_hits_per_rgn)); add("Optimize path", yes(q.optimize_path), yes(p.optimize_path));
-  const set = (k) => new Set(k ? k.split(",").map(Number) : []), less = (a, b) => [...a].filter(i => !b.has(i)).length, cells = (n) => `${n} cell${n === 1 ? "" : "s"}`;
-  const man = set(MANUAL0), exc = set(EXCLUDED0), plus = less(SCR.manual, man), minus = less(man, SCR.manual);
-  if (SCR.mode === "selection" && plus) out.push(`Hits chosen by hand: ${cells(plus)} added`);
-  if (SCR.mode === "selection" && minus) out.push(`Hits chosen by hand: ${cells(minus)} removed`);
-  if (less(SCR.excluded, exc)) out.push(`Excluded: ${cells(less(SCR.excluded, exc))}`);
-  if (less(exc, SCR.excluded)) out.push(`No longer excluded: ${cells(less(exc, SCR.excluded))}`);
+  param("Sort hits by", "sort_by", sorted);
+  param("Order of the hits", "sort_descending", (v) => (v ? "highest first" : "lowest first"));
+  param("Positions per .rgn file", "max_hits_per_rgn"); param("Optimize path", "optimize_path", yes);
+  const set = (k) => new Set(k ? k.split(",").map(Number) : []), less = (a, b) => [...a].filter(i => !b.has(i)), cells = (l) => `${l.length} cell${l.length === 1 ? "" : "s"}`;
+  // cells that came into or left a set by hand
+  const members = (now, was, came, went) => {
+    const plus = less(now, was), minus = less(was, now);
+    if (plus.length) out.push({ text: came(cells(plus)), undo: () => plus.forEach(i => now.delete(i)) });
+    if (minus.length) out.push({ text: went(cells(minus)), undo: () => minus.forEach(i => now.add(i)) });
+  };
+  if (SCR.mode === "selection" && o.mode === "selection") members(SCR.manual, set(MANUAL0), (n) => `Hits chosen by hand: ${n} added`, (n) => `Hits chosen by hand: ${n} removed`);
+  members(SCR.excluded, set(EXCLUDED0), (n) => `Excluded: ${n}`, (n) => `No longer excluded: ${n}`);
   return out;
 }
+const unsavedChanges = () => changeList().map(c => c.text);
 // the same as text for a question ("" when nothing changed)
 function changesText() {
   const l = unsavedChanges();

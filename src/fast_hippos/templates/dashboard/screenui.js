@@ -20,7 +20,8 @@ const critText = (c) => FHScreen.isGate(c) ? `${c.op} the gate on ${critName(c.m
 const nameOpt = (k) => { const o = new Option(nameOf(k), k); o.title = tipOf(k); return o; };
 const critOpt = (k) => { const o = new Option(critName(k), k); o.title = tipOf(fullKey(k)); return o; };
 
-const screeningModified = () => screenState() !== SCR0 || (SCR.mode === "selection" && manualKey() !== MANUAL0) || excludedKey() !== EXCLUDED0;
+// (what is listed is what counts: not e.g. a frame that was changed and changed back, or settings that are not in use)
+const screeningModified = () => changeList().length > 0;
 let setScreenOn = () => {};  // shows the screen-for-hits switch (set in initScreening)
 let eventsTouched = ARRIVED_TOUCHED;  // (changed on the page of the other readout, just before)
 SCR.version = 0;
@@ -293,7 +294,23 @@ function initScreening() {
   $("clearmanual").onclick = () => { const n = SCR.manual.size; SCR.manual.clear(); recompute(); $("manmsg").textContent = `hits ${n} → 0`; };
   $("scrreset").onclick = async () => {  // back to the results: the settings and the excluded cells
     if (!await fhConfirm(`Undo ${unsavedChanges().length === 1 ? "this change" : "these changes"}?${changesText()}\n\nThe page then shows the saved results again.`, { ok: "Undo changes" })) return;
-    SAVE_MSG = ""; const o = JSON.parse(SCR0); SCR.excluded = new Set(EXCLUDED0 ? EXCLUDED0.split(",").map(Number) : []); excludedUI(); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); resetTiming(); Object.assign(SCR, { ownGates: o.ownGates, other: o.other }); fillParams(); recompute(); };
+    restoreAll(); showScreening(); };
+  const restoreAll = () => {
+    SAVE_MSG = ""; const o = JSON.parse(SCR0); SCR.excluded = new Set(EXCLUDED0 ? EXCLUDED0.split(",").map(Number) : []); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); resetTiming(); Object.assign(SCR, { ownGates: o.ownGates, other: o.other }); };
+  // the fields of the panels after an undo: they show the settings as they now are
+  const showScreening = () => { excludedUI(); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); fillParams(); recompute(); };
+  // the ↺ of one line in the list of changes: that change only
+  $("savepop").onclick = (ev) => {
+    const b = ev.target.closest("[data-undo]"), c = b && changeList().find(x => x.text === b.dataset.undo); if (!c) return;
+    c.undo(); SAVE_MSG = "";
+    // a timing that is again that of the results counts as not touched (Save to results then leaves the frames as they were)
+    const o = JSON.parse(SCR0), same = (x, y) => ["stimulation", "calibration", "baseline_only", "margin"].every(k => x[k] === y[k]);
+    if (SCR.ownFrames === o.ownFrames && same(e, o.events)) { Object.assign(e, o.events); eventsTouched = false; }
+    if (SEVERAL && same(sharedEvents(), o.ownFrames ? o.shared : o.events)) { SCR.sharedTouched = false; if (o.ownFrames === SCR.ownFrames) SCR.shared = o.shared; }
+    if (SEVERAL && SCR.other.ownFrames && o.other.ownFrames && same(SCR.other.events, o.other.events)) Object.assign(SCR.other, { events: o.other.events, touched: false });
+    if (!changeList().length) restoreAll();  // (the last one: exactly as the page was opened)
+    showScreening();
+  };
   const readOut = () => { p.sort_by = $("sortby").value || null; p.sort_descending = $("sortdir").value === "1"; p.max_hits_per_rgn = Math.max(1, numOrNull($("chunk")) ?? 1000); p.optimize_path = $("optpath").checked;
     if (SCR.route) { SCR.route.stale = true; clearTimeout(readOut.t); readOut.t = setTimeout(() => computeRoute(false), 500); }  // a new route right away
     updateScreenUI(); invalidate("viewerHov"); };
@@ -370,7 +387,8 @@ function saveUI(msg) {
   $("savebar").classList.toggle("changed", changed); $("applymsg").hidden = !changed && !SAVE_MSG; $("scrreset").hidden = !changed;
   $("applymsg").textContent = SAVE_MSG || (list.length > 1 ? `${list.length} unsaved changes` : "unsaved changes"); $("applymsg").title = SAVE_MSG;
   $("scrapply").title = changed ? "" : what;  // (with changes, the list below the button says it)
-  $("savepop").innerHTML = changed ? `<b>Not in the results yet</b><ul>${(list.length ? list : ["Settings of the screening"]).map(l => `<li>${esc(l)}</li>`).join("")}</ul><span class="muted">${what}</span>` : "";
+  const line = (l) => `<li><span>${esc(l)}</span><button type="button" class="small" data-undo="${esc(l)}" title="Undo only this change" aria-label="Undo: ${esc(l)}">↺</button></li>`;
+  $("savepop").innerHTML = changed ? `<b>Not in the results yet</b><ul>${list.map(line).join("")}</ul><span class="muted">${what}</span>` : "";
 }
 function updateScreenUI() {
   if (typeof tcolChoices === "function") tcolChoices();

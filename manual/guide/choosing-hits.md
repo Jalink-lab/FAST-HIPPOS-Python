@@ -212,4 +212,5 @@ that a later *Re-analyze this series* or *Run analysis* uses them too.
 
 !!! tip "Changed your mind?"
     **↺ Undo changes**, next to *↻ Save to results*, brings back the saved results: the timing, the screening settings and
-    the excluded cells. It is there when something changed, and first shows what it will undo.
+    the excluded cells. It is there when something changed, and first shows what it will undo. To take back a single
+    change, hover over *↻ Save to results* and click **↺** behind it in the list.

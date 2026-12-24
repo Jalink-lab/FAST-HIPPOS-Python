@@ -217,6 +217,7 @@ function initTraces() {
   $("tmode").value = S.tmode; $("tmode").onchange = () => { S.tmode = $("tmode").value; showBins(); othersDimmed = dimOthers(); invalidate("traces", "tracesSel"); };
   if (![25, 50, 100].includes(S.tbins)) S.tbins = 50;
   $("tbins").value = String(S.tbins); $("tbins").onchange = () => { S.tbins = +$("tbins").value; invalidate("traces"); }; showBins();
+  $("tshade").checked = S.shade; $("tshade").onchange = () => { S.shade = $("tshade").checked; invalidate("traces", "tracesSel", "cell"); };
   $("tcol").value = S.tcol; $("tcol").onchange = () => { S.tcol = $("tcol").value; invalidate("traces", "tracesSel"); outlinesChanged(); };
   tcolChoices();
 }

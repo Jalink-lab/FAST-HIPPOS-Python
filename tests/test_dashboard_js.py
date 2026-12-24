@@ -121,7 +121,7 @@ def test_excluded_cells_do_not_count_in_the_population_baseline(js, data):
 def test_unsaved_changes_are_listed():
     """What Save to results would save, a line per change; nothing when nothing changed."""
     source = resources.files("fast_hippos").joinpath("templates", "dashboard", "export.js").read_text(encoding="utf-8")
-    start = source.index("function unsavedChanges()")
+    start = source.index("function changeList()")
     ctx = py_mini_racer.MiniRacer()
     ctx.eval("""
       const SEVERAL = false, READOUT = "", MANUAL0 = "", EXCLUDED0 = "1,2", nameOf = (k) => k, fullKey = (k) => k, ownValue = (v) => v;
@@ -130,13 +130,22 @@ def test_unsaved_changes_are_listed():
       const start = () => ({ on: true, mode: "criteria", ownFrames: false, events: { stimulation: 5, calibration: 25, baseline_only: false, margin: 1 },
         params: { baseline_calibration_diff: [0.5, 1], max_baseline_deviation: null, rise_time_fraction: 0.8, criteria: [crit("a", 1), crit("b", 2)], sort_by: null } });
       const SCR0 = JSON.stringify(start()), SCR = Object.assign(start(), { manual: new Set(), excluded: new Set([1, 2]) });
-    """ + source[start:source.index("\n}\n", start) + 3])
+    """ + source[start:source.index("// the same as text for a question", start)])
     assert json.loads(ctx.eval("JSON.stringify(unsavedChanges())")) == []
     ctx.eval("""SCR.events.stimulation = 6; SCR.params.baseline_calibration_diff = null; SCR.params.criteria = [crit("a", 1.5), crit("c", 3)];
       SCR.excluded = new Set([2, 7, 8]);""")
     assert json.loads(ctx.eval("JSON.stringify(unsavedChanges())")) == [
         "Stimulation frame: 5 → 6", "Gate calibration − baseline: 0.5 – 1 → off", "Criterion: AND a > 1 → AND a > 1.5",
         "Criterion added: AND c > 3", "Criterion removed: AND b > 2", "Excluded: 2 cells", "No longer excluded: 1 cell"]
+    # one line taken back: the others stay; all of them, in any order: the results again
+    ctx.eval('changeList().find(c => c.text.startsWith("Stimulation")).undo()')
+    left = json.loads(ctx.eval("JSON.stringify(unsavedChanges())"))
+    assert len(left) == 6 and not any(x.startswith("Stimulation") for x in left)
+    ctx.eval("for (let n = 0; n < 20 && changeList().length; n++) changeList().pop().undo();")
+    assert json.loads(ctx.eval("JSON.stringify([unsavedChanges(), JSON.stringify(SCR.params) === JSON.stringify(start().params), [...SCR.excluded].sort()])")) == [[], True, [1, 2]]
+    # S never ends up after C: 5/25 -> 26/28, the calibration back alone would be 26/25
+    ctx.eval("SCR.events.stimulation = 26; SCR.events.calibration = 28; changeList().find(c => c.text.startsWith('Calibration')).undo()")
+    assert json.loads(ctx.eval("JSON.stringify([SCR.events.stimulation, SCR.events.calibration])")) == [5, 25]
 
 
 def test_dashboard_javascript_compiles():

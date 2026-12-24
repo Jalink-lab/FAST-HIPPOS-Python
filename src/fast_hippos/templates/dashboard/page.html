@@ -70,6 +70,7 @@
       <label class="slider" title="Mean over ± this many frames (1 = 3 frames): traces, image colours and cell values (so the hits)">Time smoothing <input id="sm" type="range" min="0" max="10" step="1"><span id="smv" class="val"></span></label>
       <label title="Smooth baseline, response and calibration separately, so the steps at S and C stay sharp; off: a plain moving mean"><input type="checkbox" id="smm"> not across S and C</label>
       <label title="Show the traces as measured (raw), or averaged over neighbouring frames (smoothed, see time smoothing)">Show<kbd class="key">S</kbd> <select id="tsrc"><option value="raw">raw</option><option value="smoothed">smoothed</option></select></label>
+      <label title="Colour the baseline, response and calibration behind the traces; off: also not in the saved figure"><input type="checkbox" id="tshade"> timing colours</label>
     </div>
   </section>
   <section class="panel kymo">

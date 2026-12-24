@@ -20,7 +20,8 @@ screening is off). Below it: the lookup table (colour scales, and single colours
 cyan, magenta or yellow, for an [overlay](#image)) and the lifetime range of the images, which cells are shown, and how
 to select (box or lasso). **↻ Save to results** saves the timing, the screening settings and the excluded cells to the
 results; it is filled, with the number of *unsaved changes*, when there is something to save. Hover over it for the list
-of changes, or click *unsaved changes*; **↺ Undo changes** takes them all back (see
+of changes, or click *unsaved changes*; **↺** behind a change takes only
+that one back, **↺ Undo changes** all of them (see
 [Save to results](choosing-hits.md#save-to-results)). *Files ▾* lists the files of the image and its run: tables, `.rgn`
 files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
 overview of the experiment, *▦ Grid* shows or hides the grid lines of the plots (in all dashboards and overviews),
@@ -125,7 +126,8 @@ the median of each group with bands that hold 50 % and 80 % of the cells (**band
 - **hits only** or **non-hits only**: only that group.
 
 The choices with hits are greyed out when screening is off. The text next to the title names the bands of the
-bands view. The coloured backgrounds mark the baseline (blue), the response (orange) and the calibration (green).
+bands view. The coloured backgrounds mark the baseline (blue), the response (orange) and the calibration (green);
+untick **timing colours** for a plain background, also in the saved figure.
 
 - **lines**: with many cells the lines are thin and partly transparent, so that the bundle stays readable and the
   page stays fast.

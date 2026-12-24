@@ -22,7 +22,9 @@ Excluded cells disappear from all plots and can be taken back; Save to results i
 - **↻ Save to results** is in the top bar, always in view, and says when there are **unsaved changes**: hover over it for
   the list. The question before saving lists them too.
 - **↺ Undo changes**, next to it, goes back to the saved results, after showing what it will undo. It replaces *Reset* in
-  the Screening pane.
+  the Screening pane. **↺** behind a change in the list undoes only that one.
+- **timing colours**, below the traces, switches the coloured backgrounds of the baseline, response and calibration off,
+  also in the saved figure. Movies have the same choice.
 - **Timing** is next to the table instead of over the full width, with fewer fields: the time smoothing is only under
   the traces, and the rise time is with the hit criteria. *reset* is only there after a change.
 - **Screening**: the quality gates, the criteria and the output are side by side, each as wide as it needs.

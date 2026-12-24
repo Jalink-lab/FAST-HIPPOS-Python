@@ -3,7 +3,7 @@
 // selection, scroll position) only across a reload of the tab, e.g. after 'Apply to run' (sessionStorage).
 const PERSIST_KEY = "fast-hippos:" + location.pathname;
 const DISPLAY_KEYS = ["lut", "dmin", "dmax", "bright", "isrc", "outl", "tsrc", "show", "tcol", "tmode", "tbins", "ksort", "kdesc", "rows",
-  "sortCol", "sortDir", "sx", "sy", "slogx", "slogy", "sclass", "hlog", "cllog", "tool", "showRoute", "fillMetric", "showOutl", "smoothxy", "fps", "layer",
+  "sortCol", "sortDir", "sx", "sy", "slogx", "slogy", "sclass", "hlog", "cllog", "tool", "showRoute", "fillMetric", "showOutl", "smoothxy", "fps", "layer", "shade",
   "ch2", "lutAdd", "lutPartner", "dmin2", "dmax2", "bright2"];
 function readStore(store) { try { return JSON.parse(store.getItem(PERSIST_KEY) || "null"); } catch { return null; } }
 function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.stringify(value)); } catch { /* storage unavailable */ } }
@@ -27,7 +27,7 @@ function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.string
 // image keeps showing the same: what was the second channel (the other readout) is now the first, and the other way
 // round, each with its own colours, range and brightness; frame, zoom and selection stay.
 const CARRY_KEY = "fh-readout-carry";
-const CARRY_DISPLAY = ["isrc", "outl", "showOutl", "smoothxy", "show", "tool", "tmode", "tcol", "tsrc", "fps", "lutAdd", "ch2", "layer"];
+const CARRY_DISPLAY = ["shade", "isrc", "outl", "showOutl", "smoothxy", "show", "tool", "tmode", "tcol", "tsrc", "fps", "lutAdd", "ch2", "layer"];
 function nextReadout() {  // R: the dashboard of the next readout (with two: the other one)
   const i = D.readouts.findIndex(r => r.current);
   carryToReadout(D.readouts[(i + 1) % D.readouts.length].href);

@@ -206,7 +206,7 @@ function movieTraces(t) {  // the traces up to frame t, as the panel shows them 
   if (area) { x.save(); x.setTransform(TP.dpr, 0, 0, TP.dpr, 0, 0); TP.clip(x); strokeArea(x, area.map(([s, v]) => [TP.X(s), TP.Y(v)])); x.restore(); }
   return c;
 }
-const MOVIE_OPTS = { stamp: true, outlines: false, area: false };
+const MOVIE_OPTS = { stamp: true, outlines: false, area: false, shade: true };
 const OUTLINE_NAMES = { none: "of the selected cells", hits: "of the hits", all: "of all cells" };
 function movieFrame(what, t) {
   return (async () => {
@@ -237,7 +237,8 @@ function movieDialog() {
       <div class="mrow"><span>as</span>${[["mp4", "MP4"], ["gif", "GIF"], ["tiff", "TIFF stack (Fiji)"]].map(([k, v]) => `<label><input type="radio" name="mfmt" value="${k}"${k === fmt0 ? " checked" : ""}> ${v}</label>`).join("")}</div>
       <div class="mrow"><label><input type="checkbox" id="mstamp" checked> time in the image</label>
         <label title="The outlines that the image shows now (Outlines, below the image)"><input type="checkbox" id="moutl"> cell outlines (${S.showOutl ? OUTLINE_NAMES[S.outl] : "off in the image now"})</label>
-        ${areaIn ? `<label title="The dashed area that you drew to select cells"><input type="checkbox" id="marea"> selection area in the ${areaIn} (dashed)</label>` : ""}</div>
+        ${areaIn ? `<label title="The dashed area that you drew to select cells"><input type="checkbox" id="marea"> selection area in the ${areaIn} (dashed)</label>` : ""}
+        <label title="The colours of the baseline, response and calibration behind the traces"><input type="checkbox" id="mshade"${S.shade ? " checked" : ""}> timing colours</label></div>
       <p class="muted">The image as the viewer shows it (colours, channels, Cells), whole; the traces as the Traces panel shows them. The size is that on the screen.</p>
       <p id="mprog" class="muted"></p></div>
     <div class="fh-dlg-btns"><button type="button" id="mcancel">Cancel</button><button type="button" id="mgo" class="primary">Save movie</button></div>`;
@@ -246,7 +247,7 @@ function movieDialog() {
   el("moutl").checked = S.showOutl && remembered("outlines"); if (areaIn) el("marea").checked = remembered("area");
   const choices = () => {  // what is not in the movie has no choices
     const what = d.querySelector('input[name="mwhat"]:checked').value;
-    el("mstamp").disabled = what === "traces"; el("moutl").disabled = what === "traces" || !S.showOutl;
+    el("mstamp").disabled = what === "traces"; el("moutl").disabled = what === "traces" || !S.showOutl; el("mshade").disabled = what === "image";
     if (areaIn) el("marea").disabled = what !== "both" && what !== areaIn;
   };
   d.querySelectorAll('input[name="mwhat"]').forEach(r => { r.onchange = choices; }); choices();
@@ -258,7 +259,7 @@ function movieDialog() {
     const what = d.querySelector('input[name="mwhat"]:checked').value, fmt = d.querySelector('input[name="mfmt"]:checked').value;
     const a = Math.max(0, Math.min(T - 1, Math.round(+d.querySelector("#mfrom").value))), b = Math.max(a, Math.min(T - 1, Math.round(+d.querySelector("#mto").value)));
     const fps = Math.max(1, Math.min(60, +d.querySelector("#mfps").value || 10));
-    Object.assign(MOVIE_OPTS, { stamp: el("mstamp").checked, outlines: el("moutl").checked, area: !!areaIn && el("marea").checked });
+    Object.assign(MOVIE_OPTS, { stamp: el("mstamp").checked, outlines: el("moutl").checked, area: !!areaIn && el("marea").checked, shade: el("mshade").checked });
     try {
       localStorage.setItem("fh-movie_format", fmt);
       if (S.showOutl) localStorage.setItem("fh-movie_outlines", MOVIE_OPTS.outlines ? "1" : "0");

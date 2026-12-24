@@ -40,7 +40,8 @@ they show at that moment: the same colours, ranges, selection and choices.
   **SVG** keeps lines, points and text as such, so that they stay sharp at any size and can be edited in Illustrator or
   Inkscape; images in it (the lifetime image, the kymograph, a density view) stay pictures. Which of the two a click
   gives is set under *Figures and movies* on the Export page; ++shift++ + click gives the other one. A dashboard or
-  overview opened directly from its folder, without the window, saves PNG unless it is shift-clicked.
+  overview opened directly from its folder, without the window, saves PNG unless it is shift-clicked. For traces on a
+  plain background, untick *timing colours* below them first.
 - **🎞** in the title bar of the image of a dashboard saves the time-lapse as a movie:
     - **the image**: the whole image as the viewer shows it (colours, channels, side by side, *Cells*), with
       the scale bar and the colour bar, and optionally the time at the top left and the cell outlines that the viewer
@@ -50,7 +51,8 @@ they show at that moment: the same colours, ranges, selection and choices.
     - **both side by side**: the image on the left, the traces on the right at the same height.
 
     When an area was drawn to select cells (++shift++ + drag, in the traces or the image), *selection area* shows it in
-    the movie, dashed. The dialog also sets the first and last frame and the speed (frames per second). The size is that on the screen:
+    the movie, dashed. *timing colours* are the coloured backgrounds of the baseline, response and calibration in the
+    traces. The dialog also sets the first and last frame and the speed (frames per second). The size is that on the screen:
     a larger window gives a larger movie. The formats:
 
     | Format | |
