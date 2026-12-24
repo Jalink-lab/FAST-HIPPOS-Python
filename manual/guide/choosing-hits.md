@@ -211,4 +211,5 @@ After applying, the dashboard reloads with the new results, and the FAST-HIPPOS 
 that a later *Re-analyze this series* or *Run analysis* uses them too.
 
 !!! tip "Changed your mind?"
-    *Reset* (top right of the Screening pane) brings back the settings with which the dashboard was made.
+    **↺ Undo changes**, next to *↻ Save to results*, brings back the saved results: the timing, the screening settings and
+    the excluded cells. It is there when something changed, and first shows what it will undo.

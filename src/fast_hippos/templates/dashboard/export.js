@@ -193,6 +193,11 @@ function unsavedChanges() {
   if (less(exc, SCR.excluded)) out.push(`No longer excluded: ${cells(less(exc, SCR.excluded))}`);
   return out;
 }
+// the same as text for a question ("" when nothing changed)
+function changesText() {
+  const l = unsavedChanges();
+  return l.length ? `\n\nChanged:\n${l.slice(0, 12).map(x => "  • " + x).join("\n")}${l.length > 12 ? `\n  … and ${l.length - 12} more` : ""}` : "";
+}
 async function applyTo(scope) {
   const dashboard = decodeURIComponent(location.pathname.replace(/^\/files\//, ""));
   let info = null, lock = null;
@@ -209,7 +214,7 @@ async function applyTo(scope) {
     + (SCR.excluded.size ? `; ${SCR.excluded.size} cells excluded` : "");
   const aloneNote = "Segmentation and traces are kept, so this takes seconds; this dashboard reloads when it is done. The other images of the "
     + "experiment do not change: the FAST-HIPPOS window takes these settings over for the images analyzed next (and for Re-analyze all series).";
-  const diffs = unsavedChanges(), changedNote = diffs.length ? `\n\nChanged:\n${diffs.slice(0, 12).map(l => "  • " + l).join("\n")}${diffs.length > 12 ? `\n  … and ${diffs.length - 12} more` : ""}` : "";
+  const changedNote = changesText();
   let toml, manual = null;
   if (scope === "image") {
     const own = ownSettings(), lines = [...describeOwn(own.image), ...describeOwn(own.readout).map(l => `${READOUT}: ${l}`)];
@@ -242,7 +247,7 @@ async function applyTo(scope) {
         + "This dashboard reloads when it is done.\n\nContinue?", { ok: "Save for all series" })) return;
     ({ toml, manual } = screeningToml());
   }
-  const btns = [$("scrapply"), $("scrapplyimg")];
+  const btns = [$("scrapply"), $("scrapplyimg"), $("scrreset")];
   btns.forEach(b => { b.disabled = true; }); saveUI("starting…");
   let run;
   // the excluded cells of this image (whatever the scope): written next to its results, or removed when none are left

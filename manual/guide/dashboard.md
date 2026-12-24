@@ -20,7 +20,7 @@ screening is off). Below it: the lookup table (colour scales, and single colours
 cyan, magenta or yellow, for an [overlay](#image)) and the lifetime range of the images, which cells are shown, and how
 to select (box or lasso). **↻ Save to results** saves the timing, the screening settings and the excluded cells to the
 results; it is filled, with the number of *unsaved changes*, when there is something to save. Hover over it for the list
-of changes, or click *unsaved changes* (see
+of changes, or click *unsaved changes*; **↺ Undo changes** takes them all back (see
 [Save to results](choosing-hits.md#save-to-results)). *Files ▾* lists the files of the image and its run: tables, `.rgn`
 files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
 overview of the experiment, *▦ Grid* shows or hides the grid lines of the plots (in all dashboards and overviews),

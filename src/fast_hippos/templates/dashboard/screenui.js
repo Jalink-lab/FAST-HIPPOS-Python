@@ -291,7 +291,9 @@ function initScreening() {
   $("addsel").onclick = () => byHand(() => S.sel.forEach(i => SCR.manual.add(i)));
   $("remsel").onclick = () => byHand(() => S.sel.forEach(i => SCR.manual.delete(i)));
   $("clearmanual").onclick = () => { const n = SCR.manual.size; SCR.manual.clear(); recompute(); $("manmsg").textContent = `hits ${n} → 0`; };
-  $("scrreset").onclick = () => { const o = JSON.parse(SCR0); SCR.excluded = new Set(EXCLUDED0 ? EXCLUDED0.split(",").map(Number) : []); excludedUI(); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); resetTiming(); Object.assign(SCR, { ownGates: o.ownGates, other: o.other }); fillParams(); recompute(); };
+  $("scrreset").onclick = async () => {  // back to the results: the settings and the excluded cells
+    if (!await fhConfirm(`Undo ${unsavedChanges().length === 1 ? "this change" : "these changes"}?${changesText()}\n\nThe page then shows the saved results again.`, { ok: "Undo changes" })) return;
+    SAVE_MSG = ""; const o = JSON.parse(SCR0); SCR.excluded = new Set(EXCLUDED0 ? EXCLUDED0.split(",").map(Number) : []); excludedUI(); Object.assign(e, o.events); Object.assign(p, o.params); SCR.mode = o.mode; SCR.on = o.on; SCR.manual = new Set(MANUAL0 ? MANUAL0.split(",").map(Number) : []); setSrc(SCR.mode); renderCriteria(); $("manmsg").textContent = ""; setScreenOn(); resetTiming(); Object.assign(SCR, { ownGates: o.ownGates, other: o.other }); fillParams(); recompute(); };
   const readOut = () => { p.sort_by = $("sortby").value || null; p.sort_descending = $("sortdir").value === "1"; p.max_hits_per_rgn = Math.max(1, numOrNull($("chunk")) ?? 1000); p.optimize_path = $("optpath").checked;
     if (SCR.route) { SCR.route.stale = true; clearTimeout(readOut.t); readOut.t = setTimeout(() => computeRoute(false), 500); }  // a new route right away
     updateScreenUI(); invalidate("viewerHov"); };
@@ -299,8 +301,8 @@ function initScreening() {
   $("route").onclick = () => computeRoute(); $("vroute2").checked = S.showRoute;
   $("vroute2").onchange = () => { S.showRoute = $("vroute2").checked; $("vroute").checked = S.showRoute; invalidate("viewerHov"); };
   $("scrtoml").onclick = exportTOML;
-  if (window.FH_GUI) { $("savebar").hidden = false; $("savebar").onmouseenter = $("savebar").onfocusin = () => $("savepop").classList.toggle("atleft", $("savebar").getBoundingClientRect().right < 440);
-    for (const [id, scope] of [["scrapply", "all"], ["scrapplyimg", "image"]]) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
+  $("savebar").hidden = false; $("savebar").onmouseenter = $("savebar").onfocusin = () => $("savepop").classList.toggle("atleft", $("savebar").getBoundingClientRect().right < 440);
+  if (window.FH_GUI) { for (const [id, scope] of [["scrapply", "all"], ["scrapplyimg", "image"]]) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
   $("hitstsv").onclick = exportHitsTSV; $("hitsrgn").onclick = exportHitsRGN; $("hitsrgn").disabled = !HAS_ABS || !SCR.on;
   initTimeline(); fillParams();
   new ResizeObserver(() => updateScreenUI()).observe(body);
@@ -358,14 +360,14 @@ function gateRow(c, k) {
   row._k = k; return row;
 }
 // the save button in the top bar: filled, with a note, while there are changes that are not in the results. SAVE_MSG: what
-// a running save says. (A page opened without the FAST-HIPPOS window cannot save: the note is then in the Screening pane)
+// a running save says. (A page opened without the FAST-HIPPOS window cannot save: it has the note and Undo changes only)
 let SAVE_MSG = "";
 function saveUI(msg) {
   if (msg !== undefined) SAVE_MSG = msg;
   const changed = screeningModified();
-  $("scrmod").textContent = changed && !window.FH_GUI ? "changed — not yet in the run output" : "";
-  const list = changed ? unsavedChanges() : [], what = "Redoes the hit list, .rgn files and dashboard with the settings of this page (seconds)";
-  $("savebar").classList.toggle("changed", changed); $("applymsg").hidden = !changed && !SAVE_MSG;
+  const list = changed ? unsavedChanges() : [], what = window.FH_GUI ? "Save to results redoes the hit list, .rgn files and dashboard with the settings of this page (seconds)."
+    : "To save them, open this dashboard from the FAST-HIPPOS window.";
+  $("savebar").classList.toggle("changed", changed); $("applymsg").hidden = !changed && !SAVE_MSG; $("scrreset").hidden = !changed;
   $("applymsg").textContent = SAVE_MSG || (list.length > 1 ? `${list.length} unsaved changes` : "unsaved changes"); $("applymsg").title = SAVE_MSG;
   $("scrapply").title = changed ? "" : what;  // (with changes, the list below the button says it)
   $("savepop").innerHTML = changed ? `<b>Not in the results yet</b><ul>${(list.length ? list : ["Settings of the screening"]).map(l => `<li>${esc(l)}</li>`).join("")}</ul><span class="muted">${what}</span>` : "";

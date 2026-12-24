@@ -109,7 +109,6 @@ details.menu a { color: var(--text); text-decoration: none; padding: 2px 6px; bo
 .fbar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
 .fbar.f0 { background: color-mix(in srgb, var(--muted) 35%, transparent); } .fbar.f1 { background: color-mix(in srgb, var(--ok) 45%, transparent); } .fbar.f2 { background: color-mix(in srgb, var(--hit) 55%, transparent); }
 .flab { position: relative; padding-left: 6px; font-size: 11px; color: var(--text); white-space: nowrap; } .flab b { color: var(--text); }
-.modified { color: var(--hover); font-size: 12px; }
 
 /* cell card */
 /* (a fixed height: the panels below it stay where they are while cells are hovered) */
