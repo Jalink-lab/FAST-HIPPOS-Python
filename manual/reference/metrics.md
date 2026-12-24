@@ -55,7 +55,7 @@ In `cells.tsv` and in the Cells table of the dashboard; not for criteria.
 
 ## Column names of earlier versions
 
-Before version 0.1.0b3 the columns had other names. FAST-HIPPOS reads settings files and results of earlier versions with the new names (re-applying an image writes its tables with them); scripts of your own that read the tables need the new names.
+Before version 0.1.0b3 the columns had other names. FAST-HIPPOS reads settings files and results of earlier versions with the new names (re-analyzing an image writes its tables with them); scripts of your own that read the tables need the new names.
 
 | Before 0.1.0b3 | Now |
 |---|---|

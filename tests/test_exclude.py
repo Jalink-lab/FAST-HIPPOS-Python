@@ -1,7 +1,8 @@
 """Cells excluded by hand in a dashboard (excluded_cells.tsv in the folder of the image): never valid, so never a hit,
-left out of the statistics, marked in the tables; a re-apply keeps them, a new analysis does not."""
+left out of the statistics, marked in the tables; a re-analysis keeps them, a new analysis does not."""
 
 import pandas as pd
+import pytest
 
 from fast_hippos import screening
 from fast_hippos.config import Criterion, Settings
@@ -29,6 +30,7 @@ def test_excluded_cells_are_no_hits_and_not_valid(tmp_path):
     ex = cells["cell"].isin(gone)
     assert (cells.loc[ex, "excluded"] == 1).all() and (cells.loc[~ex, "excluded"] == 0).all()
     assert not cells.loc[ex, "valid"].any() and not cells.loc[ex, "hit"].any()
+    assert (cells["baseline"] - cells["baseline_offset_from_population"]).iloc[0] == pytest.approx(cells.loc[~ex, "baseline"].mean(), abs=1e-4)
     assert int(again.cells["hit"].sum()) == len(hits) - 2
     assert not set(gone) & set(pd.read_csv(out / "hits.tsv", sep="\t")["cell"])
     run(s)  # a new analysis (other cells, other numbers): the list goes with the previous run

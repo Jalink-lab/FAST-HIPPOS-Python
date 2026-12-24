@@ -97,14 +97,13 @@ def dashboard_shots(page: Page, base: str, out: Path, want) -> None:
     page.wait_for_timeout(800)
     if want("dash_screening"):
         save(scr, "dash_screening")
-    for name, title in (("dash_timing", "Timing"), ("dash_gates", "Quality gates"), ("dash_output", "Output"),
-                        ("dash_criteria", "Hits from")):
-        if want(name):
-            box = scr.locator("fieldset, .box, .blk, section, div", has=page.locator(f"text=/^{title}/i")).last
-            save(box, name)
-    page.click("#scrtoggle")
     # the top bar stays in place (it is sticky): over a panel taller than the window it would cover the panel title
     page.add_style_tag(content=".toolbar { position: static !important; }")
+    for name, css in (("dash_timing", ".panel.timingp"), ("dash_gates", ".card.gates"), ("dash_output", ".card.output"),
+                      ("dash_criteria", ".card.crits")):
+        if want(name):
+            save(page.locator(css), name)
+    page.click("#scrtoggle")
     for name, title in (("dash_image", "Image"), ("dash_traces", "Traces"), ("dash_kymograph", "Kymograph"),
                         ("dash_distribution", "Distribution"), ("dash_scatter", "Scatter"), ("dash_cells", "Cells")):
         if want(name):

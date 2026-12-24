@@ -25,7 +25,7 @@ def js():
       function run(a) {
         const K = f32(a.K), A = a.A ? f32(a.A) : null;
         const Ks = FHScreen.smooth(K, a.T, a.N, a.p.smooth_traces, FHScreen.segmentStarts(a.ev, a.p.smooth_mode, FHScreen.populationMedian(K, a.T, a.N)));
-        const m = FHScreen.metrics(Ks, a.T, a.N, a.ev, a.p, A);
+        const m = FHScreen.metrics(Ks, a.T, a.N, a.ev, a.p, A, a.ex ? new Set(a.ex) : null);
         const has = m.windows.calibration[1] > m.windows.calibration[0];
         const h = FHScreen.hits(m.cols, a.N, a.p, has);
         const order = FHScreen.order(K, a.T, a.N, m.windows);
@@ -97,6 +97,25 @@ def test_js_matches_python(js, data, ev, window, anchor, wmargin, smooth, mode, 
     assert out["order"] == order.tolist()
     _, thr = screening.classify_additional(df["additional_channel_intensity"])
     assert out["otsu"] == pytest.approx(thr, rel=1e-9)
+
+
+def test_excluded_cells_do_not_count_in_the_population_baseline(js, data):
+    kymo, _ = data
+    t, n = kymo.shape
+    kymo = kymo.copy()
+    kymo[:, [1, 3]] += 5  # two cells far off, excluded by hand
+    out_cells = np.isin(np.arange(n), [1, 3])
+    sc, e = ScreeningSettings(max_baseline_deviation=0.15), events.Events(t, 10, 30, False, margin=1)
+    df = screening.compute_metrics(kymo, e, sc, None, out_cells)
+    assert df.attrs["population_baseline"] == pytest.approx(df["baseline"][~out_cells].mean())
+    assert df.attrs["population_baseline"] < screening.compute_metrics(kymo, e, sc).attrs["population_baseline"]
+    p = {"response_window": None, "response_window_anchor": "before_calibration", "response_window_margin": 0, "baseline_calibration_diff": None,
+         "max_baseline_deviation": 0.15, "rise_time_fraction": sc.rise_time_fraction, "additional_channel_metric": "mean", "logic": "OR",
+         "smooth_traces": 0, "smooth_mode": "box", "criteria": []}
+    out = json.loads(js.call("run", {"K": [None if np.isnan(v) else float(v) for v in kymo.ravel()], "A": None, "T": t, "N": n, "p": p, "ex": [1, 3],
+                                     "ev": {"stimulation": 10, "calibration": 30, "baseline_only": False, "margin": 1}}))
+    for name in ("baseline_offset_from_population", "peak_response_vs_population"):
+        np.testing.assert_allclose(_decode(out["cols"][name]), df[name].to_numpy(float), rtol=1e-9, atol=1e-12, equal_nan=True)
 
 
 def test_dashboard_javascript_compiles():

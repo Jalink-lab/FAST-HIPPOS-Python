@@ -1,6 +1,6 @@
 # Export
 
-The analysis saves what FAST-HIPPOS needs to show and re-apply the results, and the tables (see
+The analysis saves what FAST-HIPPOS needs to show and re-analyze the results, and the tables (see
 [The output folder](output-folder.md)). Everything else can be made afterwards, when it is needed: an Excel workbook,
 TIFF images, figures of the plots and movies of the time-lapse.
 
@@ -42,13 +42,15 @@ they show at that moment: the same colours, ranges, selection and choices.
   gives is set under *Figures and movies* on the Export page; ++shift++ + click gives the other one. A dashboard or
   overview opened directly from its folder, without the window, saves PNG unless it is shift-clicked.
 - **🎞** in the title bar of the image of a dashboard saves the time-lapse as a movie:
-    - **the image**: the whole image as the viewer shows it (colours, channels, side by side, *Cells*), without
-      outlines, with the time at the top left (optional), the scale bar and the colour bar;
+    - **the image**: the whole image as the viewer shows it (colours, channels, side by side, *Cells*), with
+      the scale bar and the colour bar, and optionally the time at the top left and the cell outlines that the viewer
+      shows (all cells, the hits, or the selection only);
     - **the traces, growing over time**: the Traces panel as it is shown (view, colour, selection), with the traces
       drawn up to each frame;
     - **both side by side**: the image on the left, the traces on the right at the same height.
 
-    The dialog also sets the first and last frame and the speed (frames per second). The size is that on the screen:
+    When an area was drawn to select cells (++shift++ + drag, in the traces or the image), *selection area* shows it in
+    the movie, dashed. The dialog also sets the first and last frame and the speed (frames per second). The size is that on the screen:
     a larger window gives a larger movie. The formats:
 
     | Format | |

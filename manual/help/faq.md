@@ -45,7 +45,7 @@
 
 ??? question "The positions of the .rgn file don't land on the cells in the LAS X Navigator"
     Microscopes differ in how their stage axes relate to the Navigator. Change *.rgn: swap stage X and Y*,
-    *.rgn: invert X* or *.rgn: invert Y* (*Screening → Advanced settings*) and click *Re-apply all series*; see
+    *.rgn: invert X* or *.rgn: invert Y* (*Screening → Advanced settings*) and click *Re-analyze all series*; see
     [stage coordinates and the .rgn frame](../guide/microscope.md#stage-coordinates-and-the-rgn-frame).
 
 ??? question "I changed the criteria in the dashboard, but the .rgn files did not change"

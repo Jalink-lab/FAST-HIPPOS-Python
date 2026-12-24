@@ -21,6 +21,7 @@
   <label title="Which cells the traces, kymograph, distribution, scatter plot and cell panel show: all, the hits or the selected">Show <select id="show"><option value="all">all cells</option><option value="hits">hits</option><option value="sel">selection</option></select></label>
   <label title="Shape for selecting cells with Shift+drag in the image, the traces or the scatter plot">Select <span class="seg" id="tool"><button data-v="rect" title="Shift+drag draws a rectangle">▭ box</button><button data-v="lasso" title="Shift+drag draws a free shape">✎ lasso</button></span></label>
   <span class="sp"></span>
+  <span class="savebar" id="savebar" hidden><span id="applymsg"></span><button id="scrapply" title="Redo the hit list, .rgn files and dashboard with the timing, screening and excluded cells of this page (seconds)">↻ Save to results</button></span>
   <details class="menu files"><summary class="btn" title="The files of this image and its run: tables, .rgn files, plots and the log">Files ▾</summary><div id="filesMenu"></div></details>
   <a class="btn" id="ovlink" href="../index.html" title="The overview: all images compared">↑ Overview</a>
   <details class="menu keys"><summary class="btn" title="All keyboard shortcuts of this page">⌨ Keys</summary><div id="keysMenu"></div></details>
@@ -102,8 +103,8 @@
   </section>
   <section class="panel tablep">
     <div class="panel-h"><h2 data-help="guide/dashboard#cells" title="All cells and their values. Click a header to sort (hover it for its meaning), a row to select the cell">Cells</h2><span id="tinfo" class="muted"></span><span class="sp"></span>
-      <label class="muted" title="Rows shown: all cells, the hits, the selected cells, or the valid cells (those that pass the quality gates)">Rows <select id="rows"><option value="all">all</option><option value="hits">hits</option><option value="sel">selection</option><option value="valid">valid</option></select></label>
-      <span id="exclinfo" class="muted" title="Cells excluded by hand: not valid, so no hits, and left out of the statistics"></span><button id="exclsel" title="Exclude the selected cells, e.g. cells that died or left: no hits, out of the statistics (undo: Include)">Exclude</button><button id="inclsel" title="Take the selected excluded cells back into the analysis">Include</button>
+      <label class="muted" title="Rows shown: all cells, the hits, the selected cells, or the valid cells (those that pass the quality gates)">Rows <select id="rows"><option value="all">all</option><option value="hits">hits</option><option value="sel">selection</option><option value="valid">valid</option><option value="excl">excluded</option></select></label>
+      <button id="exclview" hidden></button><button id="exclsel" title="Take the selected cells out of all plots, tables and hits, e.g. cells that died (undo: Reset excluded)">Exclude</button><button id="inclsel" hidden title="Take the selected excluded cells back into the analysis">Include</button><button id="inclall" hidden title="Take all excluded cells back, also those excluded and saved earlier">↺ Reset excluded</button>
       <button id="clearsel" title="Deselect all cells (Esc)">Clear selection<kbd class="key">Esc</kbd></button><button id="selhits" title="Select all hits (e.g. to look at them together or export them) (H)">Select hits<kbd class="key">H</kbd></button>
       <button id="csv" title="Download the table as shown (rows and sorting) as a TSV file">Rows → TSV</button><button id="rgn" title="Download the stage positions of the selected cells as a .rgn file for LAS X">Selection → .rgn</button></div>
     <div id="tbl"></div>
@@ -118,25 +119,20 @@
           <label title="Frames left out just before the stimulation and the calibration, because the change may already start there">margin <input id="evm" type="number" min="0" step="1"></label>
           <label title="No stimulus in this experiment: the whole time-lapse is baseline"><input id="evb" type="checkbox"> baseline only</label>
           <label id="evownL" hidden title="On: these frames only count for this readout. Off: the readouts of the image share the timing"><input id="evown" type="checkbox"> only for <span class="thisreadout"></span></label>
-          <button id="evauto" class="small" title="Back to the frames of the analysis run (detected automatically or set in the settings)">reset</button>
+          <button id="evauto" class="small" hidden title="Back to the frames of the analysis run (detected automatically or set in the settings)">reset</button>
         </div>
         <div class="row">
           <span class="lbl" title="Part of the response used by the 'mean' response metrics">response window</span><span class="seg" id="winmode"><button data-v="full" title="The whole response, from stimulation to calibration">full</button><button data-v="n" title="A fixed number of frames (enter it on the right)">frames</button></span>
-          <input id="rw" type="number" min="1" step="1" class="w3" title="Length of the response window in frames">
+          <span id="rwopts" class="group" hidden><input id="rw" type="number" min="1" step="1" class="w3" title="Length of the response window in frames">
           <span class="seg" id="anchor"><button data-v="after_stimulation" title="The window starts right after the stimulation (early response)">after S</button><button data-v="before_calibration" title="The window ends just before the calibration (late, steady response)">before C</button></span>
-          <label title="Frames skipped between the stimulation or calibration and the window">margin <input id="rm" type="number" min="0" step="1" class="w3"></label>
-        </div>
-        <div class="row">
-          <label class="slider" title="Mean over ± this many frames (1 = 3 frames): cell values (so the hits), traces and image colours">time smoothing <input id="sm2" type="range" min="0" max="10" step="1"><span id="smv2" class="val"></span></label>
-      <label title="Smooth baseline, response and calibration separately, so the steps at S and C stay sharp; off: a plain moving mean"><input type="checkbox" id="smm2"> not across S and C</label>
-          <label class="slider" title="Rise time = number of frames until a cell reaches this fraction of its maximal response (used by the Rise time (frames))">rise <input id="rf" type="range" min="0.5" max="0.95" step="0.05"><span id="rfv" class="val"></span></label>
+          <label title="Frames skipped between the stimulation or calibration and the window">gap <input id="rm" type="number" min="0" step="1" class="w3"></label></span>
         </div>
       </div>
   </section>
   <section class="panel screen">
     <div class="panel-h"><button id="scrtoggle" class="icon" title="Show or hide the screening settings">▾</button><h2 data-help="guide/choosing-hits" title="Which cells are hits: timing, quality gates and criteria. Changes apply at once; Output exports or applies them">Screening</h2><label class="scron" title="Off: no hits (cells, traces and values stay) · on: the cells that meet the criteria below are hits"><input type="checkbox" id="scron"> screen for hits</label>
       <div class="funnel" id="funnel"></div><span id="scrmod" class="modified"></span><span class="sp"></span>
-      <button id="scrreset" title="Undo all changes in this panel: back to the screening settings of the analysis run">Reset</button></div>
+      <button id="scrreset" title="Undo all changes since the last save: settings and excluded cells (all cells back: Reset excluded)">Reset</button></div>
     <div class="scrbody" id="scrbody">
       <div class="card gates">
         <h3 data-help="guide/choosing-hits#quality-gates" title="Checks that remove unreliable cells before the criteria are applied. Cells that pass all switched-on gates are 'valid'.">Quality gates <span class="hint">every hit must pass</span></h3>
@@ -156,9 +152,7 @@
         <div class="row"><button id="route" title="Calculate the stage route through the hits with the current settings; shown in the image when 'show in image' is on">Compute route</button><span id="routeinfo" class="muted"></span><label title="Draw the route of the .rgn files over the image"><input id="vroute2" type="checkbox"> show in image</label></div>
         <div class="row exports"><button id="hitsrgn" title="Download the stage positions of the hits as .rgn files for LAS X (one file per chunk)">Hits → .rgn</button><button id="hitstsv" title="Download the hit list as a table (TSV, opens in Excel)">Hits → TSV</button>
           <button id="scrtoml" title="Download these screening settings as a .toml file, for other images or a later analysis">Settings → TOML</button>
-          <button id="scrapply" hidden title="Redo the hit list, .rgn files and dashboard of this series with these settings (seconds); the window takes them over">↻ Save to results</button>
-          <button id="scrapplyimg" hidden title="Keep this timing and response window as this series' own, also when all series are re-applied">↻ Save as own timing</button></div>
-        <div class="muted applymsg" id="applymsg"></div>
+          <button id="scrapplyimg" hidden title="Keep this timing and response window as this series' own, also when all series are re-analyzed">↻ Save as own timing</button></div>
       </div>
       <div class="card crits">
         <h3 data-help="guide/choosing-hits#hit-criteria">Hits from <span class="seg" id="hitsrc"><button data-v="criteria" title="Hits are the valid cells that meet the criteria below">criteria</button><button data-v="selection" title="Hits are the cells you picked by hand (with the selection tools)">my selection</button></span>
@@ -166,6 +160,7 @@
         <div id="manualbox" class="manual"><span id="manlabel">Hits chosen by hand:</span> <b id="mancount"></b>
           <button id="usesel" title="Make the currently selected cells the hits">Use selection</button><button id="addsel" title="Add the currently selected cells to the hits">Add selection</button><button id="remsel" title="Take the currently selected cells out of the hits">Remove selection</button><button id="clearmanual" title="Remove all hand-picked hits">Clear</button><span id="manmsg" class="muted"></span></div>
         <div id="crits"></div>
+        <div class="row"><label class="slider" title="The value 'Rise time (frames)': the frames until a cell reaches this fraction of its maximal response">Rise time: until <input id="rf" type="range" min="0.5" max="0.95" step="0.05"><span id="rfv" class="val"></span> of the maximal response</label></div>
       </div>
     </div>
   </section>

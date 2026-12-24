@@ -23,7 +23,7 @@ same for all images that you compare.
 3. Click **↻ Save as own timing**.
 
 FAST-HIPPOS shows exactly what will become the image's own settings, e.g. *stimulation frame 7, calibration frame 22*.
-After you confirm, it re-applies the image (its hit list, `.rgn` files and the experiment overview), and the
+After you confirm, it re-analyzes the image (its hit list, `.rgn` files and the experiment overview), and the
 dashboard reloads. Other images are not changed.
 
 For an image with several [FLIM readouts](formats.md#flim-readouts) the own settings count for all its readouts. With *only
@@ -45,8 +45,8 @@ for …* ticked under *Timing*, the frames only count for the readout of that da
 
 ## Remove them
 
-In the FAST-HIPPOS window, click ✕ next to the image under *Stimulation and calibration*, and then *Re-apply this
-image* (or *Run analysis*). The image then uses the settings of the window again.
+In the FAST-HIPPOS window, click ✕ next to the image under *Stimulation and calibration*, and then *Re-analyze this
+series* (or *Run analysis*). The image then uses the settings of the window again.
 
 ## How they combine with *Save to results*
 
@@ -57,7 +57,7 @@ image* (or *Run analysis*). The image then uses the settings of the window again
   window (use *Save as own timing* to keep it for this image only).
 - Its own response window stays, unless you changed the response window there.
 
-**↻ Re-apply all series** (Run card) keeps the own settings of every image.
+**↻ Re-analyze all series** (Run card) keeps the own settings of every image.
 
 ## Images of the same name
 

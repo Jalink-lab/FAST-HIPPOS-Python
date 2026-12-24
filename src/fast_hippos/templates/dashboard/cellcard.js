@@ -7,7 +7,7 @@ function drawCell() {
   if (i < 0) { box.classList.add("empty"); $("cctitle").textContent = "Cell"; return; }
   box.classList.remove("empty");
   $("cctitle").innerHTML = `Cell ${C.cell[i]}` + (HIT[i] ? ` <span class="badge hit">hit</span>` : "") +
-    (SCR.all ? (SCR.all[i] ? ` <span class="badge ok">valid</span>` : ` <span class="badge bad">fails gates</span>`) : "") +
+    (SCR.excluded.has(i) ? ` <span class="badge bad">excluded</span>` : SCR.all ? (SCR.all[i] ? ` <span class="badge ok">valid</span>` : ` <span class="badge bad">fails gates</span>`) : "") +
     (C.class_additional ? (C.class_additional[i] ? ` <span class="badge">ch+</span>` : ` <span class="badge muted">ch−</span>`) : "");
   // crop: square around the cell, at the best available resolution
   const cv = $("cccrop"), dpr = window.devicePixelRatio || 1, cw = cv.clientWidth || 200, ch = cv.clientHeight || 200;

@@ -31,7 +31,7 @@ def _no_screening(path: Path, fmt: str) -> str:
 
 
 def screening_problems(settings: Settings) -> list[str]:
-    """For a re-apply, which does not run check_inputs: screening switched on for images that do not support it."""
+    """For a re-analysis, which does not run check_inputs: screening switched on for images that do not support it."""
     if not settings.screening.enabled:
         return []
     out = []

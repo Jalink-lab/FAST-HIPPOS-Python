@@ -18,7 +18,7 @@ settings, starts the analysis, shows its progress and opens the results.
 **Everything in one window.** The bar at the top switches between the pages of FAST-HIPPOS:
 
 - **←** goes back to the page shown before (also ++alt+left++);
-- **Analysis**: the settings and the Run card (this page);
+- **Analysis settings**: the settings and the Run card (this page);
 - **Experiment overview**: the [overview of the experiment](overview.md), which compares all analyzed series
   ([A screen of many images](screen.md#the-experiment-overview));
 - **Dashboard**: the [dashboard](dashboard.md) of the **current series**, the one marked in the Series table. The menu
@@ -31,10 +31,12 @@ settings, starts the analysis, shows its progress and opens the results.
 
 On the right are *? Help*, ◐ (light or dark) and *Quit*. The **status bar** at the bottom says on every page whether
 an analysis runs, with its progress and *■ Stop*, and shows the version of FAST-HIPPOS. When an analysis ends while
-the window is not in front, FAST-HIPPOS gives a notice of the system and a short tone (the first time, the browser asks
-whether FAST-HIPPOS may show notices).
+the window is not in front, FAST-HIPPOS gives a notice of the system and a short tone. It asks whether you want this at
+the first analysis; after a yes, the browser asks for permission in a box of its own, which names the address of
+FAST-HIPPOS on this computer (`http://127.0.0.1:…`): choose *Allow*. [Preferences](preferences.md#the-window) changes
+your answer.
 
-The buttons of the bar stay in the same place on every page. Below it, on the Analysis page, is **the experiment** you
+The buttons of the bar stay in the same place on every page. Below it, on the Analysis settings page, is **the experiment** you
 work in; see [The experiment](#the-experiment).
 
 Links in the overviews (a series, a cell) open the page in the window, and **←** goes back. ↗ opens the page shown in a tab of its own, for instance to see two pages side by side; ++ctrl++ + click on a
@@ -68,7 +70,7 @@ folded, and also the light or dark look (◐).
 ## The experiment
 
 Everything you analyze belongs to an experiment: a folder with one folder per image, and an overview that compares
-them. The bar *Experiment folder* at the top of the Analysis page shows the open experiment:
+them. The bar *Experiment folder* at the top of the Analysis settings page shows the open experiment:
 
 - the **menu** lists your recent experiments, and switches between them; **✕** takes the open experiment off the list
   (its folder and results stay; *Open…* brings it back);
@@ -88,7 +90,7 @@ older results: see [Organising experiments](experiments.md).
 When an experiment is finished, **🔒 Lock…** makes it read-only. Type your name: the microscope computer often has
 one shared account, so the name is not taken from the login. The bar then shows who locked it and when. A locked
 experiment can be opened, and its dashboards and overview viewed and exported, but nothing changes its results: *Run
-analysis*, the re-apply buttons, labels, changes to the Series table and *Save to results* in the dashboards are off.
+analysis*, the re-analyze buttons, labels, changes to the Series table and *Save to results* in the dashboards are off.
 (The lock is a file `fast_hippos_lock.json` in the experiment folder.)
 
 - **Unlock…** shows who locked it, and unlocks it after you confirm.
@@ -112,9 +114,9 @@ experiment of one series.
   one image; see [Back to the microscope](microscope.md#tile-scans).
 - **The Series table** has one row for every series of the experiment: a **tick box**, its name (also the name of its
   folder), what was read from the file (size, frames, channels, pixel size, frame interval, stage positions), an
-  optional **label**, e.g. the condition, its **status** (*new*, *✓ analyzed*, *⚠ other settings*, *analyze again*)
-  and its hits. **Open** shows its dashboard. Clicking an analyzed row makes it the **current series**, which *Re-apply
-  screening* redoes.
+  optional **label**, e.g. the condition, its **status** (*new*, *✓ analyzed*, *⚠ other settings*, *run again*)
+  and its hits. **Open** shows its dashboard. Clicking an analyzed row makes it the **current series**, which *Re-analyze
+  this series* redoes.
 - New images are ticked; analyzed images are not. Tick an analyzed image to analyze it again, which replaces its
   results. **▶ Run analysis** first says which series are new and which are analyzed again (their results are
   replaced), then analyzes the ticked rows one after the other and updates the overview, so when you add one new
@@ -202,16 +204,16 @@ files, an image already has results (it will be replaced), Cellpose will run wit
 screening, dashboards; then it updates the experiment overview. It first says which series are new and which are
 analyzed again (their results are replaced).
 
-**↻ Re-apply this series** redoes only the part after the segmentation and the traces (stimulation detection,
+**↻ Re-analyze this series** redoes only the part after the segmentation and the traces (stimulation detection,
 screening, hit lists, `.rgn` files, dashboards) for the current series (marked in the Series table),
-with the current settings. It takes seconds instead of minutes. Use it after changing screening settings. Settings
-that only a new analysis uses (the segmentation, the input) are not used by a re-apply: when such a setting differs
-from that of the series, the question before the re-apply names it.
+with the current settings. It takes seconds instead of minutes. (Up to version 0.1.0b9 it was called *Re-apply*.) Use it after changing screening settings. Settings
+that only a new analysis uses (the segmentation, the input) are not used by a re-analysis: when such a setting differs
+from that of the series, the question before the re-analysis names it.
 
 **■ Stop** stops a running analysis; the results of the previous run are then kept.
 
 The card also warns when some images of the [experiment](screen.md) were analyzed with other settings than those
-in the window. **↻ Re-apply all series** re-applies the settings of the window to every series of the experiment.
+in the window. **↻ Re-analyze all series** uses the settings of the window for every series of the experiment.
 [Own settings of single images](own-settings.md) are kept only for the images of the experiment and for the
 current image.
 
@@ -223,7 +225,7 @@ window (as the top bar does) or in the file explorer.
 
 FAST-HIPPOS remembers the settings of the window (after every change, and the settings applied from a
 dashboard), and starts with them next time. Every run also saves its settings in the
-folder of the series (`fast_hippos_settings.toml`). The line **Analysis settings** at the top of the Analysis page has
+folder of the series (`fast_hippos_settings.toml`). The line **Analysis settings** at the top of that page has
 three buttons: **Open settings file…** loads such a file, **Save settings file…** saves the current settings, and
 **Defaults** goes back to the
 default settings (the images and the experiment folder stay). Next to them it says where the settings came from. The

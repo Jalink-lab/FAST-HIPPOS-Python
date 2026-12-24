@@ -2,6 +2,40 @@
 
 The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers that version as an update.
 
+## Unreleased
+
+**Names**
+
+- *Re-apply* is now called *Re-analyze* (*Re-analyze this series*, *Re-analyze all series*). It does the same: the timing,
+  screening and dashboards again from the saved segmentation and traces. On the command line it is still `reapply`.
+- The status *analyze again* of a ticked series with results is now *run again* (*Run analysis* replaces its results).
+
+**Development versions**
+
+- The note *Made by …* on a dashboard or overview also appears when the page was made by other code of the same version.
+
+**Dashboard**
+
+- **Excluded cells** disappear from all plots, tables, histograms and outlines. The button *… excluded* above the table
+  lists them and outlines them in the image, to look at them and take them back (*Include*);
+  *↺ Reset excluded* takes all of them back, also those saved earlier.
+- **↻ Save to results** is in the top bar, always in view, with the note *unsaved changes* when there is something to save.
+  They no longer count in the population baseline of the gate *|baseline − population|*.
+- **Timing** is next to the table instead of over the full width, with fewer fields: the time smoothing is only under
+  the traces, and the rise time is with the hit criteria. *reset* is only there after a change.
+- **Screening**: the quality gates, the criteria and the output are side by side, each as wide as it needs.
+- **Movies** can show the cell outlines, and the area drawn to select cells (dashed).
+- **C** goes through all choices of *Color*.
+- Cells excluded but not saved yet stay excluded when you switch to the other readout.
+
+**Window**
+
+- The page *Analysis* is now called **Analysis settings**.
+- The series table is easier to read: the file and *＋ readout* are on a line of their own.
+- FAST-HIPPOS explains **notices** itself before the browser asks for permission, and keeps your answer (Preferences).
+  The window uses the same address again at the next start, so that the browser remembers its permission too, and
+  the dashboards how they were last shown.
+
 ## 0.1.0b9
 
 An Export page with an Excel workbook, figures and movies; a dashboard that shows the raw data and lets you exclude

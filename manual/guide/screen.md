@@ -33,12 +33,12 @@ complete). The experiment remembers its images, names, labels and ticks.
 ![The Input data card with an experiment folder](../images/gui_experiment.png){ .shot width="560" }
 </figure>
 
-The bar at the top of the window shows where you are: **Analysis**, **Experiment overview** (the overview of the whole
+The bar at the top of the window shows where you are: **Analysis settings**, **Experiment overview** (the overview of the whole
 experiment) and **Dashboard** (the dashboard of one series); **←** goes back to the page before. **Open** in a row of
-the Series table shows that dashboard and makes it the **current series**, which *Re-apply this series* redoes. The
+the Series table shows that dashboard and makes it the **current series**, which *Re-analyze this series* redoes. The
 dashboards of the last two series stay open, so you can switch back at once.
 
-Every run (and every re-apply) of an image updates the overview of the experiment: `index.html` in the experiment
+Every run (and every re-analysis) of an image updates the overview of the experiment: `index.html` in the experiment
 folder. **Experiment overview** in the bar at the top shows it.
 
 ```text
@@ -74,7 +74,7 @@ changes at the next run, or at once with `fast-hippos-cli experiment <folder>` (
 It is described on [the overviews page](overview.md). What is specific to an experiment:
 
 - the top bar counts the images, cells and hits, and shows when the first and the last image were analyzed
-  (or last re-applied);
+  (or last re-analyzed);
 - the images table has an **Image** column (named as in the window; click it for the dashboard), a **Label** column
   and a **Source** column (the folder the image was read from); the hits table and the exported tables have them too;
 - the quality flags compare every image with all images of the experiment (e.g. *few cells* means fewer than in the
@@ -83,7 +83,7 @@ It is described on [the overviews page](overview.md). What is specific to an exp
 - *Export* saves `.rgn` files and tables per image. It has no route through the hits of several images together:
   the images are different specimens.
 
-Clicking an image opens its dashboard. Changing the screening in a dashboard and applying it re-applies that image,
+Clicking an image opens its dashboard. Changing the screening in a dashboard and applying it re-analyzes that image,
 and so updates the experiment overview too. Images that were not screened show '–' for the hits.
 
 ## Are the images comparable? { #are-the-samples-comparable }
@@ -105,12 +105,12 @@ display settings (except *Time smoothing* and *Time smoothing across S and C*), 
 hand-picked hits, and the [settings of single images](own-settings.md), which are deliberate differences. When the
 hit criteria differ, the *Cells* panel draws no threshold lines.
 
-**↻ Re-apply all series** (in the Run card, next to *Re-apply this series*) makes them the same: it re-applies the
-stimulation, screening and display settings of the window to every image, one after the other, and then updates the
+**↻ Re-analyze all series** (in the Run card, next to *Re-analyze this series*) makes them the same: it uses the
+stimulation, screening and display settings of the window for every image, one after the other, and then updates the
 experiment overview once. Each image keeps its own segmentation and traces, its label, its hand-picked hits and its
 own settings; an image of another type (e.g. ratio data among lifetime images) also keeps its quality gates, hit
 criteria and colour range, which are in the units of its values. It takes seconds per image. An image that cannot be
-re-applied keeps its earlier results and settings; the experiment overview names it, and `experiment_log.txt` says
+re-analyzed keeps its earlier results and settings; the experiment overview names it, and `experiment_log.txt` says
 why. Settings that only a new run changes (segmentation, traces, data type, …) can only be made the same by
 analyzing the image again.
 
@@ -119,7 +119,7 @@ analyzing the image again.
 </figure>
 
 !!! tip "Changing the hit criteria during a screen"
-    Re-applying all images also rewrites their `.rgn` files. Images that were already photoactivated keep their
+    Re-analyzing all images also rewrites their `.rgn` files. Images that were already photoactivated keep their
     cells, of course: the new hit lists then no longer match what happened on the microscope. Keep the hit criteria of
     a screen fixed once the first image has been photoactivated, or note which images were done with which criteria.
 

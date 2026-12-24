@@ -48,7 +48,7 @@ Image
 Quality gate
 :   A condition that every hit must meet, to keep out cells whose traces cannot be trusted.
 
-Re-apply
+Re-analyze
 :   Redo the screening of an image (or of all images) with other settings, without segmenting and measuring again.
 
 Response

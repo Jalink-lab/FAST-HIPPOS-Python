@@ -52,7 +52,7 @@ log = logging.getLogger(__name__)
 STATE_DIR = Path.home() / ".fast_hippos"
 LAST_SETTINGS = STATE_DIR / "last_settings.toml"
 INSTANCE = STATE_DIR / "gui_instance.json"  # port of a running GUI, so that a second start reuses it
-PREFS = STATE_DIR / "gui_prefs.json"  # interface preferences (light / dark); not in the browser: the port changes
+PREFS = STATE_DIR / "gui_prefs.json"  # interface preferences (light / dark); not in the browser: the port can change
 # The program stops this long after the last page said goodbye on closing (a reload comes back in time), and this
 # long after the last word of any page when none said goodbye (a crashed browser). Not shorter: a browser freezes a
 # window that is long in the background, and then it asks nothing either. Never while an analysis runs.
@@ -249,7 +249,7 @@ TIPS: dict[str, str] = {
     "input.output": "The folder of one image (one run): tables, plots, dashboards and .rgn files. The window sets "
         "it per image (<experiment folder>/<name>); a new run replaces the results in it.",
     "input.experiment": "The folder that holds one folder per sample, and the overview of all samples (index.html), "
-        "updated after every run and re-apply, with a warning when samples were analyzed with different settings. "
+        "updated after every run and re-analysis, with a warning when samples were analyzed with different settings. "
         "Chosen with New or Open at the top of the window.",
     "input.readout_files": "Fitted TIFFs: another fitted TIFF of the same image (e.g. the calcium fit next to the cAMP fit), "
         "analyzed as another readout of the same cells, by image file. Set with ＋ readout in the image list; in a "
@@ -464,7 +464,7 @@ TIPS: dict[str, str] = {
         "turned into the coordinates of the .rgn file (the frame of the LAS X Navigator). On, the default: the .rgn X "
         "comes from the stage Y and the .rgn Y from the stage X, as on the Leica Stellaris where this was validated. "
         "Check it on your microscope: load a .rgn file in the Navigator and see whether the positions land on the "
-        "cells. A re-apply uses a changed setting.",
+        "cells. A re-analysis uses a changed setting.",
     "screening.rgn_invert_x": "Negate the .rgn X (default on, Leica Stellaris): see '.rgn: swap stage X and Y'. "
         "Change it when the positions in the Navigator are mirrored left-right.",
     "screening.rgn_invert_y": "Negate the .rgn Y (default on, Leica Stellaris): see '.rgn: swap stage X and Y'. "
@@ -691,7 +691,7 @@ def _toml_value(v) -> str:
 
 def to_toml(settings: dict, header: str = "") -> str:
     lines = [header] if header else []
-    if "image" in settings and not settings["image"]:  # said explicitly, so that a re-apply removes those of the run
+    if "image" in settings and not settings["image"]:  # said explicitly, so that a re-analysis removes those of the run
         lines.append("image = {}  # no own settings of single images")
     for section, values in settings.items():
         if section == "image":  # per-image settings: [image."<name>".events] etc.
@@ -774,7 +774,7 @@ def _check(settings: dict, samples: bool = False, only: dict | None = None) -> l
 
 
 def output_info(path: str, job: Job | None = None, settings: dict | None = None) -> dict:
-    """The run in an output folder, if any: which images a re-apply would process, and (with the page's settings)
+    """The run in an output folder, if any: which images a re-analysis would process, and (with the page's settings)
     exactly what a new run would move away first ("plan", see pipeline.clear_plan). Its results can then also be
     opened via the GUI."""
     from .pipeline import clear_plan, input_paths, run_info
@@ -898,7 +898,7 @@ def save_image_list(path: str, images: list[dict]) -> None:
 
 
 def start_reapply_experiment(job: Job, gui_settings: dict) -> int:
-    """'Re-apply all samples' in the GUI: the event, screening and display settings of the page for every sample
+    """'Re-analyze all series' in the GUI: the event, screening and display settings of the page for every sample
     (run) in the experiment folder, which keep the own settings of their single images; then the experiment overview."""
     experiment = gui_settings["input"].get("experiment")
     if not experiment or not experiment_info(experiment)["samples"]:
@@ -907,7 +907,7 @@ def start_reapply_experiment(job: Job, gui_settings: dict) -> int:
 
 
 def start_reapply(job: Job, gui_settings: dict) -> int:
-    """'Re-apply screening' in the GUI: the run in the output folder with the event, screening and display settings
+    """'Re-analyze this series' in the GUI: the run in the output folder with the event, screening and display settings
     of the page; the page's own settings are remembered for the next start."""
     from .pipeline import reapply_settings
 
@@ -1020,8 +1020,8 @@ class Job:
 
     def start(self, settings: dict, reapply: bool, source: str = "gui", remember: dict | None = None,
               experiment: str | None = None, samples: list[dict] | None = None) -> int:
-        """Run (or re-apply) with these settings, in a subprocess. remember: settings of the page, kept for the next
-        start of the GUI (None: leave them, e.g. for 'Apply to run' from a dashboard). experiment: re-apply to all
+        """Run (or re-analysis) with these settings, in a subprocess. remember: settings of the page, kept for the next
+        start of the GUI (None: leave them, e.g. for 'Apply to run' from a dashboard). experiment: re-analyze all
         samples of this experiment folder instead (cli experiment --reapply)."""
         from .experiment import check_unlocked
 
@@ -1103,7 +1103,7 @@ class Job:
 def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: str | None = None, image: str | None = None,
                          scope: str = "all", readout: str | None = None, timing_changed: bool = False,
                          excluded_tsv: str | None = None) -> int:
-    """The apply buttons of a dashboard (<output>/<image>/dashboard.html); either way all images are re-applied, since
+    """The apply buttons of a dashboard (<output>/<image>/dashboard.html); either way all images are re-analyzed, since
     the hit list and the .rgn files cover all of them.
     scope "all" ('Apply to all images'): the dashboard's screening settings for all images of the output folder; a
     timing changed there is used for all images too, and replaces the own timing of this image (other images keep
@@ -1173,7 +1173,7 @@ def apply_from_dashboard(job: Job, dashboard: str, toml_text: str, manual_tsv: s
 
 def _remember_applied(out: Path, settings: dict) -> None:
     """Keep what a dashboard applied (stimulation, screening and display settings, own settings of single images) in
-    the settings the window starts with, when those are for this output folder: a later Re-apply or Run from a
+    the settings the window starts with, when those are for this output folder: a later Re-analyze or Run from a
     reopened window then uses them too."""
     from .pipeline import READOUT_CHOICES
 
@@ -1216,7 +1216,7 @@ def load_prefs() -> dict:
 
 def save_prefs(changes: dict) -> dict:
     """Store the known interface preferences: theme ("", "light", "dark"), folded sections (titles), recent experiments,
-    a window of its own (bool), the format of figures (png, svg) and movies (mp4, gif, tiff)."""
+    a window of its own and notices (bool), the last port, the format of figures (png, svg) and movies (mp4, gif, tiff)."""
     ok = {}
     if changes.get("theme") in ("", "light", "dark"):
         ok["theme"] = changes["theme"]
@@ -1224,6 +1224,10 @@ def save_prefs(changes: dict) -> dict:
         ok["folded"] = [str(t)[:100] for t in changes["folded"] if isinstance(t, str)][:50]
     if isinstance(changes.get("window"), bool):  # a browser window of its own (else a tab), from the next start
         ok["window"] = changes["window"]
+    if isinstance(changes.get("notify"), bool):  # a notice when an analysis ends while the window is not in front
+        ok["notify"] = changes["notify"]
+    if isinstance(changes.get("port"), int) and 1024 <= changes["port"] <= 65535:  # the last port (see _bind)
+        ok["port"] = changes["port"]
     if changes.get("figure_format") in ("png", "svg"):  # the ⤓ buttons on the plots of dashboards and overviews
         ok["figure_format"] = changes["figure_format"]
     if changes.get("movie_format") in ("mp4", "gif", "tiff"):  # movies of a dashboard
@@ -1265,21 +1269,27 @@ def _key(path: str | Path) -> str:
     return os.path.normcase(str(Path(path).resolve()))
 
 
-# Added to pages served by the GUI: reload when a run or re-apply of their output folder has finished (e.g. one
+# Added to pages served by the GUI: reload when a run or re-analysis of their output folder has finished (e.g. one
 # started from another dashboard or from the GUI), with a small banner while it runs.
 _WATCH = """<script>
-window.FH_GUI = { token: "__TOKEN__", output: "__OUTPUT__", run: __RUN__, version: "__VERSION__", prefs: __PREFS__ };
+window.FH_GUI = { token: "__TOKEN__", output: "__OUTPUT__", run: __RUN__, version: "__VERSION__", codes: __CODES__, prefs: __PREFS__ };
 (function () {
-  // a page made by another version of FAST-HIPPOS (its code is in the page): say so, and how to update it
+  // a page made by another version of FAST-HIPPOS (its code is in the page), or by other code of the same version
+  // (a development version): say so, and how to update it
   addEventListener("DOMContentLoaded", () => {
     const data = document.getElementById("fh-data"); if (!data) return;
-    const m = data.textContent.slice(0, 4000).match(/"version" *: *"([^"]+)"/);
-    if (!m || m[1] === window.FH_GUI.version) return;
+    const head = data.textContent.slice(0, 4000), m = head.match(/"version" *: *"([^"]+)"/), c = head.match(/"code" *: *"([^"]+)"/);
+    if (!m) return;
+    const same = m[1] === window.FH_GUI.version;
+    if (same && c && window.FH_GUI.codes.includes(c[1])) return;
+    const again = /"kind" *: *"experiment"/.test(head) ? "Re-analyze all series" : "Re-analyze this series";
     const note = document.createElement("div");
     note.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99;padding:6px 12px;border-radius:8px;" +
       "background:#fdf1d8;color:#5a4300;border:1px solid #e6c77a;font:13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)";
-    note.textContent = "Made by FAST-HIPPOS " + m[1] + ", not by this version (" + window.FH_GUI.version + "): re-apply it " +
-      "in the window (↻ Re-apply this series) to see it as this version makes it. ";
+    note.id = "fh-made-by";
+    note.textContent = (same ? "Made by another build of FAST-HIPPOS " + m[1] + " than this one"
+      : "Made by FAST-HIPPOS " + m[1] + ", not by this version (" + window.FH_GUI.version + ")") +
+      ": re-analyze it in the window (↻ " + again + ") to see it as this version makes it. ";
     const x = document.createElement("button"); x.textContent = "✕"; x.title = "Close this note";
     x.style.cssText = "margin-left:8px;border:none;background:none;cursor:pointer;color:inherit"; x.onclick = () => note.remove();
     note.appendChild(x); document.body.appendChild(note);
@@ -1321,6 +1331,7 @@ def file_url(base: str, path: Path) -> str:
 
 
 def make_handler(token: str, job: Job, ctx: dict | None = None):
+    from .dashboard import page_codes
     from .experiment import copy_experiment, lock_experiment, lock_of, unlock_experiment
 
     ctx = ctx if ctx is not None else {}
@@ -1451,6 +1462,7 @@ def make_handler(token: str, job: Job, ctx: dict | None = None):
             if p.suffix.lower() == ".html":  # lets the dashboard talk to this server
                 root = _run_folder(p)
                 inject = (_WATCH.replace("__TOKEN__", token).replace("__RUN__", str(job.run_id)).replace("__VERSION__", __version__)
+                          .replace("__CODES__", json.dumps(page_codes()))
                           .replace("__PREFS__", json.dumps({k: v for k, v in load_prefs().items() if k.endswith("_format")}))
                           .replace("__OUTPUT__", json.dumps(_key(root))[1:-1]))
                 body = body.decode("utf-8").replace("</head>", inject, 1).encode("utf-8")
@@ -1543,6 +1555,21 @@ def _say(msg: str) -> None:
     log.info(msg)
 
 
+def _bind(port: int, handler) -> LocalServer:
+    """The server on this port; 0: the port of last time when it is free, else any free one. The browser keeps what
+    belongs to the window per address, port included: the permission for notices, how a dashboard was last shown."""
+    last = 0 if port else load_prefs().get("port", 0)
+    if isinstance(last, int) and 1024 <= last <= 65535:
+        try:
+            return LocalServer(("127.0.0.1", last), handler)
+        except OSError:  # in use by another program
+            pass
+    server = LocalServer(("127.0.0.1", port), handler)
+    if not port:
+        save_prefs({"port": server.server_address[1]})
+    return server
+
+
 def serve(port: int = 0, open_browser: bool = True) -> None:
     if port == 0 and (url := _running_instance() or updates.running_update()):
         _say(f"FAST-HIPPOS is already running at {url}")
@@ -1552,7 +1579,7 @@ def serve(port: int = 0, open_browser: bool = True) -> None:
     token = secrets.token_urlsafe(16)
     job = Job()
     ctx: dict = {"last": time.monotonic()}
-    server = LocalServer(("127.0.0.1", port), make_handler(token, job, ctx))
+    server = _bind(port, make_handler(token, job, ctx))
     ctx["server"] = server
     ctx["base"] = f"http://127.0.0.1:{server.server_address[1]}"
     url = ctx["base"] + "/"

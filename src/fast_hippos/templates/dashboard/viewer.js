@@ -242,7 +242,7 @@ function smoothCodes(frs, r, own = 0) {
 // radius in pixels of a level with this down-sampling factor (a coarser level is already averaged over f × f)
 const INTENSITY_ONLY = !D.is_lifetime && !String(D.unit).startsWith("Ratio");  // the colour is the intensity itself
 const smoothRadius = (f) => (V.smoothed_xy === null || V.smoothed_xy === undefined || INTENSITY_ONLY ? 0 : Math.floor(S.smoothxy / f + 0.25));
-// time smoothing of the image: the smoothing of the traces (Timing in the screening pane), when the traces show it;
+// time smoothing of the image: the smoothing of the traces (under the traces), when the traces show it;
 // as a radius in viewer frames (a long movie may keep every k-th frame only)
 const VSTRIDE = NVF > 1 ? V.frames[1] - V.frames[0] : 1;
 const timeRadius = () => (V.smoothed_xy === null || V.smoothed_xy === undefined || S.tsrc !== "smoothed" ? 0
@@ -326,7 +326,9 @@ function outlineImage(t) {
   for (const p of le.bnd) {
     const i = le.lab[p] - 1; if (i < 0 || i >= N) continue;
     let rgb = null, a = 255;
+    if (gone(i)) continue;
     if (S.sel.has(i)) rgb = perCell ? cellRGB(i) : selRGB;  // the selection is always shown, whatever the mode
+    else if (SCR.excluded.has(i)) rgb = [240, 176, 74];  // (their list is open)
     else if ((mode === "hits" || mode === "all") && HIT[i]) rgb = hitRGB;
     else if (mode === "all") { rgb = [200, 200, 200]; a = 110; }
     if (!rgb) continue;
@@ -345,7 +347,7 @@ function fillImage(t) {
   const [lo, hi] = fillRange, cache = new Map();
   if (S.fillMetric === FILL_LABELS) {  // every cell its own colour (the colours of the traces per cell)
     for (let p = 0; p < le.lab.length; p++) {
-      const l = le.lab[p]; if (!l || l > N) continue;
+      const l = le.lab[p]; if (!l || l > N || gone(l - 1)) continue;
       const rgb = cellRGB(l - 1), q = p * 4; d[q] = rgb[0]; d[q + 1] = rgb[1]; d[q + 2] = rgb[2]; d[q + 3] = 150;
     }
     x.putImageData(img, 0, 0); fillCache.set(key, c); return c;
@@ -353,14 +355,14 @@ function fillImage(t) {
   for (let p = 0; p < le.lab.length; p++) {
     const l = le.lab[p]; if (!l || l > N) continue;
     let k = cache.get(l);
-    if (k === undefined) { const v = vals[l - 1]; k = v === null || !Number.isFinite(v) ? -1 : Math.round(Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1))) * 255) * 3; cache.set(l, k); }
+    if (k === undefined) { const v = vals[l - 1]; k = v === null || !Number.isFinite(v) || gone(l - 1) ? -1 : Math.round(Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1))) * 255) * 3; cache.set(l, k); }
     if (k < 0) continue;
     const q = p * 4; d[q] = Lv[k]; d[q + 1] = Lv[k + 1]; d[q + 2] = Lv[k + 2]; d[q + 3] = 200;
   }
   x.putImageData(img, 0, 0); fillCache.set(key, c); return c;
 }
 function fillsChanged() {
-  if (S.fillMetric && C[S.fillMetric]) { const q = quantiles(Array.from(C[S.fillMetric], v => v ?? NaN), [0.02, 0.98]); fillRange = Number.isFinite(q[0]) ? q : [0, 1]; }
+  if (S.fillMetric && C[S.fillMetric]) { const q = quantiles(Array.from(kept(C[S.fillMetric]), v => v ?? NaN), [0.02, 0.98]); fillRange = Number.isFinite(q[0]) ? q : [0, 1]; }
   fillVersion++; invalidate("viewerSel"); drawColorbar();
 }
 
@@ -451,7 +453,7 @@ function drawViewerSel() {
   const [x, w, h] = canvasSize(vsel);
   for (const pn of panes(w)) inPane(x, pn, h, () => {
     if (fillOn()) renderOutlines(x, pn.w, h, view, fillImage);
-    if (S.showOutl && !MOVIE) renderOutlines(x, pn.w, h, view);  // (a movie: the image without the outlines)
+    if (S.showOutl && (!MOVIE || MOVIE_OPTS.outlines)) renderOutlines(x, pn.w, h, view);  // (a movie: when asked for)
   });
 }
 let mouseImg = null;  // the image point under the mouse (side by side: a pointer at the same point in the other half)
@@ -460,7 +462,7 @@ function drawViewerHov() {
   ps.forEach((pn, k) => inPane(x, pn, h, () => {
     if (S.hover >= 0 && !MOVIE) { x.fillStyle = css("--hover"); for (const [px, py, sz] of cellBoundary(S.hover, pn.w, h, view)) x.fillRect(px, py, Math.max(1, sz), Math.max(1, sz)); }
     if (S.showRoute && SCR.route && !MOVIE) drawRoute(x);
-    const area = !MOVIE && selAreaNow("image"); if (area) strokeArea(x, area.map(([ix, iy]) => [view.tx + ix * view.s, view.ty + iy * view.s]));
+    const area = (!MOVIE || MOVIE_OPTS.area) && selAreaNow("image"); if (area) strokeArea(x, area.map(([ix, iy]) => [view.tx + ix * view.s, view.ty + iy * view.s]));
     if (k === 0 && D.pixel_size) drawScaleBar(x, pn.w, h);  // always
     if (k === 0) drawLocator(x, pn.w, h);
     if (k === ps.length - 1) drawTimeNote(x, pn.w, h);
@@ -487,7 +489,7 @@ function drawPointer(x, px, py) {  // a crosshair with a dark edge, visible on l
     x.moveTo(px, py - 9); x.lineTo(px, py - 3); x.moveTo(px, py + 3); x.lineTo(px, py + 9); x.stroke();
   }
 }
-// the image is smoothed over time with the traces (Timing, far from the image): say so in the image
+// the image is smoothed over time with the traces (under the traces): say so in the image
 function drawTimeNote(x, w, h) {
   const r = Math.floor(SCR.params.smooth_traces || 0);
   if (!(r > 0) || S.tsrc !== "smoothed" || V.smoothed_xy === null || V.smoothed_xy === undefined) return;
@@ -605,7 +607,7 @@ function labelAt(x, y) {
     const t = lv === OVERVIEW ? { L: null, x: 0, y: 0 } : { L: lv, tx: Math.floor(lx / TSIZE), ty: Math.floor(ly / TSIZE), x: Math.floor(lx / TSIZE) * TSIZE, y: Math.floor(ly / TSIZE) * TSIZE };
     const le = labCache.get(labKey(t)); if (!le) continue;
     const px = lx - t.x, py = ly - t.y; if (px < 0 || py < 0 || px >= le.w || py >= le.h) continue;
-    const l = le.lab[py * le.w + px]; return l > 0 && l <= N ? l - 1 : -1;
+    const l = le.lab[py * le.w + px]; return l > 0 && l <= N && !gone(l - 1) ? l - 1 : -1;
   }
   return -1;
 }
@@ -644,7 +646,7 @@ function initViewer() {
   $("vsmooth").onchange = () => { S.smoothxy = +$("vsmooth").value; imageChanged(); };
   if (INTENSITY_ONLY) {
     $("vsmooth").disabled = true; $("vsmooth").closest("label").title = "Not for intensity images: their colours are the intensity "
-      + "itself, so there is nothing of its own to smooth (the time smoothing under Timing still applies).";
+      + "itself, so there is nothing of its own to smooth (the time smoothing under the traces still applies).";
   } else if (V.smoothed_xy === null || V.smoothed_xy === undefined) {  // an older run: the smoothing is in the data
     $("vsmooth").disabled = true; $("vsmooth").closest("label").title = "This dashboard was made by an older version, with the smoothing of the run "
       + "(Overlay smoothing xy) in the image itself. Run the analysis again to choose the smoothing here.";

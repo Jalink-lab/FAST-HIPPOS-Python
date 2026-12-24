@@ -38,7 +38,7 @@ See [what the experiment is about](first-analysis.md#what-the-experiment-is-abou
       change.
     - Click a cell, a trace, a kymograph column or a point in the scatter plot: the same cell is selected everywhere.
 
-    See [the dashboard](../guide/dashboard.md) for all it can do. The buttons that re-apply the screening
+    See [the dashboard](../guide/dashboard.md) for all it can do. The buttons that re-analyze the screening
     only appear in dashboards opened from the FAST-HIPPOS window.
 
 !!! note "Larger screens"

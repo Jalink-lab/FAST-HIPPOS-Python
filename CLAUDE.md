@@ -41,15 +41,17 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
   file names left out). Status bar at the bottom (run state, Stop, version); a system notice + tone when a run ends
   while the window is not in front. Explanations of settings are behind a ? (popover `#tipPop`, from TIPS); hover texts
   are one line (`tests/test_page_text.py`, also no alert/confirm/prompt).
-- One window: the window (templates/gui.html) has a top bar Analysis | Experiment overview | Dashboard | Export |
+- One window: the window (templates/gui.html) has a top bar Analysis settings | Experiment overview | Dashboard | Export |
   Preferences, with ← back (the current series =
-  `S.input.output`, marked in the table, shown and re-applied) and shows the overview and
+  `S.input.output`, marked in the table, shown and re-analyzed) and shows the overview and
   the last three dashboards in frames, served by the GUI server; the pages stay stand-alone files
   (templates/common/base.js: `SHELL` hands links to the window). Purple theme (tokens in common/base.css and
   gui.html; `--accent-strong` for filled buttons).
 - Dashboards: frames are files next to the dashboard (`frames/t<i>.js`, like the tiles); decoding in workers; the
   cache is a memory budget; playback waits for complete frames. The additional channel is the B channel of frames
   and tiles (viewer_data.additional8). Screening off (`D.screening.enabled`/`SCR.on`) = no hits anywhere.
+- Excluded cells (`SCR.excluded`) are out of every plot, table and outline (`visible`, `kept`, `gone` in core.js); only the
+  list *Rows: excluded* (`S.rows === "excl"`) shows them. A new plot or count must leave them out too.
 - Measure dashboard speed before/after changes (Playwright + Edge, load time and frames/s at 1:1 full screen);
   the in-app browser does not draw while the app window is behind another window: use headless Playwright then.
 - Export (0.1.0b9): `export.py` (Excel workbook without openpyxl, TIFFs recomputed via `pipeline.prepare_values`; the Export page, CLI `export`); figures from `templates/common/figure.js` (Canvas-to-SVG recorder, the ⤓ buttons); movies from `templates/dashboard/movie.js` (MP4 via WebCodecs, GIF, TIFF). Formats are window prefs (`FH_GUI.prefs`).
@@ -80,15 +82,15 @@ screens. Window (GUI) in the browser, HTML dashboards and overviews, `.rgn` file
   hits, labels). Cells: `segmentation.combine`; timing: `events.shared_transitions`; per readout its own metrics and gates
   (`settings_of`, `_calibration_gates`); criteria name their readout (`cAMP.peak_response`), a hit is valid in all.
   The dashboard of each readout computes the other one live too (`recomputeOther`). Older results (first readout in the
-  image folder) are moved by `_equal_layout` on a re-apply. Tests: `tests/test_readouts.py`.
-- Screening is for Leica data only (`io.NO_SCREENING`, enforced in `checks.py`, also for re-apply).
+  image folder) are moved by `_equal_layout` on a re-analysis. Tests: `tests/test_readouts.py`.
+- Screening is for Leica data only (`io.NO_SCREENING`, enforced in `checks.py`, also for re-analysis).
 - The numpy override in pyproject.toml exists because Cellpose 3 declares numpy<2.1; raise it only after comparing masks.
 
 ## The user manual (manual/, MkDocs Material, live at https://jalink-lab.github.io/FAST-HIPPOS-Python/)
 - Read `tools/manual/MAINTAINING.md` first. Every change to the window, dashboards or overviews is checked against
   the manual in the same piece of work (the update-manual skill).
 - Generated, never edit by hand: `manual/reference/settings.md`, `metrics.md` (gen_reference.py), help.json.
-- `python tools/manual/refresh.py` re-applies the example experiment (C:/PythonProjects/FAST-HIPPOS-data/data/manual),
+- `python tools/manual/refresh.py` re-analyzes the example experiment (C:/PythonProjects/FAST-HIPPOS-data/data/manual),
   retakes the screenshots, rebuilds the demo and the site (strict) and runs the manual tests. The demo ZIP goes to
   the `example-data` release (`gh release upload example-data <zip> --clobber`); upload it BEFORE pushing, so that
   the site build of the push takes the new demo.

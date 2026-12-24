@@ -95,7 +95,7 @@ RTX 3000 GPU (6 GB):
 |---|---|
 | Cellpose on the GPU | 1 min (`cyto3`, automatic diameter) to 2 min (`cpsam`) |
 | everything else (measurement, screening, routes, dashboard with tiles) | about 2 min |
-| re-applying the screening | 15–30 s |
+| re-analyzing (without segmentation) | 15–30 s |
 
 Images larger than 1024 px are shown in the dashboard as an overview, while full-resolution tiles are loaded for the
 visible area when zooming in, so that the dashboard stays responsive.

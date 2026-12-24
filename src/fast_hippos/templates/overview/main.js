@@ -11,15 +11,15 @@ function drawChips() {
   if (SCREEN) ch.push(`<span class="chip hit" title="Hits of all images, as a percentage of the valid cells"><b>${hits}</b> hits · ${valid ? (100 * hits / valid).toFixed(2) : 0} %</span>`);
   else ch.push(chip("no screening", "This run did not screen for hits: the page compares the samples"));
   if (D.unit) ch.push(chip(esc(D.unit), "What the values are"));
-  if (EXP) { const t = RUNS.map(r => r.reapplied || r.started).filter(Boolean).sort(); if (t.length) ch.push(chip(`runs ${esc(t[0])} – ${esc(t[t.length - 1])}`, "When the samples were analyzed (or last re-applied): the first and the last")); }
-  else if (D.started) ch.push(chip(`run ${esc(D.started)}${D.reapplied ? ` · re-applied ${esc(D.reapplied)}` : ""}`, "When the analysis ran, and when its screening was last re-applied"));
+  if (EXP) { const t = RUNS.map(r => r.reapplied || r.started).filter(Boolean).sort(); if (t.length) ch.push(chip(`runs ${esc(t[0])} – ${esc(t[t.length - 1])}`, "When the samples were analyzed (or last re-analyzed): the first and the last")); }
+  else if (D.started) ch.push(chip(`run ${esc(D.started)}${D.reapplied ? ` · re-analyzed ${esc(D.reapplied)}` : ""}`, "When the analysis ran, and when its screening was last re-analyzed"));
   const ks = onePerImage(selected());
   if (ks.length && ks.length < NI) ch.push(chip(`<b>${ks.length}</b> selected · ${ks.reduce((s, k) => s + IM[k].n_cells, 0).toLocaleString("en")} cells` + (SCREEN ? ` · ${ks.reduce((s, k) => s + IM[k].n_hits, 0)} hits` : ""), "The selected images"));
   $("chips").innerHTML = ch.join("");
 }
 layer("chips", drawChips);
 
-// display choices per page (localStorage) and the view across a reload, e.g. after a re-apply (sessionStorage)
+// display choices per page (localStorage) and the view across a reload, e.g. after a re-analysis (sessionStorage)
 const STORE = "fast-hippos-overview:" + location.pathname;
 const readStore = (st) => { try { return JSON.parse(st.getItem(STORE) || "null"); } catch { return null; } };
 const writeStore = (st, v) => { try { st.setItem(STORE, JSON.stringify(v)); } catch { /* storage unavailable */ } };

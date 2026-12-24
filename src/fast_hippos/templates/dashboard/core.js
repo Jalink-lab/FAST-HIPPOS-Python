@@ -44,6 +44,10 @@ const manualKey = () => [...SCR.manual].sort((a, b) => a - b).join(","), MANUAL0
 // in the files with excluded = 1 (Save to results writes them, in excluded_cells.tsv of the image)
 SCR.excluded = new Set((C.excluded || []).flatMap((v, i) => (+v ? [i] : [])));
 const excludedKey = () => [...SCR.excluded].sort((a, b) => a - b).join(","), EXCLUDED0 = excludedKey();
+// they are gone from every plot, table and outline, except while the list of excluded cells is open (Rows: excluded):
+// then they are the rows of the table and outlined in the image, to look at them and take them back
+const gone = (i) => S.rows !== "excl" && SCR.excluded.has(i);
+const kept = (a) => (SCR.excluded.size ? Array.from(a || []).filter((_, i) => !SCR.excluded.has(i)) : a || []);  // values without theirs
 const POPMED = FHScreen.populationMedian(KR, T, N);  // for the steps at S and C (time smoothing)
 const POPMED2 = KOTHER && SEVERAL ? FHScreen.populationMedian(KOTHER, T, N) : null;
 let KS = KR, HIT = C.hit.map(Boolean), ORDER = D.order, EV = D.events;
@@ -65,7 +69,7 @@ const S = {
 const K = () => (S.tsrc === "smoothed" ? KS : KR);
 const val = (t, i) => K()[t * N + i];
 function cellColor(i, alpha = 1) { const h = (i * 137.508) % 360; return `hsla(${h.toFixed(1)},72%,58%,${alpha})`; }
-function visible(i) { return S.show === "all" || (S.show === "hits" ? HIT[i] : S.sel.has(i)); }
+function visible(i) { return !SCR.excluded.has(i) && (S.show === "all" || (S.show === "hits" ? HIT[i] : S.sel.has(i))); }
 const nHits = () => HIT.reduce((s, h) => s + (h ? 1 : 0), 0);
 
 // groups of layers per kind of change
@@ -96,7 +100,7 @@ function select(i, ev) {
   S.lastClicked = i;
   selectionChanged();
 }
-function selectMany(list, add) { if (!add) S.sel.clear(); list.forEach(i => S.sel.add(i)); selectionChanged(); }
+function selectMany(list, add) { if (!add) S.sel.clear(); list.forEach(i => { if (!gone(i)) S.sel.add(i); }); selectionChanged(); }
 // the area that made the selection (image: image pixels; traces: time and value), drawn dashed while the selection is
 // still the one it made
 let SEL_AREA = null;

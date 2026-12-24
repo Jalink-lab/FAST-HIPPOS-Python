@@ -178,7 +178,7 @@ respond (orange); the few that don't are the hits (pink).</figcaption>
 -   [![The FAST-HIPPOS window](images/gui_run.png)](guide/window.md)
 
     **[The FAST-HIPPOS window](guide/window.md)** checks the settings against the images before anything runs, and
-    re-applies new screening settings in seconds.
+    applies new screening settings in seconds.
 
 -   [![The overview of an experiment](images/landing_experiment.png)](guide/screen.md)
 

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- movies of the time-lapse (the 🎞 button of the image)
-// What: the image as the viewer shows it (the whole image, without outlines), the traces as the Traces panel shows them
+// What: the image as the viewer shows it (the whole image; its outlines when asked for), the traces as the Traces panel shows them
 // growing over time, or both side by side. Made frame by frame in the page and written as MP4 (H.264 by the browser's
 // own encoder, WebCodecs: Edge, Chrome), GIF or a TIFF stack (RGB, for Fiji). The encoders below have no other
 // dependencies: they get the RGBA pixels (or the canvas, MP4) of one frame at a time.
@@ -181,7 +181,11 @@ async function movieImage(t) {  // the viewer at frame t, the whole image, when 
     if ((ok && !inflight.size) || tries > 600) break;  // (at most 15 s for a frame that cannot be loaded)
     await sleep(25);
   }
-  drawViewerSel(); drawViewerHov();
+  for (let tries = 0; tries < 200; tries++) {  // the outlines and the cells filled with a value: their labels may still load
+    drawViewerSel(); if (!inflight.size) break;
+    await sleep(25);
+  }
+  drawViewerHov();
   const c = document.createElement("canvas"); c.width = vimg.width; c.height = vimg.height;
   const x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height);
   for (const el of [vimg, vsel, vhov]) x.drawImage(el, 0, 0);
@@ -198,9 +202,12 @@ function movieTraces(t) {  // the traces up to frame t, as the panel shows them 
   const c = document.createElement("canvas"), b = $("trb"); c.width = b.width; c.height = b.height;
   const x = c.getContext("2d"); x.fillStyle = figBackground(b); x.fillRect(0, 0, c.width, c.height);
   x.drawImage(b, 0, 0); x.drawImage($("trs"), 0, 0);
+  const area = MOVIE_OPTS.area && selAreaNow("traces");
+  if (area) { x.save(); x.setTransform(TP.dpr, 0, 0, TP.dpr, 0, 0); TP.clip(x); strokeArea(x, area.map(([s, v]) => [TP.X(s), TP.Y(v)])); x.restore(); }
   return c;
 }
-const MOVIE_OPTS = { stamp: true };
+const MOVIE_OPTS = { stamp: true, outlines: false, area: false };
+const OUTLINE_NAMES = { none: "of the selected cells", hits: "of the hits", all: "of all cells" };
 function movieFrame(what, t) {
   return (async () => {
     const im = what !== "traces" ? await movieImage(t) : null, tr = what !== "image" ? movieTraces(t) : null;
@@ -219,6 +226,7 @@ function movieFrame(what, t) {
 
 // ---- the dialog
 function movieDialog() {
+  const areaIn = selAreaNow("traces") ? "traces" : selAreaNow("image") ? "image" : null;  // a drawn area, if any
   const fmt0 = fhPref("movie_format", "mp4"), d = document.createElement("dialog"); d.className = "fh-dialog movie-dlg";
   const icon = (document.querySelector('link[rel="icon"]') || {}).href;
   d.innerHTML = `<div class="fh-dlg-head">${icon ? `<img src="${esc(icon)}" alt="">` : ""}<span>FAST-HIPPOS · movie</span></div>
@@ -227,11 +235,21 @@ function movieDialog() {
       <div class="mrow"><label>frames <input id="mfrom" type="number" min="0" max="${T - 1}" value="0" class="w5"></label><label>to <input id="mto" type="number" min="0" max="${T - 1}" value="${T - 1}" class="w5"></label>
         <label>speed <input id="mfps" type="number" min="1" max="60" step="1" value="${S.fps || 10}" class="w5"> frames/s</label></div>
       <div class="mrow"><span>as</span>${[["mp4", "MP4"], ["gif", "GIF"], ["tiff", "TIFF stack (Fiji)"]].map(([k, v]) => `<label><input type="radio" name="mfmt" value="${k}"${k === fmt0 ? " checked" : ""}> ${v}</label>`).join("")}</div>
-      <div class="mrow"><label><input type="checkbox" id="mstamp" checked> time in the image</label></div>
-      <p class="muted">The image as the viewer shows it (colours, channels, Cells), whole and without outlines; the traces as the Traces panel shows them. The size is that on the screen.</p>
+      <div class="mrow"><label><input type="checkbox" id="mstamp" checked> time in the image</label>
+        <label title="The outlines that the image shows now (Outlines, below the image)"><input type="checkbox" id="moutl"> cell outlines (${S.showOutl ? OUTLINE_NAMES[S.outl] : "off in the image now"})</label>
+        ${areaIn ? `<label title="The dashed area that you drew to select cells"><input type="checkbox" id="marea"> selection area in the ${areaIn} (dashed)</label>` : ""}</div>
+      <p class="muted">The image as the viewer shows it (colours, channels, Cells), whole; the traces as the Traces panel shows them. The size is that on the screen.</p>
       <p id="mprog" class="muted"></p></div>
     <div class="fh-dlg-btns"><button type="button" id="mcancel">Cancel</button><button type="button" id="mgo" class="primary">Save movie</button></div>`;
   document.body.appendChild(d); d.showModal();
+  const el = (id) => d.querySelector("#" + id), remembered = (k) => { try { return localStorage.getItem("fh-movie_" + k) === "1"; } catch { return false; } };
+  el("moutl").checked = S.showOutl && remembered("outlines"); if (areaIn) el("marea").checked = remembered("area");
+  const choices = () => {  // what is not in the movie has no choices
+    const what = d.querySelector('input[name="mwhat"]:checked').value;
+    el("mstamp").disabled = what === "traces"; el("moutl").disabled = what === "traces" || !S.showOutl;
+    if (areaIn) el("marea").disabled = what !== "both" && what !== areaIn;
+  };
+  d.querySelectorAll('input[name="mwhat"]').forEach(r => { r.onchange = choices; }); choices();
   let busy = false, stop = false;
   const close = () => { d.close(); d.remove(); };
   d.addEventListener("cancel", (e) => { e.preventDefault(); if (busy) stop = true; else close(); });
@@ -240,8 +258,12 @@ function movieDialog() {
     const what = d.querySelector('input[name="mwhat"]:checked').value, fmt = d.querySelector('input[name="mfmt"]:checked').value;
     const a = Math.max(0, Math.min(T - 1, Math.round(+d.querySelector("#mfrom").value))), b = Math.max(a, Math.min(T - 1, Math.round(+d.querySelector("#mto").value)));
     const fps = Math.max(1, Math.min(60, +d.querySelector("#mfps").value || 10));
-    MOVIE_OPTS.stamp = d.querySelector("#mstamp").checked;
-    try { localStorage.setItem("fh-movie_format", fmt); } catch { /* not kept */ }
+    Object.assign(MOVIE_OPTS, { stamp: el("mstamp").checked, outlines: el("moutl").checked, area: !!areaIn && el("marea").checked });
+    try {
+      localStorage.setItem("fh-movie_format", fmt);
+      if (S.showOutl) localStorage.setItem("fh-movie_outlines", MOVIE_OPTS.outlines ? "1" : "0");
+      if (areaIn) localStorage.setItem("fh-movie_area", MOVIE_OPTS.area ? "1" : "0");
+    } catch { /* not kept */ }
     busy = true; d.querySelector("#mgo").disabled = true; d.querySelectorAll("input").forEach(i => { i.disabled = true; });
     const prog = d.querySelector("#mprog");
     try {

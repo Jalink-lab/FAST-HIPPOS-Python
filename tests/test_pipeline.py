@@ -149,7 +149,7 @@ def test_full_run(tmp_path, synthetic):
 
     route = _routes(results, out)[r.name]
     assert sorted(i for chunk in route for i in chunk) == np.flatnonzero(cells["hit"].to_numpy()).tolist()
-    # re-apply with a different criterion uses the saved data
+    # re-analyze with a different criterion uses the saved data
     settings.screening.criteria = [Criterion("peak_response", ">", 0.6)]
     stale = out / "HITS_synthetic_9001-9999.rgn"
     stale.write_text("")
@@ -219,10 +219,10 @@ def test_new_run_replaces_the_previous_one(tmp_path, synthetic):
     assert info["complete"] and info["inputs"] == [str(src)]
     log = (out / "run_log.txt").read_text(encoding="utf-8")
     assert "moved to _previous_run" in log and "old_image/" in log
-    # a re-apply processes the images of that run and says so
+    # a re-analysis processes the images of that run and says so
     run(settings, reapply=True)
     log = (out / "run_log.txt").read_text(encoding="utf-8")
-    assert "to the 1 image(s) of the run of" in log and ": new" in log
+    assert "for the 1 image(s) of the run of" in log and ": new" in log
     rj = json.loads((out / "run.json").read_text())
     assert rj["reapplied"] and rj["started"] == info["started"]
 

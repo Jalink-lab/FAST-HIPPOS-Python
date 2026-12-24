@@ -8,6 +8,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
 from pathlib import Path
 
 from fast_hippos import gui
@@ -20,11 +22,18 @@ def start(example: Path, port: int = 8766, config: str = "example.toml") -> tupl
     state.mkdir()
     settings = Settings.from_toml(example / config)  # paths made absolute
     (state / "last_settings.toml").write_text(gui.to_toml(settings.to_dict()), encoding="utf-8")
-    (state / "gui_prefs.json").write_text('{"theme": "light"}', encoding="utf-8")
+    (state / "gui_prefs.json").write_text('{"theme": "light", "notify": false}', encoding="utf-8")
     env = os.environ | {"USERPROFILE": str(home), "HOME": str(home), "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.Popen([sys.executable, "-m", "fast_hippos.cli", "gui", "--port", str(port), "--no-browser"], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    return proc, f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/"
+    for _ in range(120):  # until it answers (a busy computer takes longer): at most 30 s
+        try:
+            urllib.request.urlopen(url + "ping", timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.25)
+    return proc, url
 
 
 if __name__ == "__main__":

@@ -32,6 +32,10 @@ through all local drives, which can take several minutes. See also [Installation
 normal program (with Edge or Chrome; otherwise in a tab). Off: in a tab of your web browser. It takes effect at the
 next start.
 
+**Tell me when an analysis is done**: a notice of the system and a short tone when an analysis ends while the window is
+not in front. The browser has to allow the notices once; if you blocked them there, allow them again in the site
+permissions of the browser.
+
 Below it: the version of FAST-HIPPOS, where it is installed, its Python, and the folder where the window keeps its
 settings and the list of recent experiments (`.fast_hippos` in your user folder).
 

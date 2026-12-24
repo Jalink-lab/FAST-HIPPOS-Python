@@ -42,8 +42,10 @@ def compute_metrics(
     events: Events,
     settings: ScreeningSettings,
     additional: np.ndarray | None = None,
+    excluded: np.ndarray | None = None,
 ) -> pd.DataFrame:
-    """All response metrics for all cells; ``kymo`` is (T, N), the (smoothed) lifetime kymograph.
+    """All response metrics for all cells; ``kymo`` is (T, N), the (smoothed) lifetime kymograph. excluded: per cell
+    whether it was excluded by hand; those get values too, but do not count in the population baseline.
 
     Mirrored in templates/screening.js (the dashboard recomputes these live); keep both in sync.
     """
@@ -52,7 +54,8 @@ def compute_metrics(
         additional = additional.astype(np.float64)
     n = kymo.shape[1]
     base = _nan(np.nanmean, kymo[events.baseline])
-    pop_baseline = float(_nan(np.nanmean, base, axis=None)) if n else np.nan
+    counted = base if excluded is None else base[~np.asarray(excluded, dtype=bool)]
+    pop_baseline = float(_nan(np.nanmean, counted, axis=None)) if counted.size else np.nan
     df = pd.DataFrame({"cell": np.arange(1, n + 1)})
     df["baseline"] = base
     df["baseline_offset_from_population"] = base - pop_baseline

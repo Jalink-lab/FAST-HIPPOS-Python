@@ -3,7 +3,7 @@
 The experiment folder gets its own overview (index.html, with experiment_summary.tsv): the images of all its samples
 in one table, with the same plots as the overview of a run, and a warning when the samples were not all analyzed with
 the same settings. It is made from the overviews of the runs (their index.html holds all the data it needs), and
-updated after every run and re-apply of a sample in the folder (pipeline.run).
+updated after every run and re-analysis of a sample in the folder (pipeline.run).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from .overview import QC, _flags, _level, summary_table
 log = logging.getLogger(__name__)
 
 SUMMARY_FILE = "experiment_summary.tsv"
-LOG_FILE = "experiment_log.txt"  # of the last "Re-apply all samples"
+LOG_FILE = "experiment_log.txt"  # of the last "Re-analyze all series"
 IMAGES_FILE = "fast_hippos_experiment.json"  # the images of the experiment in the window, also those not analyzed yet
 LOCK_FILE = "fast_hippos_lock.json"  # a finished experiment: read-only (who locked it, and when)
 
@@ -222,7 +222,7 @@ def settings_differences(by_run: dict[str, dict]) -> list[dict]:
 
 
 def _reappliable(diff: dict) -> bool:
-    """Whether a re-apply can make this setting the same: also the frames and the quality gates of a readout."""
+    """Whether a re-analysis can make this setting the same: also the frames and the quality gates of a readout."""
     from .pipeline import READOUT_CHOICES, REAPPLY_SECTIONS
 
     if diff["setting"] == "input.readouts":
@@ -320,7 +320,7 @@ def build_experiment_data(experiment: Path, failed: list[str] | None = None) -> 
             im["y_range"] = [lo, hi]
     if earlier:
         notes.append(f"Only the first FLIM readout is shown of {', '.join(earlier)}: analyzed with an earlier version. "
-                     "'Re-apply all images' in the FAST-HIPPOS window adds the other readouts.")
+                     "'Re-analyze all series' in the FAST-HIPPOS window adds the other readouts.")
     # QC flags compared with all samples of the experiment
     stim = [i["events"]["stimulation"] for i in images if i["events"]["stimulation"] is not None]
     stats = {"n_images": len({im["of"] for im in images}),
@@ -337,12 +337,12 @@ def build_experiment_data(experiment: Path, failed: list[str] | None = None) -> 
         fixed_only = not all(map(_reappliable, diffs))
         notes.insert(0, "The images were not all analyzed with the same settings, so their results are not fully "
                         "comparable: " + " | ".join(describe_differences(diffs)) + "."
-                        + (" 'Re-apply all images' in the FAST-HIPPOS window makes the stimulation, screening and "
+                        + (" 'Re-analyze all series' in the FAST-HIPPOS window makes the stimulation, screening and "
                            "display settings the same." if fixable else "")
                         + (" Other settings (segmentation, traces, image type, …) only change by analyzing those images "
                            "again." if fixed_only else ""))
     if failed:
-        notes.insert(0, f"Not re-applied (the last 'Re-apply all images' failed for them; they keep their earlier "
+        notes.insert(0, f"Not re-analyzed (the last 'Re-analyze all series' failed for them; they keep their earlier "
                         f"results): {', '.join(failed)}. See experiment_log.txt.")
     units = {i.get("unit") for i in images if i.get("unit")}
     if len(units) > 1:
@@ -364,7 +364,7 @@ def build_experiment_data(experiment: Path, failed: list[str] | None = None) -> 
 
 def write_experiment_overview(experiment: Path, failed: list[str] | None = None) -> Path | None:
     """index.html (the overview of all samples) and experiment_summary.tsv in the experiment folder; None when the
-    folder holds no runs yet. failed: samples whose re-apply failed (noted on the page)."""
+    folder holds no runs yet. failed: samples whose re-analysis failed (noted on the page)."""
     from .dashboard import _bundle, _embed
     from .overview import OVERVIEW_JS
 

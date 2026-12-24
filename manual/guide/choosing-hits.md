@@ -11,7 +11,7 @@ hits.</figcaption>
 </figure>
 
 Hits are chosen per image: the criteria, the sorting and the `.rgn` files belong to the image of the dashboard
-(use *Re-apply all series* in the window to give all images the same criteria; see
+(use *Re-analyze all series* in the window to give all images the same criteria; see
 [A screen of many images](screen.md#are-the-samples-comparable)).
 
 The **screen for hits** switch in the title bar of the pane turns all of this on or off. Off means no hits anywhere:
@@ -24,7 +24,7 @@ A cell is a hit when it
 2. meets the **hit criteria**.
 
 Before that, the **timing** decides which frames are the baseline, the response and the calibration, and so the
-values of every cell. It has its own panel, *Timing*, just above the Screening pane, and is there also when the
+values of every cell. It has its own panel, *Timing*, above the Screening pane, and is there also when the
 screening is off.
 
 Cells can also be **excluded by hand**, in the table of cells (see [Excluded cells](#excluded-cells)).
@@ -39,7 +39,8 @@ The plot of the *Timing* panel shows the median trace of all cells, with the bas
 and the calibration (green). A dotted line marks the current frame; a click goes to a frame.
 
 - **Stimulation and calibration.** Drag the *S* and *C* markers, or type the frames. Frames count from 0 and mark the
-  *first* frame with the stimulus. *reset* goes back to the frames found by the analysis. *baseline only* is for
+  *first* frame with the stimulus. After a change, *reset* goes back to the frames
+  of the analysis. *baseline only* is for
   movies without stimulation. An empty *cal* means: no calibration (for experiments without one). The
   [FLIM readouts](formats.md#flim-readouts) of an image share the frames; tick *only for …* to change them for the readout
   of this dashboard only.
@@ -48,25 +49,27 @@ and the calibration (green). A dotted line marks the current frame; a click goes
 - **response window**: the frames whose average is the *Mean response* and *Mean during
   response*. *full* uses the whole response (in the window and in settings files: an empty *Response
   window*); *frames* uses a number of frames, counted *after S* (the early response) or *before C* (the late
-  response), with an optional margin.
-- **time smoothing** averages the traces over ± this number of frames, for noisy data. The values of the cells, and
-  so the hits, are computed from the smoothed traces. It is the same setting as *Time smoothing* under the traces
-  (see [the dashboard](dashboard.md#traces)): moving one slider moves the other. With **not across S and C** (on by
-  default) the baseline, the response and the calibration are smoothed each on their own, and the frames in which the
-  population is still changing at S or C are not smoothed at all, so that the steps do not blur the baseline, the
-  peak or the rise time. **rise** is the fraction of the
-  maximal response that defines the *Rise time (frames)*.
+  response), with an optional gap between them and the stimulation or the calibration.
+
+The values of the cells, and so the hits, are computed from the traces with the *Time smoothing* that is set under the
+traces (see [the dashboard](dashboard.md#traces)).
 
 ## Excluded cells { #excluded-cells }
 
 Some cells are clearly wrong, but pass the gates: a cell that dies halfway, floats out of the image, or two cells
 found as one. Select them (in the image, the traces or the table) and click **Exclude** above the table of cells.
-They are then not valid, so never a hit, and they no longer count in the population values. **Include** puts
-selected cells back.
+They disappear from all plots, tables, histograms and outlines, and are never a hit. They
+do not count in the population baseline either (the gate *|baseline − population|* and the *peak response vs
+population*). Only their pixels stay visible in the image.
+
+Nothing is lost: the button **… excluded** above the table, which appears then, lists the excluded cells and outlines
+them in orange in the image. Click one to see its trace. **Include** takes the selected ones back and
+*← Back to the cells* closes the list. **↺ Reset excluded** takes all of them back at once, also those that were saved
+earlier; click *↻ Save to results* afterwards to change the results too.
 
 *↻ Save to results* writes the excluded cells to `excluded_cells.tsv` in the folder of the image (with several
 [FLIM readouts](formats.md#flim-readouts), for all readouts of the image), and `cells.tsv` gets a column `excluded`.
-A re-apply of the image keeps them out. A new analysis of the image finds the cells again, with new numbers: the
+A re-analysis of the image keeps them out. A new analysis of the image finds the cells again, with new numbers: the
 file is then moved aside with the other results of the earlier run.
 
 ## Quality gates
@@ -125,6 +128,8 @@ cells, with the passing cells in pink, and *… pass* counts them. Drag the blac
   low baseline that either respond weakly or slowly. (The rise time is only meaningful for cells that respond:
   combine it with an AND criterion on the response.)
 - **×** removes a criterion.
+- **Rise time**, below the criteria, is the fraction of the maximal response that a cell has to reach for its *Rise time
+  (frames)*: 75 % unless you change it.
 
 !!! example "In the example"
     The [example screen](../start/first-analysis.md#what-the-experiment-is-about) looks for ADRB2 knock-out cells
@@ -153,7 +158,7 @@ In the criteria list a gate can be switched between AND and OR and between *insi
 axes it was drawn on: drawn on a log axis, its edges are straight on that log axis (and look curved on a linear one).
 
 Unlike the hits chosen by hand, a gate is a setting, in the units of the two values: *↻ Save to results* uses it for this image,
-the window takes it over for the next images, and *Re-apply all series* uses it for every image of the experiment. In
+the window takes it over for the next images, and *Re-analyze all series* uses it for every image of the experiment. In
 the window (*Screening*) a gate is listed with the other criteria, where it can be switched or removed; it is drawn in
 a dashboard.
 
@@ -187,22 +192,23 @@ does not use them for the images it analyzes next.
 
 ## Save to results
 
-What you change in a dashboard first only affects that dashboard. To make it count, use one of the two **Save**
-buttons. They are only there when the dashboard was opened from the FAST-HIPPOS window (with *Dashboard* in the
+What you change in a dashboard first only affects that dashboard: the top bar then says *unsaved changes*, and **↻ Save to
+results** next to it is filled. To make the changes count, use that button, or *↻ Save as own timing* (under *Output* in the
+Screening pane). These buttons are only there when the dashboard was opened from the FAST-HIPPOS window (with *Dashboard* in the
 bar at the top, its menu, or via an overview), because FAST-HIPPOS itself does the work. In a [locked experiment](window.md#locking) they say so and save nothing.
 
-**↻ Save to results** uses these screening settings for this image. FAST-HIPPOS redoes the screening, the hit list and the
+**↻ Save to results** uses the timing, the screening settings and the excluded cells of the dashboard for this image. FAST-HIPPOS redoes the screening, the hit list and the
 `.rgn` files with their route, the overview of the experiment and the dashboard. The segmentation and the traces are
 kept, so it takes seconds. The FAST-HIPPOS window takes the settings over, so that the next images are analyzed with
-them. Other images are not changed; to give them the same settings, use *Re-apply all series* in the window.
+them. Other images are not changed; to give them the same settings, use *Re-analyze all series* in the window.
 
 **↻ Save as own timing** makes the timing set here (the stimulation and calibration frames and the response window)
 this image's own, for instance when its stimulation was missed or started later. The settings of the window stay as
-they are, and the own timing is kept when all images are re-applied. See
+they are, and the own timing is kept when all images are re-analyzed. See
 [Settings for single images](own-settings.md).
 
 After applying, the dashboard reloads with the new results, and the FAST-HIPPOS window shows the new settings, so
-that a later *Re-apply this series* or *Run analysis* uses them too.
+that a later *Re-analyze this series* or *Run analysis* uses them too.
 
 !!! tip "Changed your mind?"
     *Reset* (top right of the Screening pane) brings back the settings with which the dashboard was made.

@@ -16,6 +16,7 @@ function writeStore(store, value) { try { store.setItem(PERSIST_KEY, JSON.string
   if (!(S.dmax2 > S.dmin2) && D.partner) { S.dmin2 = D.partner.min; S.dmax2 = D.partner.max; }
   for (const k of ["lut", "lutAdd", "lutPartner"]) if (!(S[k] in D.luts)) S[k] = k === "lutAdd" ? "gray" : D.display.lut;
   if (S.fillMetric && !(S.fillMetric in C) && !["__none", "__labels"].includes(S.fillMetric)) S.fillMetric = "";
+  if (S.rows === "excl") S.rows = "all";  // (the list of excluded cells is opened when needed)
   if (S.lut === "gray") S.lut = "turbo";  // (no grey for the lifetime any more: Cells → none)
   if (!["hit", "cell", "hits", "nonhits"].includes(S.tcol)) S.tcol = "cell";  // (gray no longer exists)
   if (saved.theme) document.documentElement.dataset.theme = saved.theme;
@@ -51,13 +52,13 @@ function screenToCarry() {
   const p = structuredClone(SCR.params), own = { ownFrames: SCR.ownFrames, events: SCR.events, touched: SCR.ownFrames && eventsTouched, ownGates: SCR.ownGates, gates: pick(p, GATE_KEYS) };
   for (const k of GATE_KEYS) delete p[k];
   p.criteria.forEach(c => { c.metric = fullKey(c.metric); if (c.metric2) c.metric2 = fullKey(c.metric2); }); p.sort_by = fullKey(p.sort_by);
-  return { image: D.image, params: p, mode: SCR.mode, on: SCR.on, manual: [...SCR.manual], shared: sharedEvents(), sharedTouched: SCR.sharedTouched,
+  return { image: D.image, params: p, mode: SCR.mode, on: SCR.on, manual: [...SCR.manual], excluded: [...SCR.excluded], shared: sharedEvents(), sharedTouched: SCR.sharedTouched,
     readouts: { [READOUT]: own, [D.partner.name]: SCR.other } };
 }
 function screenFromCarry(c) {
   const mine = c.readouts[READOUT], other = c.readouts[D.partner.name]; if (c.image !== D.image || !mine || !other) return;
   Object.assign(SCR.params, c.params, mine.gates); SCR.params.criteria = c.params.criteria.map(ownKeys); SCR.params.sort_by = ownKey(c.params.sort_by);
-  Object.assign(SCR, { mode: c.mode, on: c.on, manual: new Set(c.manual), shared: c.shared, sharedTouched: c.sharedTouched, other, ownFrames: mine.ownFrames, ownGates: mine.ownGates });
+  Object.assign(SCR, { mode: c.mode, on: c.on, manual: new Set(c.manual), excluded: new Set(c.excluded || []), shared: c.shared, sharedTouched: c.sharedTouched, other, ownFrames: mine.ownFrames, ownGates: mine.ownGates });
   SCR.events = structuredClone(mine.ownFrames ? mine.events : c.shared); ARRIVED_TOUCHED = mine.touched || c.sharedTouched;
 }
 let CARRY = null, ARRIVED_TOUCHED = false;

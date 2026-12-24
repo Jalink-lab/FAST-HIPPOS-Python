@@ -2,7 +2,7 @@
 function updateChips() {
   const ev = EV, p = SCR.params, nh = nHits();
   const ch = [
-    `<span class="chip" title="Number of cells found in this image${D.cells_found_in ? ", in " + esc(D.cells_found_in) : ""}"><b>${N}</b> cells</span>`,
+    `<span class="chip" title="Number of cells found in this image${D.cells_found_in ? ", in " + esc(D.cells_found_in) : ""}"><b>${N - SCR.excluded.size}</b> cells${SCR.excluded.size ? ` (+ ${SCR.excluded.size} excluded)` : ""}</span>`,
     `<span class="chip"><b>${T}</b> frames × ${FI.toFixed(3).replace(/\.?0+$/, "")} s</span>`,
     ev.baseline_only ? `<span class="chip">baseline only</span>` :
       `<span class="chip" title="Stimulation and calibration frames: (auto) detected, (set) set for all images, (this image) set for this image only">stim <b>${ev.stimulation ?? "–"}</b> · cal <b>${ev.calibration ?? "–"}</b>${ev.detected ? " (auto)" : D.own_settings && D.own_settings.events && ("stimulation_frame" in D.own_settings.events || "calibration_frame" in D.own_settings.events) ? " (this image)" : " (set)"}</span>`,
@@ -66,6 +66,7 @@ function drawColorbar() {
 // dropdown no longer picks options by letter (the browser's type-to-select made "a" or "l" mean something else after
 // a click in a dropdown).
 const setSelect = (id, v) => { const el = $(id); if (el.disabled || el.value === v) return; el.value = v; if (el.onchange) el.onchange(); };
+const nextSelect = (id) => { const el = $(id), o = [...el.options].filter(x => !x.disabled); setSelect(id, o[(o.findIndex(x => x.value === el.value) + 1) % o.length].value); };  // (the choices that are off: skipped)
 const toggleSelect = (id, a, b) => setSelect(id, $(id).value === a ? b : a);
 const KEYS = [
   { group: "Time", keys: [" "], show: ["Space"], what: "play / pause", act: () => togglePlay() },
@@ -82,7 +83,7 @@ const KEYS = [
   { group: "Traces", keys: ["l"], show: ["L"], what: "view: lines", act: () => setSelect("tmode", "lines") },
   { group: "Traces", keys: ["b"], show: ["B"], what: "view: bands", act: () => setSelect("tmode", "bands") },
   { group: "Traces", keys: ["d"], show: ["D"], what: "view: density", act: () => setSelect("tmode", "density") },
-  { group: "Traces", keys: ["c"], show: ["C"], what: "all cells / hits and non-hits", act: () => toggleSelect("tcol", "cell", "hit") },
+  { group: "Traces", keys: ["c"], show: ["C"], what: "color: all cells / hits and non-hits / hits only / non-hits only", act: () => nextSelect("tcol") },
   { group: "Traces", keys: ["s"], show: ["S"], what: "raw / smoothed (with time smoothing on)", when: () => !$("tsrc").disabled, act: () => toggleSelect("tsrc", "raw", "smoothed") },
   { group: "Traces", keys: ["T"], show: ["Shift", "T"], what: "traces full screen", act: () => $("tfull").click() },
   { group: "Cells", keys: ["h"], show: ["H"], what: "select the hits", act: () => $("selhits").click() },
@@ -189,7 +190,7 @@ request("O/lab"); request("O/p");
 // #cell=<n>: open with that cell selected (from the overview; inside the window also when the page is already open)
 function cellFromHash() {
   const m = location.hash.match(/cell=(\d+)/);  // (#cell=<n>&<time>: the same cell again)
-  if (m) { const i = C.cell.indexOf(+m[1]); if (i >= 0) { select(i); setTimeout(() => zoomTo([i]), 200); } }
+  if (m) { const i = C.cell.indexOf(+m[1]); if (i >= 0) { if (gone(i)) setRows("excl"); select(i); setTimeout(() => zoomTo([i]), 200); } }
 }
 cellFromHash(); window.addEventListener("hashchange", cellFromHash);
 // in the background, when it fits in a third of the memory budget: all overview frames, for scrubbing through the movie

@@ -25,7 +25,7 @@ A few practical points:
 - Give the series names and labels that you will still understand later: the name becomes its folder, the label shows
   in the overview and the Excel export. The label can be changed at any time, also after the analysis.
 - The raw data can stay where it is: the experiment remembers where each series came from. Only *analyzing again*
-  and the TIFFs of the [Export page](export.md) read the raw data again; viewing, re-applying the screening and the
+  and the TIFFs of the [Export page](export.md) read the raw data again; viewing, *Re-analyze* and the
   workbook need only the experiment folder.
 
 ## The same settings for all series { #same-settings }
@@ -41,7 +41,7 @@ compares the settings of every analyzed series with those on the page:
 
 What to do depends on the setting:
 
-- a **stimulation, screening or display setting** (the frames, the hit criteria, the smoothing): **↻ Re-apply all
+- a **stimulation, screening or display setting** (the frames, the hit criteria, the smoothing): **↻ Re-analyze all
   series** applies these settings of the window to every series, in seconds per series, from the saved results;
 - a setting of the **analysis itself** (segmentation, data type, corrections): tick the series and **▶ Run
   analysis** again; this reads the raw data again.
@@ -61,8 +61,8 @@ added in two ways:
   They then have exactly the settings of the experiment, and the newest analysis.
 - **Copy their result folders** into the experiment folder. A folder that holds a complete run (with its
   `settings_used.json` and `index.html`) is a series of the experiment: it appears in the Series table and in the
-  overview at the next run or re-apply, without analyzing it again. Results of earlier versions keep working. When they
-  were made with other settings, they show *⚠ other settings*; re-apply or analyze them again as above.
+  overview at the next run or re-analysis, without analyzing it again. Results of earlier versions keep working. When they
+  were made with other settings, they show *⚠ other settings*; re-analyze them or run the analysis again, as above.
 
 To take a series out of an experiment, move its folder out of the experiment folder (or, before it is analyzed,
 remove its row with **✕**).

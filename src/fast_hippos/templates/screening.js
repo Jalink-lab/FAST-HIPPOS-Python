@@ -87,7 +87,8 @@ const FHScreen = (() => {
   function colMax(K, N, i, a, b) { let m = -Infinity, n = 0; for (let t = a; t < b; t++) { const v = K[t * N + i]; if (!Number.isNaN(v)) { if (v > m) m = v; n++; } } return n ? m : nan; }
 
   // Response metrics for all cells. Returns {cols: {name: Float64Array}, population_baseline}
-  function metrics(K, T, N, ev, p, additional) {
+  // excluded: the cells excluded by hand (a Set of indices): they do not count in the population baseline
+  function metrics(K, T, N, ev, p, additional, excluded = null) {
     const win = windows(T, ev), [b0, b1] = win.baseline, [r0, r1] = win.response, [c0, c1] = win.calibration;
     const [w0, w1] = timedWindow(win.response, p);
     const col = () => new Float64Array(N).fill(nan);
@@ -95,7 +96,7 @@ const FHScreen = (() => {
       "peak_response", "peak_response_vs_population", "mean_peak_response_ratio", "rise_time_(frames)", "late_early_response_ratio",
       "mean_during_calibration", "calibration_response"]) c[k] = col();
     let ps = 0, pn = 0;
-    for (let i = 0; i < N; i++) { const b = colMean(K, N, i, b0, b1); c.baseline[i] = b; if (!Number.isNaN(b)) { ps += b; pn++; } }
+    for (let i = 0; i < N; i++) { const b = colMean(K, N, i, b0, b1); c.baseline[i] = b; if (!Number.isNaN(b) && !(excluded && excluded.has(i))) { ps += b; pn++; } }
     const pop = pn ? ps / pn : nan;
     const frac = p.rise_time_fraction, half = Math.floor((r1 - r0) / 2);
     for (let i = 0; i < N; i++) {

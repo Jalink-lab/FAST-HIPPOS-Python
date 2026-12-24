@@ -107,7 +107,7 @@ def test_window_lists_the_samples_and_their_differences(experiment):
     same = experiment_info(str(experiment), settings_from_plain(used).to_dict())
     assert [s["name"] for s in same["samples"]] == ["sample_A", "sample_B"] and same["index"]
     assert [s["label"] for s in same["samples"]] == ["condition A", "condition B"]
-    assert same["differs"] == {}  # the samples were made the same by the re-apply before
+    assert same["differs"] == {}  # the samples were made the same by the re-analysis before
     used["screening"]["criteria"][0]["value"] = 0.9
     assert experiment_info(str(experiment), used)["differs"] == {"sample_A": ["screening.criteria"], "sample_B": ["screening.criteria"]}
     assert experiment_info(str(experiment / "nothing"))["exists"] is False
@@ -130,7 +130,7 @@ def test_reapply_keeps_the_label_of_a_sample(experiment):
 
 
 def test_reapply_keeps_the_gates_of_another_image_type(experiment, tmp_path):
-    """Settings of a lifetime sample re-applied to a ratio sample: the ratio sample keeps its own quality gates."""
+    """Settings of a lifetime sample applied to a ratio sample: the ratio sample keeps its own quality gates."""
     import shutil
 
     from fast_hippos.pipeline import reapply_settings
@@ -178,7 +178,7 @@ def test_samples_in_natural_order_and_tables_with_the_image_names(experiment, tm
     assert len({i["name"] for i in data["images"]}) == 2 and {i["image"] for i in data["images"]} == {data["images"][0]["image"]}
     summary = (exp / "experiment_summary.tsv").read_text().splitlines()
     assert len({line.split("\t")[2] for line in summary[1:]}) == 1  # the image column: its own name in both samples
-    assert "Not re-applied" in data["notes"][0] and "plate 10" in data["notes"][0]
+    assert "Not re-analyzed" in data["notes"][0] and "plate 10" in data["notes"][0]
 
 
 def test_run_samples_makes_every_image_a_sample(tmp_path):

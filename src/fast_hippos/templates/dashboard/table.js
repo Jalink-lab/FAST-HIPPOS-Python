@@ -13,7 +13,7 @@ function cellValue(key, i) { if (key === "@value") return val(S.frame, i); const
 function drawTable() {
   TCOLS = tableColumns();
   const rows = [];
-  for (let i = 0; i < N; i++) { if (S.rows === "hits" && !HIT[i]) continue; if (S.rows === "sel" && !S.sel.has(i)) continue; if (S.rows === "valid" && !SCR.all[i]) continue; rows.push(i); }
+  for (let i = 0; i < N; i++) { if (SCR.excluded.has(i) !== (S.rows === "excl")) continue; if (S.rows === "hits" && !HIT[i]) continue; if (S.rows === "sel" && !S.sel.has(i)) continue; if (S.rows === "valid" && !SCR.all[i]) continue; rows.push(i); }
   if (S.sortCol) { const k = S.sortCol, dir = S.sortDir; rows.sort((a, b) => { const va = cellValue(k, a), vb = cellValue(k, b); if (Number.isNaN(va)) return 1; if (Number.isNaN(vb)) return -1; return (va - vb) * dir; }); }
   tableRows = rows;
   const head = TCOLS.map(([k, l]) => `<th data-k="${k}" title="${k.startsWith("@") ? "" : esc(tipOf(k))}">${l}${S.sortCol === k ? (S.sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
@@ -56,7 +56,7 @@ function initTable() {
     select(i, e);
   });
   box.addEventListener("dblclick", (e) => { const tr = e.target.closest("tr.r"); if (tr) zoomTo([+tr.dataset.i]); });
-  $("rows").value = S.rows; $("rows").onchange = () => { S.rows = $("rows").value; invalidate("table"); };
+  $("rows").value = S.rows; $("rows").onchange = () => setRows($("rows").value);
   $("clearsel").onclick = () => select(-1);
   $("selhits").onclick = () => selectMany(HIT.map((h, i) => h ? i : -1).filter(i => i >= 0), false);
   $("csv").onclick = exportCSV; $("rgn").onclick = exportRGN; $("rgn").disabled = !HAS_ABS;

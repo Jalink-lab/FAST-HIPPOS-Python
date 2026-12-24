@@ -1,6 +1,6 @@
 """Refresh everything of the user manual that is made from the program, in one go (locally; nothing is published):
 
-1. re-apply the example experiment (example.toml in the example folder), so that its dashboards and overview are made with the
+1. re-analyze the example experiment (example.toml in the example folder), so that its dashboards and overview are made with the
    current code;
 2. retake the screenshots (manual/images; all, or only those named with --shots), and the images of the home page
    (make_landing_images.py: the lifetime movie and a close-up of the experiment overview);
@@ -47,9 +47,9 @@ def main() -> None:
         sys.exit(f"No example.toml in {example}: see the docstring of tools/manual/make_example_data.py")
 
     if "reapply" not in skip:
-        step("Re-apply the example experiment", [py, "-m", "fast_hippos.cli", "experiment", "experiment", "--reapply",
+        step("Re-analyze the example experiment", [py, "-m", "fast_hippos.cli", "experiment", "experiment", "--reapply",
                                                   "example.toml"], cwd=example)
-    if "screenshots" not in skip:  # (re-applies once more inside its own FAST-HIPPOS window)
+    if "screenshots" not in skip:  # (re-analyzes once more inside its own FAST-HIPPOS window)
         step("Screenshots", [py, TOOLS / "screenshots.py", example, *args.shots])
         step("Home page images", [py, TOOLS / "make_landing_images.py", example])
     if "reference" not in skip:

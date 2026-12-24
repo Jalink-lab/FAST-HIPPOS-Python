@@ -18,7 +18,9 @@ The name of the image, the number of cells and frames, the stimulation and calib
 *set* = from the settings, *this image* = [set for this image only](own-settings.md)) and the number of hits (not when
 screening is off). Below it: the lookup table (colour scales, and single colours from black to red, green, blue,
 cyan, magenta or yellow, for an [overlay](#image)) and the lifetime range of the images, which cells are shown, and how
-to select (box or lasso). *Files ▾* lists the files of the image and its run: tables, `.rgn`
+to select (box or lasso). **↻ Save to results** saves the timing, the screening settings and the excluded cells to the
+results; it is filled, with the note *unsaved changes*, when there is something to save (see
+[Save to results](choosing-hits.md#save-to-results)). *Files ▾* lists the files of the image and its run: tables, `.rgn`
 files, plots and the log. *⌨ Keys* lists all keyboard shortcuts (see [Keys](#keys)). *↑ Overview* goes to the
 overview of the experiment, *▦ Grid* shows or hides the grid lines of the plots (in all dashboards and overviews),
 ◐ switches between light and dark.
@@ -51,7 +53,7 @@ that are still high after the calibration, or the outliers in the first frames.
 
 The pane at the bottom of the page shows how the hits are chosen, and lets you change it: the quality gates, the
 classification on the additional channel, the hit criteria and the output. The timing, which the hits depend on as
-well, has a panel of its own above it (see [Timing](#timing)). Every change takes effect at once in all
+well, has a panel of its own, next to the table of cells (see [Timing](#timing)). Every change takes effect at once in all
 views. The **screen for hits** switch in the title bar of the pane turns the screening on or off. Off means no hits:
 no hit counter, no hit colours, and the hit exports are disabled; the cells, traces and values are all still there.
 Switching it on tries the criteria that are set. *↻ Save to results* then saves the screening as on. This has its own page: [Choosing the hits](choosing-hits.md). The pane starts folded: open it with ▸ (switching
@@ -100,7 +102,7 @@ any outlines.
       *Range 2* the lifetime range of the other readout, and *Brightness 2* its brightness.
     - In a single colour, a lifetime goes from black (the minimum) to the full colour (the maximum), times the
       intensity, as with the other lookup tables.
-    - The lifetime of the other readout is there for images analyzed or re-applied with version 0.1.0b8 or later.
+    - The lifetime of the other readout is there for images analyzed or re-analyzed with version 0.1.0b8 or later.
 - *route* shows the visiting order of the hits in the `.rgn` files.
 - ⤢ (++shift+f++) shows the image full-screen.
 
@@ -115,7 +117,7 @@ part.
 
 The lifetime over time, next to the image. *View* chooses how: every cell its own line (**lines**, ++l++, the start),
 the median of each group with bands that hold 50 % and 80 % of the cells (**bands**, ++b++), or a density map
-(**density**, ++d++). *Color* (++c++) chooses which traces are drawn, and how:
+(**density**, ++d++). *Color* (++c++ goes through the choices) chooses which traces are drawn, and how:
 
 - **all cells** (the start): every cell its own colour;
 - **hits and non-hits**: the hits pink and the other cells grey (in the bands view: a band for each);
@@ -138,9 +140,8 @@ bands view. The coloured backgrounds mark the baseline (blue), the response (ora
   Clicking a trace selects its cell; ++shift++ + drag selects all traces in a box or lasso (see
   [Everything is linked](#everything-is-linked)).
 - **Time smoothing** averages the traces over ± this number of frames, for noisy data; *Show* (++s++) switches
-  between the raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits
-  (it is also in the [Timing](#timing) panel), and for the image (see
-  [Image](#image)).
+  between the raw and the smoothed traces. The smoothing is also used for the values of the cells, and so for the hits,
+  and for the image (see [Image](#image)).
 - **not across S and C** (on by default) smooths the baseline, the response and the calibration each on their own,
   so that the steps at the stimulation and the calibration stay sharp. A step often takes two or three frames: those
   frames are found from the median of all cells (until it has made 95 % of the step) and are not smoothed at all.
@@ -149,9 +150,9 @@ bands view. The coloured backgrounds mark the baseline (blue), the response (ora
 
 ### Timing
 
-The time line of the experiment above the Screening pane: the median of all cells, with the baseline, the response
+The time line of the experiment, next to the table of cells: the median of all cells, with the baseline, the response
 and the calibration. Drag the *S* (stimulation) and *C* (calibration) markers to change those frames, or click to go
-to a frame. The fields under it set the frames, the response window and the time smoothing; every change takes effect
+to a frame. The fields under it set the frames and the response window; every change takes effect
 at once in all views and in the hits. See [Choosing the hits → Timing](choosing-hits.md#timing).
 
 ### Kymograph
@@ -202,9 +203,10 @@ All cells with all their values, by their names (hover a header for its meaning 
 the valid cells. *Select hits* (++h++) selects the hits.
 
 **Exclude** takes the selected cells out, for instance cells that died, moved out of the image or were badly
-segmented: they are no longer valid, so they are not hits and do not count in the statistics. **Include** puts
-selected cells back. The number of excluded cells is shown next to the buttons. *↻ Save to results* (in the
-Screening pane) keeps them: they are written to `excluded_cells.tsv` in the folder of the image, and a re-apply of the
+segmented: they disappear from all plots, tables and outlines, and are not hits. The button **… excluded**, which
+appears then, lists them (also *Rows: excluded*) and outlines them in orange in the image; **Include** takes the selected
+ones back. **↺ Reset excluded**, next to that button, takes all of them back, also those saved earlier. *↻ Save to results* (in the
+top bar) keeps them: they are written to `excluded_cells.tsv` in the folder of the image, and a re-analysis of the
 image keeps them out (see [The output folder](output-folder.md)).
 
 ## Exports
@@ -228,7 +230,7 @@ Each dashboard remembers its display settings: colours, ranges, plot choices, sc
 instance when new results arrive after *↻ Save to results*, it also keeps the frame, zoom and selection.
 
 A dashboard holds the code of the version of FAST-HIPPOS that made it. When the FAST-HIPPOS window opens a dashboard
-made by another version, a note at the top says so: re-apply the image (*↻ Re-apply this series* in the window) to see
+made by another version (or by an earlier state of a development version), a note at the top says so: re-analyze the image (*↻ Re-analyze this series* in the window) to see
 it as the current version makes it.
 
 ## Keys
@@ -250,7 +252,7 @@ The keys work wherever you clicked last, except while typing in a text or number
 | ++shift+f++ | image full screen |
 | ++r++ | switch to the other FLIM readout (same frame, zoom and selection) |
 | ++l++ ++b++ ++d++ | traces: lines, bands, density |
-| ++c++ | traces: all cells, or hits and non-hits |
+| ++c++ | traces, the next choice of *Color*: all cells, hits and non-hits, hits only, non-hits only |
 | ++s++ | traces: raw or smoothed (with time smoothing on) |
 | ++shift+t++ | traces full screen |
 | ++h++ | select the hits |

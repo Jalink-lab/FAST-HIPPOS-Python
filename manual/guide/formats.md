@@ -80,7 +80,7 @@ The readouts are equal: none of them comes before the others, and their order in
     of that readout leaves them out of the hits.
 
 Images that were analyzed with version 0.1.0b8 or earlier, in which the first readout found the cells and held the
-results, keep working. *Re-apply* gives them the equal layout and the shared timing; to find the cells in all readouts, analyze
+results, keep working. *Re-analyze* gives them the equal layout and the shared timing; to find the cells in all readouts, analyze
 them again.
 
 ### Two fitted TIFFs of one image { #linked-tiffs }

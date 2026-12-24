@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import math
 import re
@@ -108,8 +109,16 @@ def help_json() -> str:
     return raw.replace("</", "<\\/")
 
 
+def code_id(template: str) -> str:
+    """A short fingerprint of the code of a page (its template with CSS and scripts), kept in its data: tells that a page
+    was made by other code, also when the version number is the same (a development version)."""
+    return hashlib.sha256(template.encode("utf-8")).hexdigest()[:12]
+
+
 def _embed(template: str, data: dict) -> str:
-    payload = json.dumps(_clean(data), separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
+    # (first in the data: the window reads them from the start of it, _WATCH in gui.py)
+    first = {"version": data.get("version"), "code": code_id(template)} | ({"kind": data["kind"]} if "kind" in data else {})
+    payload = json.dumps(_clean(first | data), separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
     page = template.replace("__FH_LOGO__", _png_url("logo.png")).replace("__FH_ICON__", _png_url("favicon.png"))
     return page.replace("__FH_HELP__", help_json()).replace("__FH_DATA__", payload)
 
@@ -134,6 +143,13 @@ def _bundle(folder: str, css: list[str], js: list[str]) -> str:
 
 def _dashboard_template() -> str:
     return _bundle("dashboard", ["style.css"], DASHBOARD_JS)
+
+
+def page_codes() -> list[str]:
+    """The code_id of the pages as this program makes them now: the dashboard and the overview."""
+    from .overview import OVERVIEW_JS
+
+    return [code_id(_dashboard_template()), code_id(_bundle("overview", ["style.css"], OVERVIEW_JS))]
 
 
 SCATTER_AT_FRAME = {"value_at_frame": "@value", "additional_at_frame": "@additional"}

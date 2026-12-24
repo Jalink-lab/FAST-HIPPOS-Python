@@ -41,7 +41,7 @@ function sharedGates(cols, others) {
 function recomputeOther(p, own) {
   const o = SCR.other, ev = o.ownFrames ? withShared(o.events) : sharedEvents();
   const K2 = FHScreen.smooth(KOTHER, T, N, p.smooth_traces, FHScreen.segmentStarts(ev, p.smooth_mode, POPMED2));
-  const m = FHScreen.metrics(K2, T, N, ev, p, null), hasCal = m.windows.calibration[1] > m.windows.calibration[0];
+  const m = FHScreen.metrics(K2, T, N, ev, p, null, SCR.excluded), hasCal = m.windows.calibration[1] > m.windows.calibration[0];
   const name = D.partner.name, rest = D.readouts.filter(r => !r.current && r.name !== name).map(r => C[`${r.name}.calibration_response`]);
   if (!o.ownGates) o.gates = sharedGates(m.cols, [own.calibration_response, ...rest]);
   for (const k of D.readout_metrics) if (k in m.cols) C[`${name}.${k}`] = m.cols[k];
@@ -57,7 +57,7 @@ function recompute() {
   if (recompute.smooth !== undefined && recompute.smooth !== smoothKey) imageChanged();
   recompute.smooth = smoothKey;
   KS = FHScreen.smooth(KR, T, N, p.smooth_traces, SCR.smoothStarts);
-  const m = FHScreen.metrics(KS, T, N, ev, p, KA);
+  const m = FHScreen.metrics(KS, T, N, ev, p, KA, SCR.excluded);
   Object.assign(C, m.cols);
   const hasCal = m.windows.calibration[1] > m.windows.calibration[0];
   if (SEVERAL) {
@@ -142,7 +142,7 @@ const TLP = new Plot([$("tl")], { l: 8, r: 8, t: 14, b: 16 });
 let tlDrag = null;
 layer("timeline", drawTimeline);
 function drawTimeline() {
-  TLP.resize(); const k = KS, ids = []; for (let i = 0; i < N; i++) ids.push(i);
+  TLP.resize(); const k = KS, ids = []; for (let i = 0; i < N; i++) if (!SCR.excluded.has(i)) ids.push(i);
   const st = bandStats(ids, k);
   let lo = Infinity, hi = -Infinity; for (let t = 0; t < T; t++) { if (Number.isFinite(st[1][t])) lo = Math.min(lo, st[1][t]); if (Number.isFinite(st[3][t])) hi = Math.max(hi, st[3][t]); }
   if (!Number.isFinite(lo)) { lo = 0; hi = 1; } const pad = (hi - lo) * 0.15 || 0.1;
@@ -192,8 +192,8 @@ function fillEventInputs() { const e = SCR.events; $("evown").checked = SCR.ownF
 let setWinMode = null, setAnchor = null, setSrc = null;
 function showSmoothing() {
   const v = SCR.params.smooth_traces, t = v ? `± ${v}` : "off";
-  for (const [s, l] of [["sm", "smv"], ["sm2", "smv2"]]) { $(s).value = v; $(l).textContent = t; }
-  for (const id of ["smm", "smm2"]) { $(id).checked = SCR.params.smooth_mode === "segments"; $(id).disabled = !(v > 0); }
+  $("sm").value = v; $("smv").textContent = t;
+  $("smm").checked = SCR.params.smooth_mode === "segments"; $("smm").disabled = !(v > 0);
 }
 function fillGates() {
   const p = SCR.params, seed = gateSeed();
@@ -205,7 +205,7 @@ function fillParams() {
   fillEventInputs();
   const full = !(p.response_window > 0);  // empty (or -1 in older runs): the whole response
   if (full) p.response_window = null;
-  setWinMode(full ? "full" : "n"); $("rw").value = full ? 3 : p.response_window; $("rw").disabled = full;
+  setWinMode(full ? "full" : "n"); $("rw").value = full ? 3 : p.response_window; $("rwopts").hidden = full;
   setAnchor(p.response_window_anchor); $("rm").value = p.response_window_margin;
   showSmoothing();
   $("rf").value = p.rise_time_fraction; $("rfv").textContent = `${Math.round(p.rise_time_fraction * 100)} %`;
@@ -226,7 +226,7 @@ function initScreening() {
   $("scron").onchange = () => { SCR.on = $("scron").checked; if (SCR.on && body.classList.contains("closed")) $("scrtoggle").click(); setOn(); recompute(); };
   setOn();
   $("scrtoggle").onclick = () => { body.classList.toggle("closed"); $("scrtoggle").textContent = body.classList.contains("closed") ? "▸" : "▾"; updateScreenUI(); };
-  setWinMode = seg($("winmode"), "full", (v) => { $("rw").disabled = v === "full"; p.response_window = v === "full" ? null : Math.max(1, numOrNull($("rw")) ?? 3); scheduleRecompute(); });
+  setWinMode = seg($("winmode"), "full", (v) => { $("rwopts").hidden = v === "full"; p.response_window = v === "full" ? null : Math.max(1, numOrNull($("rw")) ?? 3); scheduleRecompute(); });
   setAnchor = seg($("anchor"), p.response_window_anchor, (v) => { p.response_window_anchor = v; scheduleRecompute(); });
   // hits by hand start from the hits there are (those of the criteria), not from nothing
   setSrc = seg($("hitsrc"), SCR.mode, (v) => { if (v === "selection" && SCR.mode !== "selection" && !SCR.manual.size) SCR.manual = currentHits(); SCR.mode = v; $("manmsg").textContent = ""; renderCriteria(); recompute(); });
@@ -247,9 +247,9 @@ function initScreening() {
   }
   $("rw").oninput = () => { if (p.response_window > 0) { p.response_window = Math.max(1, numOrNull($("rw")) ?? 3); scheduleRecompute(); } };
   $("rm").oninput = () => { p.response_window_margin = Math.max(0, numOrNull($("rm")) ?? 0); scheduleRecompute(); };
-  // time smoothing: one setting, two sliders (under the traces, and under Timing because the metrics use it)
-  for (const id of ["smm", "smm2"]) $(id).onchange = () => { p.smooth_mode = $(id).checked ? "segments" : "box"; showSmoothing(); scheduleRecompute(); };
-  for (const id of ["sm", "sm2"]) $(id).oninput = () => { p.smooth_traces = +$(id).value; showSmoothing(); if (p.smooth_traces > 0) { S.tsrc = "smoothed"; $("tsrc").value = "smoothed"; } scheduleRecompute(); };
+  // time smoothing: under the traces (the values of the cells use it too)
+  $("smm").onchange = () => { p.smooth_mode = $("smm").checked ? "segments" : "box"; showSmoothing(); scheduleRecompute(); };
+  $("sm").oninput = () => { p.smooth_traces = +$("sm").value; showSmoothing(); if (p.smooth_traces > 0) { S.tsrc = "smoothed"; $("tsrc").value = "smoothed"; } scheduleRecompute(); };
   $("rf").oninput = () => { p.rise_time_fraction = +$("rf").value; $("rfv").textContent = `${Math.round(p.rise_time_fraction * 100)} %`; scheduleRecompute(); };
   const readGates = () => {
     const seed = gateSeed();
@@ -264,13 +264,13 @@ function initScreening() {
   };
   ["g1a", "g1b", "g2v"].forEach(id => $(id).oninput = readGates); ["g1", "g2"].forEach(id => $(id).onchange = readGates);
   $("clt").oninput = readClasses; ["am", "cls"].forEach(id => $(id).onchange = readClasses);
-  $("clotsu").onclick = () => { const t = FHScreen.otsuLog10(C.additional_channel_intensity); if (Number.isFinite(t)) { $("clt").value = +t.toPrecision(4); $("cls").checked = true; readClasses(); } };
+  $("clotsu").onclick = () => { const t = FHScreen.otsuLog10(kept(C.additional_channel_intensity)); if (Number.isFinite(t)) { $("clt").value = +t.toPrecision(4); $("cls").checked = true; readClasses(); } };
   if (!KA) $("gate3").style.display = "none";
-  sliders.push(new HistSlider($("g1h"), { values: () => C.calibration_response, mode: () => "between", get: () => p.baseline_calibration_diff || [+$("g1a").value, +$("g1b").value],
+  sliders.push(new HistSlider($("g1h"), { values: () => kept(C.calibration_response), mode: () => "between", get: () => p.baseline_calibration_diff || [+$("g1a").value, +$("g1b").value],
     set: (a, b) => { $("g1a").value = a; $("g1b").value = b; $("g1").checked = true; readGates(); }, passColor: () => css("--ok") }));
-  sliders.push(new HistSlider($("g2h"), { values: () => C.baseline_offset_from_population, mode: () => "abs", get: () => [p.max_baseline_deviation ?? +$("g2v").value],
+  sliders.push(new HistSlider($("g2h"), { values: () => kept(C.baseline_offset_from_population), mode: () => "abs", get: () => [p.max_baseline_deviation ?? +$("g2v").value],
     set: (a) => { $("g2v").value = a; $("g2").checked = true; readGates(); }, passColor: () => css("--ok") }));
-  if (KA) sliders.push(new HistSlider($("clh"), { values: () => C.additional_channel_intensity, mode: () => "gt", get log() { return S.cllog; }, get: () => [p.classification_threshold ?? NaN],
+  if (KA) sliders.push(new HistSlider($("clh"), { values: () => kept(C.additional_channel_intensity), mode: () => "gt", get log() { return S.cllog; }, get: () => [p.classification_threshold ?? NaN],
     set: (a) => { $("clt").value = +a.toPrecision(4); $("cls").checked = true; readClasses(); }, passColor: () => css("--accent") }));
   $("cllog").checked = S.cllog; $("cllog").onchange = () => { S.cllog = $("cllog").checked; updateScreenUI(); };
   $("addcrit").onclick = () => {
@@ -299,16 +299,18 @@ function initScreening() {
   $("route").onclick = () => computeRoute(); $("vroute2").checked = S.showRoute;
   $("vroute2").onchange = () => { S.showRoute = $("vroute2").checked; $("vroute").checked = S.showRoute; invalidate("viewerHov"); };
   $("scrtoml").onclick = exportTOML;
-  if (window.FH_GUI) { for (const [id, scope] of [["scrapply", "all"], ["scrapplyimg", "image"]]) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
+  if (window.FH_GUI) { $("savebar").hidden = false; for (const [id, scope] of [["scrapply", "all"], ["scrapplyimg", "image"]]) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
   $("hitstsv").onclick = exportHitsTSV; $("hitsrgn").onclick = exportHitsRGN; $("hitsrgn").disabled = !HAS_ABS || !SCR.on;
   initTimeline(); fillParams();
   new ResizeObserver(() => updateScreenUI()).observe(body);
 }
+const EVENTS0 = JSON.stringify(D.screen.events), OWN_FRAMES0 = JSON.parse(SCR0).ownFrames;
+const timingChanged = () => JSON.stringify(SCR.events) !== EVENTS0 || SCR.ownFrames !== OWN_FRAMES0;
 function resetTiming() {  // the frames of the run
   Object.assign(SCR.events, structuredClone(D.screen.events)); eventsTouched = false; SCR.sharedTouched = false;
   if (SEVERAL) { const o = JSON.parse(SCR0); SCR.ownFrames = o.ownFrames; SCR.shared = o.shared; }
 }
-function finiteSorted(metric) { const a = []; for (const v of C[metric] || []) if (v !== null && Number.isFinite(v)) a.push(v); return a.sort((x, y) => x - y); }
+function finiteSorted(metric) { const a = []; for (const v of kept(C[metric])) if (v !== null && Number.isFinite(v)) a.push(v); return a.sort((x, y) => x - y); }
 
 function renderCriteria() {
   const box = $("crits"), p = SCR.params; box.innerHTML = "";
@@ -333,7 +335,7 @@ function renderCriteria() {
     ms.onchange = () => { c.metric = ms.value; ms.title = tipOf(c.metric); const s = finiteSorted(c.metric); if (s.length) { v1.value = +s[Math.floor(s.length / 2)].toPrecision(3); v2.value = +s[Math.floor(s.length * 0.9)].toPrecision(3); } changed(); };
     v1.oninput = changed; v2.oninput = changed;
     row.querySelector(".x").onclick = () => { p.criteria.splice(k, 1); renderCriteria(); recompute(); };
-    row._slider = new HistSlider(row.querySelector(".hs"), { values: () => C[c.metric] || [], mode: () => c.op === ">" ? "gt" : c.op === "<" ? "lt" : "between", get: () => [c.value, c.value2],
+    row._slider = new HistSlider(row.querySelector(".hs"), { values: () => kept(C[c.metric]), mode: () => c.op === ">" ? "gt" : c.op === "<" ? "lt" : "between", get: () => [c.value, c.value2],
       set: (a, b) => { v1.value = a; if (b !== undefined && b !== null) v2.value = b; changed(); } });
     row._k = k; box.appendChild(row);
   });
@@ -354,9 +356,19 @@ function gateRow(c, k) {
   row.querySelector(".x").onclick = () => { SCR.params.criteria.splice(k, 1); renderCriteria(); recompute(); invalidate("scatter"); };
   row._k = k; return row;
 }
+// the save button in the top bar: filled, with a note, while there are changes that are not in the results. SAVE_MSG: what
+// a running save says. (A page opened without the FAST-HIPPOS window cannot save: the note is then in the Screening pane)
+let SAVE_MSG = "";
+function saveUI(msg) {
+  if (msg !== undefined) SAVE_MSG = msg;
+  const changed = screeningModified();
+  $("scrmod").textContent = changed && !window.FH_GUI ? "changed — not yet in the run output" : "";
+  $("savebar").classList.toggle("changed", changed); $("applymsg").textContent = $("applymsg").title = SAVE_MSG || (changed ? "unsaved changes" : "");
+}
 function updateScreenUI() {
   if (typeof tcolChoices === "function") tcolChoices();
-  const nh = nHits(), nv = SCR.all.reduce((s, v) => s + v, 0), p = SCR.params;
+  const nh = nHits(), nv = SCR.all.reduce((s, v) => s + v, 0), nc = N - SCR.excluded.size, p = SCR.params, sum = (a) => kept(a).reduce((s, v) => s + v, 0);
+  $("evauto").hidden = !timingChanged();
   // with an optimized route the sort order only decides which hits go into which .rgn file: with one file it changes nothing
   const sortIdle = p.optimize_path && nh <= (p.max_hits_per_rgn || Infinity), sortRow = $("sortby").closest(".row");
   sortRow.classList.toggle("idle", sortIdle);
@@ -364,21 +376,21 @@ function updateScreenUI() {
     "(it only orders Hits \u2192 TSV). It decides which hits go into which file when there are more hits than fit in one file; " +
     "switch off 'optimize path' to visit the hits in this order." : "Which hits come first: they fill the .rgn files in this order";
   // funnel: cells -> pass gates -> hits
-  const bar = (n, cls, label) => `<span class="fbar ${cls}" style="width:${Math.max(2, 100 * n / Math.max(1, N))}%"></span><span class="flab">${label}</span>`;
+  const bar = (n, cls, label) => `<span class="fbar ${cls}" style="width:${Math.max(2, 100 * n / Math.max(1, nc))}%"></span><span class="flab">${label}</span>`;
   $("funnel").title = `All cells → valid cells (pass the quality gates${SEVERAL ? " of every readout" : ""}) → hits (valid cells that meet the criteria)`;
   if (SEVERAL) {
-    const n = (k) => C[k].reduce((s, v) => s + (+v > 0 ? 1 : 0), 0);
+    const n = (k) => kept(C[k]).reduce((s, v) => s + (+v > 0 ? 1 : 0), 0);
     $("gnote").hidden = false; $("gshared").hidden = !SCR.ownGates;
     $("gnotetext").textContent = `These are the gates of ${READOUT} (${n("valid")} cells pass${SCR.ownGates ? "" : "; set for all readouts"}). ${D.partner.name} has its own, on its page (${n(D.partner.name + ".valid")} pass).`
       + (!SCR.ownGates && D.shared.gates.baseline_calibration_diff && !p.baseline_calibration_diff ? ` ${READOUT} does not respond to the calibration, so the calibration gate is off for it.` : "");
   }
-  $("funnel").innerHTML = `<span class="frow">${bar(N, "f0", `${N} cells`)}</span><span class="frow">${bar(nv, "f1", `${nv} valid`)}</span><span class="frow">${bar(nh, "f2", `<b>${nh}</b> hits`)}</span>`;
-  $("scrmod").textContent = screeningModified() ? "changed — not yet in the run output" : "";
+  $("funnel").innerHTML = `<span class="frow">${bar(nc, "f0", `${nc} cells`)}</span><span class="frow">${bar(nv, "f1", `${nv} valid`)}</span><span class="frow">${bar(nh, "f2", `<b>${nh}</b> hits`)}</span>`;
+  saveUI();
   $("g1n").textContent = p.baseline_calibration_diff && SCR.hasCal ? `${countFail(i => !(C.calibration_response[i] >= p.baseline_calibration_diff[0] && C.calibration_response[i] <= p.baseline_calibration_diff[1]))} fail` : (p.baseline_calibration_diff ? "no calibration" : "off");
   $("g2n").textContent = p.max_baseline_deviation !== null && p.max_baseline_deviation !== undefined ? `${countFail(i => !(Math.abs(C.baseline_offset_from_population[i]) <= p.max_baseline_deviation))} fail` : "off";
-  if (KA) $("cln").textContent = C.class_additional ? `${C.class_additional.reduce((s, v) => s + v, 0)} positive` : "off";
-  $("mancount").textContent = `${SCR.manual.size} cells`; $("usesel").textContent = `Use selection (${S.sel.size})`;
-  [...$("crits").children].forEach(row => { const pass = SCR.pass[row._k]; row.querySelector(".n").textContent = pass ? `${pass.reduce((s, v) => s + v, 0)} pass` : "—"; });
+  if (KA) $("cln").textContent = C.class_additional ? `${sum(C.class_additional)} positive` : "off";
+  $("mancount").textContent = `${[...SCR.manual].filter(i => !SCR.excluded.has(i)).length} cells`; $("usesel").textContent = `Use selection (${S.sel.size})`;
+  [...$("crits").children].forEach(row => { const pass = SCR.pass[row._k]; row.querySelector(".n").textContent = pass ? `${sum(pass)} pass` : "—"; });
   const r = SCR.route;
   $("routeinfo").textContent = SCR.routeBusy ? "computing…" : r ? `${r.chunks.length} chunk${r.chunks.length > 1 ? "s" : ""} · ${r.n} positions · ${(r.length * 1e3).toFixed(1)} ${r.unit}` + (r.stale ? " · outdated" : r.fromRun ? " · from the run" : "") : (nh ? "not computed" : "no hits");
   invalidate("timeline");  // (its own panel, also when Screening is folded)
@@ -386,7 +398,7 @@ function updateScreenUI() {
   sliders.forEach(s => s.draw()); [...$("crits").children].forEach(row => row._slider && row._slider.draw());
 }
 function currentHits() { const s = new Set(); HIT.forEach((h, i) => { if (h) s.add(i); }); return s; }
-function countFail(fn) { let n = 0; for (let i = 0; i < N; i++) if (fn(i)) n++; return n; }
+function countFail(fn) { let n = 0; for (let i = 0; i < N; i++) if (!SCR.excluded.has(i) && fn(i)) n++; return n; }
 layer("screenSel", () => { $("usesel").textContent = `Use selection (${S.sel.size})`; });
 
 // ---- route (only when asked: it is the last step, after the hits are final)
@@ -439,15 +451,35 @@ async function computeRoute(show = true) {
   updateScreenUI(); invalidate("viewerHov");
   return SCR.route;
 }
-// ---- excluding cells by hand: the selected cells are excluded (or back in); Save to results keeps it
+// ---- excluding cells by hand: the selected cells leave all plots, tables and outlines. The button "3 excluded" next to
+// the table lists them (Rows: excluded), outlined in the image; Include takes them back, Reset excluded all of them. Save to results keeps it
+let rowsBefore = "all";  // what the table showed before the list was opened
+function setRows(v) {
+  if (v === "excl" && S.rows !== "excl") rowsBefore = S.rows;
+  S.rows = v; $("rows").value = v; $("tbl").scrollTop = 0;
+  if ([...S.sel].some(gone)) selectMany([...S.sel], false);  // (the excluded ones leave the selection with the list)
+  if (gone(S.hover)) setHover(-1);
+  excludedUI(); outlinesChanged(); if (S.fillMetric) fillsChanged(); invalidate("table");
+}
 function excludedUI() {
-  const n = SCR.excluded.size, sel = [...S.sel];
-  $("exclinfo").textContent = n ? `${n} excluded` : "";
-  $("exclsel").disabled = !sel.some(i => !SCR.excluded.has(i));
-  $("inclsel").disabled = !sel.some(i => SCR.excluded.has(i));
+  const n = SCR.excluded.size, sel = [...S.sel], open = S.rows === "excl", b = $("exclview");
+  if (!n && open) { setRows(rowsBefore); return; }  // (the last one is back)
+  b.hidden = !n; b.textContent = open ? "← Back to the cells" : `${n} excluded`; b.classList.toggle("on", open);
+  b.title = open ? "Close the list of excluded cells" : "List the excluded cells, and outline them in the image, to look at them or take them back";
+  [...$("rows").options].find(o => o.value === "excl").disabled = !n;
+  $("exclsel").hidden = open; $("exclsel").disabled = !sel.some(i => !SCR.excluded.has(i));
+  $("inclsel").hidden = !open; $("inclall").hidden = !n; $("inclsel").disabled = !sel.some(i => SCR.excluded.has(i));
 }
 function initExclude() {
-  $("exclsel").onclick = () => { for (const i of S.sel) SCR.excluded.add(i); excludedUI(); recompute(); invalidate("table"); };
-  $("inclsel").onclick = () => { for (const i of S.sel) SCR.excluded.delete(i); excludedUI(); recompute(); invalidate("table"); };
+  const changed = () => { setHover(-1); selectMany([...S.sel], false); excludedUI(); recompute(); };
+  $("exclview").onclick = () => setRows(S.rows === "excl" ? rowsBefore : "excl");
+  $("exclsel").onclick = () => { for (const i of S.sel) SCR.excluded.add(i); changed(); };
+  $("inclsel").onclick = () => { for (const i of S.sel) SCR.excluded.delete(i); changed(); };
+  $("inclall").onclick = async () => {
+    const n = SCR.excluded.size;
+    if (!await fhConfirm(`Take ${n === 1 ? "the excluded cell" : `all ${n} excluded cells`} back into the analysis?`
+      + (EXCLUDED0 ? "\n\nThe saved results only change after Save to results (top of the page)." : ""), { ok: "Reset excluded" })) return;
+    SCR.excluded.clear(); changed();
+  };
   excludedUI();
 }

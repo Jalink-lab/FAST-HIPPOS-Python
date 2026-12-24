@@ -1,4 +1,5 @@
 import json
+import sys
 import threading
 import urllib.parse
 import urllib.request
@@ -143,7 +144,7 @@ def test_window_does_not_take_over_hand_picked_hits(tmp_path, monkeypatch):
 
 
 def test_reapply_from_the_gui_uses_the_run_in_the_folder(tmp_path):
-    """Re-apply in the GUI: the images and segmentation of the run in the output folder, the screening of the page;
+    """Re-analyze in the GUI: the images and segmentation of the run in the output folder, the screening of the page;
     the page's own settings are remembered."""
     out = tmp_path / "out"
     make_result(out / "img", "img")
@@ -236,7 +237,7 @@ def test_theme_is_kept_between_starts(tmp_path, monkeypatch):
     assert b'data-theme=""' in gui._page("t")  # nothing chosen: follow the system
     gui.save_prefs({"theme": "dark"})
     assert b'data-theme="dark"' in gui._page("t")
-    gui.save_prefs({"theme": "<script>", "other": 1})  # only known values are stored
+    gui.save_prefs({"theme": "<script>", "other": 1, "notify": "yes", "port": 80})  # only known values are stored
     assert gui.load_prefs() == {"theme": "dark"}
 
 
@@ -267,6 +268,18 @@ def test_window_shows_the_pages_in_one_tab():
         assert f'data-view="{view}"' in page
     assert 'id="fr-overview"' in page and "window.FH_SHELL" in page and 'id="selImage"' in page
     assert "window.parent.FH_SHELL" in _dashboard_template()
+
+
+def test_pages_know_the_code_they_were_made_with():
+    """The window warns on a page made by other code, also when the version number is the same."""
+    from fast_hippos import dashboard
+
+    page = dashboard._dashboard_template()
+    html = dashboard._embed(page, {"names": {"x": "y" * 5000}, "kind": "experiment", "version": "1"})
+    head = html.split('id="fh-data"')[1][:200]
+    assert dashboard.code_id(page) in dashboard.page_codes() and len(set(dashboard.page_codes())) == 2
+    assert f'"version":"1","code":"{dashboard.code_id(page)}","kind":"experiment"' in head
+    assert dashboard.code_id(page + " ") not in dashboard.page_codes()
 
 
 def _serve(token="secret", ctx=None):
@@ -369,3 +382,21 @@ def test_the_program_stops_after_its_window_closed(tmp_path):
     finally:
         if proc.poll() is None:
             proc.kill()
+
+
+def test_the_window_uses_its_last_port_again_unless_it_is_taken(tmp_path, monkeypatch):
+    """The browser keeps the permission for notices, and how a dashboard was last shown, per address with its port."""
+    monkeypatch.setattr(gui, "PREFS", tmp_path / "gui_prefs.json")
+    monkeypatch.setattr(gui, "STATE_DIR", tmp_path)
+    first = gui._bind(0, None)
+    port = first.server_address[1]
+    assert gui.load_prefs()["port"] == port
+    if sys.platform == "win32":  # (elsewhere SO_REUSEADDR does not matter for a port that is listened on)
+        other = gui._bind(0, None)  # still in use: another one
+        assert other.server_address[1] != port
+        other.server_close()
+        gui.save_prefs({"port": port})
+    first.server_close()
+    again = gui._bind(0, None)
+    assert again.server_address[1] == port
+    again.server_close()

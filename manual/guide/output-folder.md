@@ -64,7 +64,7 @@ The `valid` column of `cells.tsv` in the image folder is true for cells that are
 `Calcium.valid` say it per readout.
 
 Results of version 0.1.0b8 or earlier have the files of the first readout in the folder of the image itself. They keep working;
-a re-apply moves them to a folder of that readout.
+a re-analysis moves them to a folder of that readout.
 
 ### Results of earlier versions
 
@@ -75,7 +75,7 @@ The experiment folder holds one such folder per image, and adds `index.html` (th
 `experiment_summary.tsv` (its images table, with the label and the source of each image),
 `fast_hippos_experiment.json` (the images of the experiment in the window), `fast_hippos_lock.json` when it is
 [locked](window.md#locking), and, after
-*Re-apply all series*, `experiment_log.txt`; see [A screen of many images](screen.md).
+*Re-analyze all series*, `experiment_log.txt`; see [A screen of many images](screen.md).
 
 !!! tip "Sharing"
     The overview and the dashboards work without FAST-HIPPOS. The frames of a dashboard are files of their own, in
@@ -95,13 +95,13 @@ To go back to the previous run after a stopped run: delete the partial results o
 listed above), and move the contents of `_previous_run` back into the image folder. Do this before
 the next complete run, which deletes `_previous_run` (the window reminds you).
 
-**Re-apply this series** keeps the segmentation and the traces of the current image, and redoes the rest with the
+**Re-analyze this series** keeps the segmentation and the traces of the current image, and redoes the rest with the
 current settings: stimulation detection, screening, hit lists, `.rgn` files, overview and dashboard. It takes
 seconds. It always processes the image *as analyzed*, also when the settings in the window have changed since; the
-window warns when they differ. **Re-apply all series** does this for every image of the experiment.
+window warns when they differ. **Re-analyze all series** does this for every image of the experiment.
 
-What a re-apply can change: the stimulation and calibration, the screening, the hit lists and `.rgn` files, and the
+What a re-analysis can change: the stimulation and calibration, the screening, the hit lists and `.rgn` files, and the
 display settings. What only a new run changes: the images, the segmentation, the traces, and a few settings that are
 needed while measuring (the size of the dashboards, the stage positions file).
 
-The *↻ Save to results* buttons in the dashboards do a re-apply too; see [Choosing the hits](choosing-hits.md#save-to-results).
+The *↻ Save to results* buttons in the dashboards do a re-analysis too; see [Choosing the hits](choosing-hits.md#save-to-results).

@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("experiment", help="(re)build the overview of all samples in an experiment folder (one run per "
                        "sample, in a folder inside it)")
     e.add_argument("folder", type=Path, help="the experiment folder")
-    e.add_argument("--reapply", type=Path, metavar="CONFIG", help="first re-apply the [events], [screening] and [display] "
+    e.add_argument("--reapply", type=Path, metavar="CONFIG", help="first apply the [events], [screening] and [display] "
                    "settings of this config to every sample (each keeps the own settings of its single images)")
     x = sub.add_parser("export", help="export the results of an experiment: an Excel workbook (cells, hits, traces) and "
                        "TIFF images (lifetime time-lapse, intensity projection, kymographs)")

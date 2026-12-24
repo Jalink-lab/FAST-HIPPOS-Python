@@ -8,7 +8,7 @@ function histogram(t, filter) {
 function drawHist() {
   HP.resize(); const all = histogram(S.frame, visible), nb = D.display.bins;
   const hits = HIT.some(Boolean) ? histogram(S.frame, i => visible(i) && HIT[i]) : null;
-  const sel = S.sel.size ? histogram(S.frame, i => S.sel.has(i)) : null;
+  const sel = S.sel.size ? histogram(S.frame, i => S.sel.has(i) && !SCR.excluded.has(i)) : null;
   let max = 1; all.h.forEach(v => max = Math.max(max, v));
   // log: the count axis starts just below 1 cell, so that a single cell is a visible bar and empty bins stay empty
   HP.logy = S.hlog; const base = S.hlog ? 0.7 : 0;

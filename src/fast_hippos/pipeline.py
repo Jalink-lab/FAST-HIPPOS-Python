@@ -90,7 +90,7 @@ def run(settings: Settings, reapply: bool = False, experiment_overview: bool = T
     or, with reapply, redo the analysis after segmentation for the images of the run in the output folder. For a
     reapply, `settings` are those of that run with other event / screening / display settings (reapply_settings).
     When the output folder is a sample of an experiment (a folder inside the experiment folder), the overview of the
-    experiment is updated too, unless experiment_overview is off (re-applying all samples updates it once, at the end).
+    experiment is updated too, unless experiment_overview is off (re-analyzing all samples updates it once, at the end).
     flat: a run of exactly one image, whose results go directly in the output folder (<experiment>/<image>/dashboard.html)
     instead of a folder per image inside it."""
     out = Path(settings.input.output)
@@ -120,16 +120,16 @@ def run(settings: Settings, reapply: bool = False, experiment_overview: bool = T
             raise SettingsError(problems)
         _start_run_file(out, settings, flat)
     _setup_logging(out / "run_log.txt")
-    log.info("FAST-HIPPOS (Python) %s%s", __version__, " - re-applying the analysis after segmentation" if reapply else "")
+    log.info("FAST-HIPPOS (Python) %s%s", __version__, " - re-analyzing from the saved segmentation and traces" if reapply else "")
     if not reapply and moved:
         log.info("The results of the previous run in this folder were moved to %s%s (removed when this run is complete, "
                  "kept if it is not): %s", PREVIOUS_RUN, os.sep, ", ".join(moved))
-    if not reapply:  # (a re-apply writes them when it is done: a failed one leaves the settings of the run)
+    if not reapply:  # (a re-analysis writes them when it is done: a failed one leaves the settings of the run)
         _write_settings(out, settings)
 
     results: list[ImageResult] = []
     if reapply:
-        log.info("Re-applying stimulation detection, screening and dashboards to the %d image(s) of the run of %s "
+        log.info("Re-analyzing: stimulation detection, screening and dashboards for the %d image(s) of the run of %s "
                  "in this folder (segmentation and traces are kept): %s", len(info["images"]), info.get("started", "?"),
                  ", ".join(i["name"] for i in info["images"]))
         folders = _image_folders(out)
@@ -294,7 +294,7 @@ def run_samples(settings: Settings, samples: list[dict] | None = None) -> list[s
 
 
 def reapply_experiment(experiment: Path, changes: dict) -> list[str]:
-    """Re-apply the event, screening and display settings of `changes` to every sample of the experiment folder
+    """Apply the event, screening and display settings of `changes` to every sample of the experiment folder
     (each keeps the own settings of its single images), then update the experiment overview once. Returns the
     samples that failed."""
     from .experiment import LOG_FILE, run_folders, write_experiment_overview
@@ -321,8 +321,8 @@ def reapply_experiment(experiment: Path, changes: dict) -> list[str]:
     _setup_logging(experiment / LOG_FILE)  # after the logs of the samples, which are in their folders
     write_experiment_overview(experiment, failed)
     if failed:
-        log.error("Not re-applied (they keep their earlier settings): %s", "; ".join(reasons))
-    log.info("Done. %d of %d images re-applied; experiment overview in %s", len(folders) - len(failed), len(folders),
+        log.error("Not re-analyzed (they keep their earlier settings): %s", "; ".join(reasons))
+    log.info("Done. %d of %d images re-analyzed; experiment overview in %s", len(folders) - len(failed), len(folders),
              experiment / "index.html")
     return failed
 
@@ -331,11 +331,11 @@ def reapply_experiment(experiment: Path, changes: dict) -> list[str]:
 
 RUN_FILE = "run.json"  # the images of the run in an output folder, its input files and the files it wrote next to them
 PREVIOUS_RUN = "_previous_run"  # where the last complete run waits while a new run is running (removed when it is done)
-REAPPLY_SECTIONS = ("events", "screening", "display")  # what a re-apply may change
+REAPPLY_SECTIONS = ("events", "screening", "display")  # what a re-analysis may change
 READOUT_CHOICES = ("stimulation_frame", "calibration_frame", "gates")  # and per readout (input.readouts)
 # settings in the units of the values (ns, a ratio, an intensity): not taken over from settings of another image type
 UNIT_SETTINGS = {"screening": (*GATES, "criteria"), "display": ("min_lifetime", "max_lifetime")}
-# settings in those sections that only take effect in a full run (overlay, dashboard image, stage positions): a re-apply
+# settings in those sections that only take effect in a full run (overlay, dashboard image, stage positions): a re-analysis
 # keeps the values of the run, so that the record of the run stays true
 RUN_TIME_ONLY = {"display": ("dashboard_max_size", "dashboard_max_megapixels",
                              "dashboard_tiles"), "screening": ("stage_positions_file",)}
@@ -538,7 +538,7 @@ def _record_file(out: Path, name: str) -> None:
 
 
 def _write_run_file(out: Path, results: list[ImageResult], reapply: bool, started: str | None = None) -> None:
-    """run.json when a run (or re-apply) is complete; the previous run is then removed."""
+    """run.json when a run (or re-analysis) is complete; the previous run is then removed."""
     now = time.strftime("%Y-%m-%d %H:%M")
     info = _read_run_file(out)
     info |= {"version": __version__, "started": started or info.get("started", now), "complete": True,
@@ -578,9 +578,9 @@ def run_image_settings(out: Path) -> dict:
 
 
 def reapply_settings(out: Path, changes: dict) -> dict:
-    """Settings for re-applying the analysis in an output folder: those of the run in it (settings_used.json), with
+    """Settings for redoing the analysis in an output folder: those of the run in it (settings_used.json), with
     the event, screening and display settings taken from `changes`, key by key (the images, segmentation and traces
-    stay those of the run, and so do the RUN_TIME_ONLY settings, which a re-apply cannot change). A per-image part
+    stay those of the run, and so do the RUN_TIME_ONLY settings, which a re-analysis cannot change). A per-image part
     ("image") in `changes` replaces that of the run as a whole (the GUI and the dashboard send the complete set)."""
     out = Path(out).resolve()
     used = out / "settings_used.json"
@@ -603,7 +603,7 @@ def reapply_settings(out: Path, changes: dict) -> dict:
     for r in base["input"].get("readouts") or []:
         if r.get("channel") in theirs:
             r |= {k: theirs[r["channel"]].get(k) for k in READOUT_CHOICES}
-    for key in ("experiment", "sample_label"):  # labels, not analysis settings: a re-apply may set them (an empty
+    for key in ("experiment", "sample_label"):  # labels, not analysis settings: a re-analysis may set them (an empty
         if (changes.get("input") or {}).get(key):  # one, e.g. from a settings file without them, keeps the run's)
             base["input"][key] = changes["input"][key]
     # settings of another image type (e.g. of a lifetime sample, for a ratio sample): the run keeps the settings that
@@ -1124,7 +1124,8 @@ def _measure(result: ImageResult, settings: Settings, ev: events.Events) -> None
                                                                           kymograph.population_median(result.kymo)))
     result.events = ev
     result.order = events.response_order(result.kymo, ev)
-    metrics = screening.compute_metrics(result.hit_kymo, ev, sc, result.additional)
+    metrics = screening.compute_metrics(result.hit_kymo, ev, sc, result.additional,
+                                        screening.excluded_cells(result.image_dir, result.base["cell"]).to_numpy())
     cells = pd.concat([result.base.reset_index(drop=True), metrics.drop(columns="cell")], axis=1)
     if result.additional is not None and sc.classify_additional_channel:
         cells["class_additional"], result.classification_threshold = screening.classify_additional(

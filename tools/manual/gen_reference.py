@@ -83,7 +83,7 @@ def metrics_page() -> str:
     out += [row(k, v) for k, v in OTHER_VALUES.items() if k not in CELL_MEASURES]
     out += ["", "## Column names of earlier versions", "",
             ("Before version 0.1.0b3 the columns had other names. FAST-HIPPOS reads settings files and results of earlier "
-             "versions with the new names (re-applying an image writes its tables with them); scripts of your own that "
+             "versions with the new names (re-analyzing an image writes its tables with them); scripts of your own that "
              "read the tables need the new names."), "",
             "| Before 0.1.0b3 | Now |", "|---|---|"]
     out += [f"| `{old}` | `{new}` |" for old, new in RENAMED_COLUMNS.items()]

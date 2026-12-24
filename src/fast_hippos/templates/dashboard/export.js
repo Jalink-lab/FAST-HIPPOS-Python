@@ -108,7 +108,7 @@ async function guiApi(name, body = {}) {
 // ---------------------------------------------------------------- apply (only when opened from the FAST-HIPPOS window)
 // 'Apply to all images': these screening settings for all images of the output folder. 'Apply to this image only': the
 // settings that can differ per image (stimulation settings, response window) become this image's own. Either way all
-// images are re-applied, because the hit list and the .rgn files cover all of them.
+// images are re-analyzed, because the hit list and the .rgn files cover all of them.
 const OWN_KEYS = { events: ["stimulation_frame", "calibration_frame", "baseline_only", "no_calibration", "margin"], screening: ["response_window", "response_window_anchor", "response_window_margin"] };
 const OWN_NAMES = { stimulation_frame: "stimulation frame", calibration_frame: "calibration frame", baseline_only: "baseline only", no_calibration: "no calibration", margin: "margin", sensitivity: "detection threshold",
   response_window: "response window", response_window_anchor: "response window anchor", response_window_margin: "response window margin" };
@@ -152,17 +152,17 @@ async function applyTo(scope) {
   const nh = HIT.filter(Boolean).length, hitsLine = (SCR.mode === "selection" ? `${nh} hits chosen by hand` : `${nh} hits from the criteria`)
     + (SCR.excluded.size ? `; ${SCR.excluded.size} cells excluded` : "");
   const aloneNote = "Segmentation and traces are kept, so this takes seconds; this dashboard reloads when it is done. The other images of the "
-    + "experiment do not change: the FAST-HIPPOS window takes these settings over for the images analyzed next (and for Re-apply all images).";
+    + "experiment do not change: the FAST-HIPPOS window takes these settings over for the images analyzed next (and for Re-analyze all series).";
   let toml, manual = null;
   if (scope === "image") {
     const own = ownSettings(), lines = [...describeOwn(own.image), ...describeOwn(own.readout).map(l => `${READOUT}: ${l}`)];
     if (!lines.length && !eventsTouched) { fhAlert("Nothing to apply to this image only: change its stimulation frames (Timing) or its response window first."); return; }
     if (alone) {
       if (!await fhConfirm(`Make these settings the own settings of ${IMAGE_NAME}?\n\n${lines.map(l => "  • " + l).join("\n")}\n\n`
-          + `They are kept when all images are re-applied with the settings of the window. Criteria, quality gates and the other screening settings are not changed by this (use Save to results for those).\n\n${aloneNote}`, { ok: "Save as own timing" })) return;
+          + `They are kept when all images are re-analyzed with the settings of the window. Criteria, quality gates and the other screening settings are not changed by this (use Save to results for those).\n\n${aloneNote}`, { ok: "Save as own timing" })) return;
     } else if (!await fhConfirm(`Use these settings for ${IMAGE_NAME} only?\n\n${lines.map(l => "  • " + l).join("\n")}\n\nThe other images keep their settings. `
         + `Criteria, quality gates and the other screening settings are not changed by this (use Save to results for those). `
-        + `Because the hit list and the .rgn files cover all images, ${all} are re-applied (segmentation and traces are kept); this dashboard reloads when it is done.\n\nContinue?`, { ok: "Save for this series" })) return;
+        + `Because the hit list and the .rgn files cover all images, ${all} are re-analyzed (segmentation and traces are kept); this dashboard reloads when it is done.\n\nContinue?`, { ok: "Save for this series" })) return;
     toml = ownToml(own);
   } else {
     const e = SCR.events, p = SCR.params, p0 = D.screen.params, mine = (D.own_settings && D.own_settings.screening) || {}, touched = timingTouched();
@@ -185,21 +185,21 @@ async function applyTo(scope) {
         + "This dashboard reloads when it is done.\n\nContinue?", { ok: "Save for all series" })) return;
     ({ toml, manual } = screeningToml());
   }
-  const msg = $("applymsg"), btns = [$("scrapply"), $("scrapplyimg")];
-  btns.forEach(b => { b.disabled = true; }); msg.textContent = "starting…";
+  const btns = [$("scrapply"), $("scrapplyimg")];
+  btns.forEach(b => { b.disabled = true; }); saveUI("starting…");
   let run;
   // the excluded cells of this image (whatever the scope): written next to its results, or removed when none are left
   const excluded = excludedKey() === EXCLUDED0 ? null : "cell\n" + [...SCR.excluded].sort((a, b) => a - b).map(i => C.cell[i]).join("\n") + "\n";
   const excludedTsv = excluded === null ? null : SCR.excluded.size ? excluded : "";
   try { run = (await guiApi("apply", { dashboard, toml, manual_tsv: manual, image: IMAGE_NAME, readout: SEVERAL ? D.name : null, timing: eventsTouched, scope, excluded_tsv: excludedTsv })).run_id; }
-  catch (err) { msg.textContent = err.message; btns.forEach(b => { b.disabled = false; }); return; }
+  catch (err) { saveUI(err.message); btns.forEach(b => { b.disabled = false; }); return; }
   const poll = async () => {
     let st; try { st = await guiApi("status", { since: 0 }); } catch { setTimeout(poll, 1500); return; }
-    if (st.run_id !== run) { msg.textContent = "another run started"; btns.forEach(b => { b.disabled = false; }); return; }
+    if (st.run_id !== run) { saveUI("another run started"); btns.forEach(b => { b.disabled = false; }); return; }
     const last = st.lines.filter(l => / (INFO|WARNING|ERROR) /.test(l)).pop() || "";
-    if (st.state === "running") { msg.textContent = "saving… " + last.replace(/^\S+ +\S+ +/, ""); setTimeout(poll, 800); return; }
-    if (st.state === "done") { msg.textContent = "done, reloading…"; location.reload(); return; }
-    msg.textContent = `${st.state}: ${st.lines.slice(-1)[0] || ""}`; btns.forEach(b => { b.disabled = false; });
+    if (st.state === "running") { saveUI("saving… " + last.replace(/^\S+ +\S+ +/, "")); setTimeout(poll, 800); return; }
+    if (st.state === "done") { saveUI("done, reloading…"); location.reload(); return; }
+    saveUI(`${st.state}: ${st.lines.slice(-1)[0] || ""}`); btns.forEach(b => { b.disabled = false; });
   };
   poll();
 }
