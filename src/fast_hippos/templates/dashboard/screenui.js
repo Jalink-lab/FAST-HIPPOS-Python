@@ -299,7 +299,8 @@ function initScreening() {
   $("route").onclick = () => computeRoute(); $("vroute2").checked = S.showRoute;
   $("vroute2").onchange = () => { S.showRoute = $("vroute2").checked; $("vroute").checked = S.showRoute; invalidate("viewerHov"); };
   $("scrtoml").onclick = exportTOML;
-  if (window.FH_GUI) { $("savebar").hidden = false; for (const [id, scope] of [["scrapply", "all"], ["scrapplyimg", "image"]]) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
+  if (window.FH_GUI) { $("savebar").hidden = false; $("savebar").onmouseenter = $("savebar").onfocusin = () => $("savepop").classList.toggle("atleft", $("savebar").getBoundingClientRect().right < 440);
+    for (const [id, scope] of [["scrapply", "all"], ["scrapplyimg", "image"]]) { $(id).hidden = false; $(id).onclick = () => applyTo(scope); } }
   $("hitstsv").onclick = exportHitsTSV; $("hitsrgn").onclick = exportHitsRGN; $("hitsrgn").disabled = !HAS_ABS || !SCR.on;
   initTimeline(); fillParams();
   new ResizeObserver(() => updateScreenUI()).observe(body);
@@ -363,7 +364,11 @@ function saveUI(msg) {
   if (msg !== undefined) SAVE_MSG = msg;
   const changed = screeningModified();
   $("scrmod").textContent = changed && !window.FH_GUI ? "changed — not yet in the run output" : "";
-  $("savebar").classList.toggle("changed", changed); $("applymsg").textContent = $("applymsg").title = SAVE_MSG || (changed ? "unsaved changes" : "");
+  const list = changed ? unsavedChanges() : [], what = "Redoes the hit list, .rgn files and dashboard with the settings of this page (seconds)";
+  $("savebar").classList.toggle("changed", changed); $("applymsg").hidden = !changed && !SAVE_MSG;
+  $("applymsg").textContent = SAVE_MSG || (list.length > 1 ? `${list.length} unsaved changes` : "unsaved changes"); $("applymsg").title = SAVE_MSG;
+  $("scrapply").title = changed ? "" : what;  // (with changes, the list below the button says it)
+  $("savepop").innerHTML = changed ? `<b>Not in the results yet</b><ul>${(list.length ? list : ["Settings of the screening"]).map(l => `<li>${esc(l)}</li>`).join("")}</ul><span class="muted">${what}</span>` : "";
 }
 function updateScreenUI() {
   if (typeof tcolChoices === "function") tcolChoices();

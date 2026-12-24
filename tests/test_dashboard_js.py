@@ -118,6 +118,27 @@ def test_excluded_cells_do_not_count_in_the_population_baseline(js, data):
         np.testing.assert_allclose(_decode(out["cols"][name]), df[name].to_numpy(float), rtol=1e-9, atol=1e-12, equal_nan=True)
 
 
+def test_unsaved_changes_are_listed():
+    """What Save to results would save, a line per change; nothing when nothing changed."""
+    source = resources.files("fast_hippos").joinpath("templates", "dashboard", "export.js").read_text(encoding="utf-8")
+    start = source.index("function unsavedChanges()")
+    ctx = py_mini_racer.MiniRacer()
+    ctx.eval("""
+      const SEVERAL = false, READOUT = "", MANUAL0 = "", EXCLUDED0 = "1,2", nameOf = (k) => k, fullKey = (k) => k, ownValue = (v) => v;
+      const FHScreen = { isGate: () => false }, critText = (c) => `${c.metric} ${c.op} ${c.value}`, sharedEvents = () => SCR.events;
+      const crit = (metric, value) => ({ metric, op: ">", value, value2: null, logic: "AND" });
+      const start = () => ({ on: true, mode: "criteria", ownFrames: false, events: { stimulation: 5, calibration: 25, baseline_only: false, margin: 1 },
+        params: { baseline_calibration_diff: [0.5, 1], max_baseline_deviation: null, rise_time_fraction: 0.8, criteria: [crit("a", 1), crit("b", 2)], sort_by: null } });
+      const SCR0 = JSON.stringify(start()), SCR = Object.assign(start(), { manual: new Set(), excluded: new Set([1, 2]) });
+    """ + source[start:source.index("\n}\n", start) + 3])
+    assert json.loads(ctx.eval("JSON.stringify(unsavedChanges())")) == []
+    ctx.eval("""SCR.events.stimulation = 6; SCR.params.baseline_calibration_diff = null; SCR.params.criteria = [crit("a", 1.5), crit("c", 3)];
+      SCR.excluded = new Set([2, 7, 8]);""")
+    assert json.loads(ctx.eval("JSON.stringify(unsavedChanges())")) == [
+        "Stimulation frame: 5 → 6", "Gate calibration − baseline: 0.5 – 1 → off", "Criterion: AND a > 1 → AND a > 1.5",
+        "Criterion added: AND c > 3", "Criterion removed: AND b > 2", "Excluded: 2 cells", "No longer excluded: 1 cell"]
+
+
 def test_dashboard_javascript_compiles():
     """All dashboard modules together must parse (catches syntax errors and duplicate declarations)."""
     from fast_hippos.dashboard import _dashboard_template

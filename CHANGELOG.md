@@ -2,7 +2,10 @@
 
 The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers that version as an update.
 
-## Unreleased
+## 0.1.0b10
+
+Excluded cells disappear from all plots and can be taken back; Save to results is always in view and lists what changed;
+*Re-apply* is now called *Re-analyze*.
 
 **Names**
 
@@ -10,23 +13,21 @@ The notes of a version (`## <version>`) are shown by FAST-HIPPOS when it offers 
   screening and dashboards again from the saved segmentation and traces. On the command line it is still `reapply`.
 - The status *analyze again* of a ticked series with results is now *run again* (*Run analysis* replaces its results).
 
-**Development versions**
-
-- The note *Made by …* on a dashboard or overview also appears when the page was made by other code of the same version.
-
 **Dashboard**
 
 - **Excluded cells** disappear from all plots, tables, histograms and outlines. The button *… excluded* above the table
   lists them and outlines them in the image, to look at them and take them back (*Include*);
   *↺ Reset excluded* takes all of them back, also those saved earlier.
-- **↻ Save to results** is in the top bar, always in view, with the note *unsaved changes* when there is something to save.
   They no longer count in the population baseline of the gate *|baseline − population|*.
+- **↻ Save to results** is in the top bar, always in view, and says when there are **unsaved changes**: hover over it for
+  the list. The question before saving lists them too.
 - **Timing** is next to the table instead of over the full width, with fewer fields: the time smoothing is only under
   the traces, and the rise time is with the hit criteria. *reset* is only there after a change.
 - **Screening**: the quality gates, the criteria and the output are side by side, each as wide as it needs.
 - **Movies** can show the cell outlines, and the area drawn to select cells (dashed).
 - **C** goes through all choices of *Color*.
 - Cells excluded but not saved yet stay excluded when you switch to the other readout.
+- The note *Made by …* also appears on a dashboard or overview made by another build of the same version.
 
 **Window**
 

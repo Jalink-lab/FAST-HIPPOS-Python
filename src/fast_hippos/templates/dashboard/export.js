@@ -137,6 +137,62 @@ function ownToml({ image, readout }) {
   part(image, IMAGE_NAME); if (readout) part(readout, D.name);
   return L.join("\n") + "\n";
 }
+// what is changed since the results were made, a line each ('Stimulation frame: 5 → 6'): shown at Save to results
+function unsavedChanges() {
+  const o = JSON.parse(SCR0), p = SCR.params, q = o.params, out = [], yes = (v) => (v ? "yes" : "no");
+  const num = (v) => (typeof v === "number" ? String(+v.toPrecision(4)) : v === null || v === undefined || v === "" ? "none" : String(v));
+  const add = (label, a, b) => { if (a !== b) out.push(`${label}: ${a} → ${b}`); };
+  const first = (pre, s) => (pre ? pre + s : s[0].toUpperCase() + s.slice(1));
+  const timing = (pre, a, b) => {
+    add(first(pre, "baseline only"), yes(a.baseline_only), yes(b.baseline_only));
+    if (!b.baseline_only) { add(first(pre, "stimulation frame"), num(a.stimulation), num(b.stimulation)); add(first(pre, "calibration frame"), num(a.calibration), num(b.calibration)); }
+    if (!pre) add("Margin", num(a.margin), num(b.margin));
+  };
+  const gates = (pre, a, b) => {
+    const range = (g) => (g ? `${num(g[0])} – ${num(g[1])}` : "off"), dev = (v) => (v === null || v === undefined ? "off" : `≤ ${num(v)}`);
+    add(first(pre, "gate calibration − baseline"), range(a.baseline_calibration_diff), range(b.baseline_calibration_diff));
+    add(first(pre, "gate |baseline − population|"), dev(a.max_baseline_deviation), dev(b.max_baseline_deviation));
+  };
+  add("Screen for hits", o.on ? "on" : "off", SCR.on ? "on" : "off");
+  timing("", o.ownFrames ? o.shared : o.events, sharedEvents());
+  if (!SEVERAL) gates("", q, p);
+  else for (const [name, a, b] of [[READOUT, { ...o, gates: q }, { ...SCR, gates: p }], [D.partner.name, o.other, SCR.other]]) {
+    add(`${name}: frames of its own`, yes(a.ownFrames), yes(b.ownFrames));
+    if (b.ownFrames) timing(`${name}: `, a.events, withShared(b.events));
+    add(`${name}: quality gates of its own`, yes(a.ownGates), yes(b.ownGates));
+    if (b.ownGates) gates(`${name}: `, a.gates, b.gates);  // (shared gates follow by themselves)
+  }
+  const win = (v) => (v > 0 ? `${v} frames` : "full");
+  add("Response window", win(q.response_window), win(p.response_window));
+  add("Response window, position", ownValue(q.response_window_anchor), ownValue(p.response_window_anchor));
+  add("Response window, gap", num(q.response_window_margin), num(p.response_window_margin));
+  add("Time smoothing", num(q.smooth_traces), num(p.smooth_traces));
+  add("Time smoothing across S and C", yes(q.smooth_mode !== "segments"), yes(p.smooth_mode !== "segments"));
+  add("Rise time at", `${Math.round(q.rise_time_fraction * 100)} %`, `${Math.round(p.rise_time_fraction * 100)} %`);
+  add("Classify additional channel", yes(q.classify_additional_channel), yes(p.classify_additional_channel));
+  add("Additional channel", num(q.additional_channel_metric), num(p.additional_channel_metric));
+  if (p.classify_additional_channel) add("Additional channel, threshold", num(q.classification_threshold), num(p.classification_threshold));
+  add("Hits from", ...[o.mode, SCR.mode].map(m => (m === "selection" ? "my selection" : "criteria")));
+  // criteria: the same ones left out, then a changed one next to what it was
+  const text = (c) => `${c.logic} ${critText(c)}`, key = (c) => JSON.stringify([c.metric, c.op, c.value, c.op === "between" ? c.value2 : 0, c.logic, c.metric2, c.polygon, c.log_x, c.log_y]);
+  const left = q.criteria.slice(), fresh = p.criteria.filter(c => { const i = left.findIndex(x => key(x) === key(c)); if (i >= 0) left.splice(i, 1); return i < 0; });
+  for (const c of fresh) {
+    const i = left.findIndex(x => x.metric === c.metric && x.metric2 === c.metric2), was = i < 0 ? null : left.splice(i, 1)[0];
+    out.push(!was ? `Criterion added: ${text(c)}` : text(was) === text(c) ? `Gate redrawn: ${text(c)}` : `Criterion: ${text(was)} → ${text(c)}`);
+  }
+  left.forEach(c => out.push(`Criterion removed: ${text(c)}`));
+  const sorted = (k) => (k ? nameOf(fullKey(k)) : "cell number");
+  add("Sort hits by", sorted(q.sort_by), sorted(p.sort_by));
+  add("Order of the hits", ...[q, p].map(x => (x.sort_descending ? "highest first" : "lowest first")));
+  add("Positions per .rgn file", num(q.max_hits_per_rgn), num(p.max_hits_per_rgn)); add("Optimize path", yes(q.optimize_path), yes(p.optimize_path));
+  const set = (k) => new Set(k ? k.split(",").map(Number) : []), less = (a, b) => [...a].filter(i => !b.has(i)).length, cells = (n) => `${n} cell${n === 1 ? "" : "s"}`;
+  const man = set(MANUAL0), exc = set(EXCLUDED0), plus = less(SCR.manual, man), minus = less(man, SCR.manual);
+  if (SCR.mode === "selection" && plus) out.push(`Hits chosen by hand: ${cells(plus)} added`);
+  if (SCR.mode === "selection" && minus) out.push(`Hits chosen by hand: ${cells(minus)} removed`);
+  if (less(SCR.excluded, exc)) out.push(`Excluded: ${cells(less(SCR.excluded, exc))}`);
+  if (less(exc, SCR.excluded)) out.push(`No longer excluded: ${cells(less(exc, SCR.excluded))}`);
+  return out;
+}
 async function applyTo(scope) {
   const dashboard = decodeURIComponent(location.pathname.replace(/^\/files\//, ""));
   let info = null, lock = null;
@@ -153,6 +209,7 @@ async function applyTo(scope) {
     + (SCR.excluded.size ? `; ${SCR.excluded.size} cells excluded` : "");
   const aloneNote = "Segmentation and traces are kept, so this takes seconds; this dashboard reloads when it is done. The other images of the "
     + "experiment do not change: the FAST-HIPPOS window takes these settings over for the images analyzed next (and for Re-analyze all series).";
+  const diffs = unsavedChanges(), changedNote = diffs.length ? `\n\nChanged:\n${diffs.slice(0, 12).map(l => "  • " + l).join("\n")}${diffs.length > 12 ? `\n  … and ${diffs.length - 12} more` : ""}` : "";
   let toml, manual = null;
   if (scope === "image") {
     const own = ownSettings(), lines = [...describeOwn(own.image), ...describeOwn(own.readout).map(l => `${READOUT}: ${l}`)];
@@ -178,9 +235,9 @@ async function applyTo(scope) {
       + (ownWindow.length ? `\nImages that keep their own response window: ${ownWindow.join(", ")}.` : "");
     if (alone) {
       const t = !touched ? "The stimulation and calibration frames stay as they are." : `Timing: ${describeTiming(timingSettings())}.`;
-      if (!await fhConfirm(`Save these screening settings to the results of ${IMAGE_NAME}?\n\n  • ${hitsLine}\n  • ${t}${ownLines}\n\nIts screening, hit list, .rgn files and dashboard are made again. ${aloneNote}`, { ok: "Save to results" })) return;
+      if (!await fhConfirm(`Save these screening settings to the results of ${IMAGE_NAME}?\n\n  • ${hitsLine}\n  • ${t}${ownLines}${changedNote}\n\nIts screening, hit list, .rgn files and dashboard are made again. ${aloneNote}`, { ok: "Save to results" })) return;
     } else if (!await fhConfirm(`Use these screening settings for ${all} of this output folder${info ? ` (run of ${info.started})` : ""}?` + (n ? `\n\n${list}` : "")
-        + `\n\n${timing}` + (ownLines ? `\n${ownLines}` : "") + windowNote
+        + `\n\n${timing}` + (ownLines ? `\n${ownLines}` : "") + windowNote + changedNote
         + "\n\nFor every image, stimulation detection, screening, hit lists, .rgn files and the dashboard are redone; segmentation and traces are kept. "
         + "This dashboard reloads when it is done.\n\nContinue?", { ok: "Save for all series" })) return;
     ({ toml, manual } = screeningToml());

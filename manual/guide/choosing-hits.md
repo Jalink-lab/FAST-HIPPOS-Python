@@ -193,7 +193,7 @@ does not use them for the images it analyzes next.
 ## Save to results
 
 What you change in a dashboard first only affects that dashboard: the top bar then says *unsaved changes*, and **↻ Save to
-results** next to it is filled. To make the changes count, use that button, or *↻ Save as own timing* (under *Output* in the
+results** next to it is filled. Hover over it to see what changed (e.g. *Stimulation frame: 5 → 6*). To make the changes count, use that button, or *↻ Save as own timing* (under *Output* in the
 Screening pane). These buttons are only there when the dashboard was opened from the FAST-HIPPOS window (with *Dashboard* in the
 bar at the top, its menu, or via an overview), because FAST-HIPPOS itself does the work. In a [locked experiment](window.md#locking) they say so and save nothing.
 
